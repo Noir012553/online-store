@@ -75,7 +75,7 @@ function SuggestionInput({ value, suggestions, onChange, onValueBlur, className,
     .slice(0, 8);
 
   return (
-    <div className="relative mt-1">
+    <div className="relative mt-1 w-full min-w-0">
       <input
         {...inputProps}
         value={value}
@@ -207,7 +207,7 @@ function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
       {!token ? (
         <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void reveal(); }}>
           <label className="block min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('admin_password')}
-            <input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+            <input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
           </label>
           <Button type="submit" disabled={loading || !password}>{loading && <LoaderCircle className="animate-spin" />} {tr('reveal_token')}</Button>
           <Button type="button" variant="outline" onClick={dismiss}>{tr('close')}</Button>
@@ -215,7 +215,7 @@ function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
       ) : (
         <div className="mt-3">
           <label className="block text-sm font-medium text-slate-800">{tr('stored_runner_token')}
-            <input type="text" readOnly value={token} onFocus={(event) => event.currentTarget.select()} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm" />
+            <input type="text" readOnly value={token} onFocus={(event) => event.currentTarget.select()} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm" />
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => void copyToken(token, 'runner', t)}>{tr('copy_token')}</Button>
@@ -523,7 +523,7 @@ function DeploymentAdminPage() {
 
       {error && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"><CircleAlert className="mr-2 inline size-4" />{error}</div>}
 
-      <section aria-labelledby="deployment-setup-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section aria-labelledby="deployment-setup-title" className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 id="deployment-setup-title" className="text-lg font-semibold text-slate-900">{tr('config_title')}</h2>
         <p className="mt-1 text-sm text-slate-600">{tr('config_description')}</p>
         <p className="mt-2 text-sm text-slate-600">{storeDomainHost ? <>{tr('store_domain_hint', { domain: storeDomainHost })}</> : tr('store_domain_missing')}</p>
@@ -531,11 +531,11 @@ function DeploymentAdminPage() {
         {routerConfig && <p className="mt-3 break-words text-xs text-slate-500">{tr('backend_url_status', { status: routerConfig.routerUrlSource === 'unset' ? tr('router_not_configured') : tr('router_saved_source', { source: tr(routerConfig.routerUrlSource) }) })} · Control token: {routerConfig.controlTokenValid ? tr('control_token_valid', { source: tr(routerConfig.controlTokenSource) }) : tr('control_token_invalid_status')} · Runner token: {routerConfig.runnerTokenConfigured ? tr('runner_token_saved') : tr('runner_token_not_saved')} · {tr('encryption_store')}: {routerConfig.storeAvailable ? tr('encryption_store_ready') : tr('encryption_store_not_ready')}</p>}
         {routerConfig && !routerConfig.storeAvailable && <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr('encryption_key_warning')}</p>}
         <form className="mt-4" onSubmit={(event) => { event.preventDefault(); void saveRouterConfig(); }}>
-          <ol className="grid gap-4 md:grid-cols-2">
-            <li className="rounded-lg border border-slate-200 p-4">
+          <ol className="grid min-w-0 gap-4 md:grid-cols-2">
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
               <h3 className="font-semibold text-slate-900">{tr('worker_step')}</h3>
               <p className="mt-1 text-sm text-slate-600">{tr('worker_step_help')}</p>
-              <div className="mt-3 grid gap-3">
+              <div className="mt-3 grid min-w-0 gap-3">
                 <label className="block text-sm font-medium text-slate-800">{tr('tunnel_domain')}
                   <SuggestionInput type="text" value={tunnelDomain} suggestions={storeDomainHost ? [{ value: storeDomainHost, label: tr('tunnel_domain_suggestion') }] : []} onChange={(value) => {
                     const host = getTunnelOriginHost(value);
@@ -547,7 +547,7 @@ function DeploymentAdminPage() {
                       TUNNEL_FRONTEND_ORIGIN: `https://tunnel-frontend.${host}`,
                       TUNNEL_BACKEND_ORIGIN: `https://tunnel-backend.${host}`,
                     }));
-                  }} placeholder={storeDomainHost || tr('tunnel_domain_placeholder')} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  }} placeholder={storeDomainHost || tr('tunnel_domain_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                   <span className="mt-1 block text-xs font-normal text-slate-500">{tr('tunnel_domain_hint')}</span>
                 </label>
                 {([
@@ -557,16 +557,16 @@ function DeploymentAdminPage() {
                   ['RENDER_BACKEND_ORIGIN', tr('render_backend_origin')],
                 ] as const).map(([key, label]) => (
                   <label key={key} className="block text-sm font-medium text-slate-800">{label}
-                    <SuggestionInput type="url" value={workerOrigins[key]} suggestions={originSuggestions[key]} onChange={(value) => setWorkerOrigins((current) => ({ ...current, [key]: value }))} onValueBlur={(value) => rememberSuggestion(key, value)} placeholder={tr('origin_placeholder')} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                    <SuggestionInput type="url" value={workerOrigins[key]} suggestions={originSuggestions[key]} onChange={(value) => setWorkerOrigins((current) => ({ ...current, [key]: value }))} onValueBlur={(value) => rememberSuggestion(key, value)} placeholder={tr('origin_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                     <span className="mt-1 block text-xs font-normal text-slate-500">{tr('origin_hint')}</span>
                   </label>
                 ))}
                 <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_ID
-                  <SuggestionInput required maxLength={128} value={runnerId} suggestions={runnerIdSuggestions} onChange={setRunnerId} onValueBlur={(value) => rememberSuggestion('runnerIds', value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <SuggestionInput required maxLength={128} value={runnerId} suggestions={runnerIdSuggestions} onChange={setRunnerId} onValueBlur={(value) => rememberSuggestion('runnerIds', value)} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                 </label>
                 <div>
                   <label className="block text-sm font-medium text-slate-800">{tr('runner_token_new')}
-                    <input type="text" autoComplete="off" spellCheck={false} maxLength={2048} value={runnerToken} onChange={(event) => setRunnerToken(event.target.value)} placeholder={routerConfig?.runnerTokenConfigured ? tr('keep_existing_token') : tr('token_minimum')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                    <input type="text" autoComplete="off" spellCheck={false} maxLength={2048} value={runnerToken} onChange={(event) => setRunnerToken(event.target.value)} placeholder={routerConfig?.runnerTokenConfigured ? tr('keep_existing_token') : tr('token_minimum')} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={generateRunnerToken}>{tr('generate_runner_token')}</Button>
@@ -577,17 +577,17 @@ function DeploymentAdminPage() {
                 </div>
               </div>
             </li>
-            <li className="rounded-lg border border-slate-200 p-4">
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
               <h3 className="font-semibold text-slate-900">{tr('backend_step')}</h3>
               <p className="mt-1 text-sm text-slate-600">{tr('backend_config_help')}</p>
-              <div className="mt-3 grid gap-3">
+              <div className="mt-3 grid min-w-0 gap-3">
                 <label className="block text-sm font-medium text-slate-800">{tr('router_url')}
-                  <SuggestionInput type="url" required maxLength={2048} value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} placeholder={tr('router_url_placeholder')} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <SuggestionInput type="url" required maxLength={2048} value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} placeholder={tr('router_url_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                   <span className="mt-1 block text-xs font-normal text-slate-500">{tr('router_url_hint')}</span>
                 </label>
                 <div>
                   <label className="block text-sm font-medium text-slate-800">{tr('control_token_new')}
-                    <input type="password" required={!routerConfig?.controlTokenValid} autoComplete="new-password" maxLength={2048} value={controlToken} onChange={(event) => setControlToken(event.target.value)} placeholder={routerConfig?.controlTokenValid ? tr('keep_existing_token') : tr('control_token_minimum')} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                    <input type="password" required={!routerConfig?.controlTokenValid} autoComplete="new-password" maxLength={2048} value={controlToken} onChange={(event) => setControlToken(event.target.value)} placeholder={routerConfig?.controlTokenValid ? tr('keep_existing_token') : tr('control_token_minimum')} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={generateControlToken}>{tr('generate_control_token')}</Button>
@@ -598,22 +598,22 @@ function DeploymentAdminPage() {
                 <p className="text-xs text-slate-600">{tr('switch_disabled_note')}</p>
               </div>
             </li>
-            <li className="rounded-lg border border-slate-200 p-4">
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
               <h3 className="font-semibold text-slate-900">{tr('runner_step')}</h3>
               <p className="mt-1 text-sm text-slate-600">{tr('runner_config_help')}</p>
-              <div className="mt-3 grid gap-3">
+              <div className="mt-3 grid min-w-0 gap-3">
                 <label className="block text-sm font-medium text-slate-800">{tr('router_url')}
-                  <SuggestionInput type="url" required value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
+                  <SuggestionInput type="url" required value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
                 </label>
                 <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_ID
-                  <input readOnly value={runnerId} className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
+                  <input readOnly value={runnerId} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
                 </label>
                 <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_TOKEN_DPAPI_FILE
-                  <SuggestionInput maxLength={1024} value={runnerTokenFilePath} suggestions={runnerPathSuggestions} onChange={setRunnerTokenFilePath} onValueBlur={(value) => rememberSuggestion('runnerTokenPaths', value)} placeholder={tr('runner_token_file_placeholder')} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <SuggestionInput maxLength={1024} value={runnerTokenFilePath} suggestions={runnerPathSuggestions} onChange={setRunnerTokenFilePath} onValueBlur={(value) => rememberSuggestion('runnerTokenPaths', value)} placeholder={tr('runner_token_file_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                 </label>
               </div>
             </li>
-            <li className="rounded-lg border border-slate-200 p-4">
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
               <h3 className="font-semibold text-slate-900">{tr('readiness_title')}</h3>
               <p className="mt-1 text-sm text-slate-600">{tr('readiness_help')}</p>
               <div className="mt-3 space-y-3">
@@ -631,9 +631,9 @@ function DeploymentAdminPage() {
               </div>
             </li>
           </ol>
-          <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
+          <div className="mt-4 grid min-w-0 gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
             <label className="block text-sm font-medium text-slate-800">{tr('admin_password_save')}
-              <input type="password" required autoComplete="current-password" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+              <input type="password" required autoComplete="current-password" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
             </label>
             <div className="flex items-end">
               <Button type="submit" disabled={configSaving || loading || !routerConfig?.storeAvailable || !routerUrl.trim() || !reauthPassword}>
