@@ -450,8 +450,7 @@ function DeploymentAdminPage() {
     }
   };
 
-  const startCutover = async () => {
-    if (!window.confirm(tr('cutover_confirm'))) return;
+  const runCutover = async () => {
     setBusy('cutover');
     try {
       const created = await deploymentAPI.cutover();
@@ -463,6 +462,14 @@ function DeploymentAdminPage() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const startCutover = () => {
+    toast.warning(tr('cutover_confirm'), {
+      duration: Infinity,
+      action: { label: tr('confirm_action'), onClick: () => { void runCutover(); } },
+      cancel: { label: tr('cancel_action'), onClick: () => undefined },
+    });
   };
 
   const startRollback = async () => {

@@ -129,6 +129,8 @@
   "deployment_cutover_button": "Cutover sang Vercel + Render",
   "deployment_rollback_button": "Khởi chạy rollback về Tunnel",
   "deployment_cutover_confirm": "Xác nhận chuyển toàn bộ traffic production sang Vercel + Render? Chỉ tiếp tục trong maintenance window đã phê duyệt.",
+  "deployment_confirm_action": "Xác nhận cutover",
+  "deployment_cancel_action": "Hủy",
   "deployment_rollback_confirm": "Trước tiên hãy dừng backend Render trong dashboard của nhà cung cấp để tránh hai backend cùng ghi vào MongoDB production. Bạn xác nhận Render đã dừng và muốn khởi động lại frontend/backend Tunnel?",
   "deployment_job_created": "Đã tạo job {id}.",
   "deployment_rollback_job_created": "Đã tạo job rollback {id}.",

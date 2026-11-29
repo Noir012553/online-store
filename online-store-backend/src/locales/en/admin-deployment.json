@@ -129,6 +129,8 @@
   "deployment_cutover_button": "Cut over to Vercel + Render",
   "deployment_rollback_button": "Start rollback to Tunnel",
   "deployment_cutover_confirm": "Confirm switching all production traffic to Vercel + Render? Proceed only during an approved maintenance window.",
+  "deployment_confirm_action": "Confirm cutover",
+  "deployment_cancel_action": "Cancel",
   "deployment_rollback_confirm": "First stop the Render backend in the provider dashboard to prevent two backends from writing to the same production MongoDB. Confirm Render is stopped and restart the Tunnel frontend/backend?",
   "deployment_job_created": "Created job {id}.",
   "deployment_rollback_job_created": "Created rollback job {id}.",
