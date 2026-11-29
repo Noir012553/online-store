@@ -472,8 +472,7 @@ function DeploymentAdminPage() {
     });
   };
 
-  const startRollback = async () => {
-    if (!window.confirm(tr('rollback_confirm'))) return;
+  const runRollback = async () => {
     setBusy('rollback');
     try {
       const created = await deploymentAPI.rollback();
@@ -485,6 +484,14 @@ function DeploymentAdminPage() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const startRollback = () => {
+    toast.warning(tr('rollback_confirm'), {
+      duration: Infinity,
+      action: { label: tr('confirm_action'), onClick: () => { void runRollback(); } },
+      cancel: { label: tr('cancel_action'), onClick: () => undefined },
+    });
   };
 
   const buildSuggestions = (values: string[], options: SuggestionOption[] = []) => {
