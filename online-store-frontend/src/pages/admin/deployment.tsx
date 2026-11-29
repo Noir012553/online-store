@@ -697,8 +697,6 @@ function DeploymentAdminPage() {
             {busy === 'rollback' ? <LoaderCircle className="animate-spin" /> : <RotateCcw />} {tr('rollback_button')}
           </Button>
         </div>
-        {activeJob && <p role="status" className="mt-4 break-words text-sm font-medium text-blue-800">{tr('active_job', { id: job.id, action: job.action, status: job.status, recovery: job.recovery ? tr('recovery_suffix') : '' })}</p>}
-        {job && terminalStatuses.has(job.status) && <p className="mt-4 text-sm text-slate-600">{tr(job.status === 'succeeded' ? 'job_complete' : 'job_failed')}</p>}
       </section>
 
       <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
