@@ -79,6 +79,42 @@ describe('PayPalAdapter', () => {
     });
   });
 
+  it('returns a safe authentication code when PayPal rejects credentials', async () => {
+    const providerError = Object.assign(new Error('sensitive provider response'), {
+      response: { status: 401, data: { name: 'AUTHENTICATION_FAILURE' } },
+    });
+    const http = sinon.stub().rejects(providerError);
+    http.post = sinon.stub().rejects(providerError);
+    const log = sinon.stub(console, 'error');
+    const adapter = new PayPalAdapter(config, http);
+
+    try {
+      const result = await adapter.createOrder({ orderId: 'local-order', amount: 12, currency: 'USD' });
+      expect(result).to.deep.equal({ success: false, code: 'PAYMENT_PROVIDER_AUTHENTICATION_FAILED' });
+      expect(JSON.stringify(result)).not.to.include('sensitive provider response');
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('returns a safe request-rejected code for PayPal client errors', async () => {
+    const providerError = Object.assign(new Error('sensitive provider response'), {
+      response: { status: 422, data: { name: 'UNPROCESSABLE_ENTITY' } },
+    });
+    const http = sinon.stub().rejects(providerError);
+    http.post = sinon.stub().rejects(providerError);
+    const log = sinon.stub(console, 'error');
+    const adapter = new PayPalAdapter(config, http);
+
+    try {
+      const result = await adapter.createOrder({ orderId: 'local-order', amount: 12, currency: 'USD' });
+      expect(result).to.deep.equal({ success: false, code: 'PAYMENT_PROVIDER_REQUEST_REJECTED' });
+      expect(JSON.stringify(result)).not.to.include('sensitive provider response');
+    } finally {
+      log.restore();
+    }
+  });
+
   it('rejects webhooks missing required transmission headers without provider calls', async () => {
     const http = sinon.stub();
     const adapter = new PayPalAdapter(config, http);

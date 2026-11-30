@@ -14,6 +14,14 @@ const PAYPAL_LOCALES = {
   sv: 'sv_SE',
 };
 
+const getProviderFailureCode = (error) => {
+  if (error.message === 'PAYPAL_CONFIG_UNAVAILABLE') return 'PAYMENT_PROVIDER_CONFIGURATION_INVALID';
+  const status = Number(error.response?.status);
+  if (status === 401 || status === 403) return 'PAYMENT_PROVIDER_AUTHENTICATION_FAILED';
+  if (status >= 400 && status < 500) return 'PAYMENT_PROVIDER_REQUEST_REJECTED';
+  return 'PAYMENT_PROVIDER_UNAVAILABLE';
+};
+
 class PayPalAdapter {
   constructor(config, http = axios) {
     this.config = config || {};
@@ -74,7 +82,7 @@ class PayPalAdapter {
     try {
       this.validateConfig();
       if (!this.supportsCurrency(currency) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-        return { success: false, error: 'PAYMENT_GATEWAY_CURRENCY_UNSUPPORTED' };
+        return { success: false, code: 'PAYMENT_GATEWAY_CURRENCY_UNSUPPORTED' };
       }
       const returnUrl = new URL(this.config.returnUrl);
       returnUrl.searchParams.set('method', 'paypal');
@@ -106,10 +114,15 @@ class PayPalAdapter {
         },
       }, requestId);
       const approvalUrl = data.links?.find(link => ['payer-action', 'approve'].includes(link.rel))?.href;
-      if (!data.id || !approvalUrl) return { success: false, error: 'PAYMENT_PROVIDER_ERROR' };
+      if (!data.id || !approvalUrl) return { success: false, code: 'PAYMENT_PROVIDER_UNAVAILABLE' };
       return { success: true, data: { order: data, orderId: data.id, approvalUrl } };
-    } catch {
-      return { success: false, error: 'PAYMENT_PROVIDER_ERROR' };
+    } catch (error) {
+      console.error('[PayPalAdapter.createOrder] Provider request failed:', {
+        code: getProviderFailureCode(error),
+        status: Number(error.response?.status) || undefined,
+        providerName: typeof error.response?.data?.name === 'string' ? error.response.data.name : undefined,
+      });
+      return { success: false, code: getProviderFailureCode(error) };
     }
   }
 
