@@ -155,9 +155,7 @@ export function Step3Payment() {
   };
 
   const getCheckoutErrorMessage = (error: unknown, fallbackKey: string) => {
-    const errorCode = error instanceof Error
-      ? (error as Error & { code?: string }).code
-      : undefined;
+    const apiError = error instanceof Error ? error as Error & { code?: string } : null;
     const errorTranslations: Record<string, string> = {
       ORDER_INSUFFICIENT_STOCK: 'error_insufficient_stock',
       CUSTOMER_FIELD_IN_USE: 'error_email_in_use',
@@ -166,8 +164,13 @@ export function Step3Payment() {
       ORDER_SHIPPING_SELECTION_INVALID: 'error_validate_shipping',
       ORDER_SHIPPING_FEE_UNAVAILABLE: 'error_calculate_shipping',
     };
+    const translatedError = apiError?.code ? errorTranslations[apiError.code] : undefined;
 
-    return t(errorTranslations[errorCode || ''] || fallbackKey, 'checkout');
+    if (translatedError) return t(translatedError, 'checkout');
+    if (apiError?.code && apiError.message && !['api_error', 'http_error'].includes(apiError.message)) {
+      return `${apiError.message} (${apiError.code})`;
+    }
+    return t(fallbackKey, 'checkout');
   };
 
   const handleCOD = async () => {
