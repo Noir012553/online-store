@@ -14,6 +14,7 @@
   "amount_invalid": "Valor inválido",
   "gateway_unsupported": "O gateway de pagamento não é compatível",
   "gateway_currency_unsupported": "O gateway de pagamento não oferece suporte à moeda obrigatória",
+  "exchange_rate_unavailable": "Não há taxa de câmbio para converter de {{fromCurrency}} para {{toCurrency}}",
   "payment_initiation_failed": "Não foi possível iniciar o pagamento",
   "webhook_signature_missing": "A assinatura do webhook de pagamento está ausente",
   "webhook_invalid": "Não foi possível verificar o webhook de pagamento",

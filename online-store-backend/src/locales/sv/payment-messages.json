@@ -14,6 +14,7 @@
   "amount_invalid": "Ogiltigt belopp",
   "gateway_unsupported": "Betalningsgatewayen stöds inte",
   "gateway_currency_unsupported": "Betalningsgatewayen stöder inte den obligatoriska valutan",
+  "exchange_rate_unavailable": "Ingen växelkurs finns tillgänglig för att konvertera från {{fromCurrency}} till {{toCurrency}}",
   "payment_initiation_failed": "Det gick inte att initiera betalningen",
   "webhook_signature_missing": "Signaturen för betalningswebhooken saknas",
   "webhook_invalid": "Betalningswebhooken kunde inte verifieras",

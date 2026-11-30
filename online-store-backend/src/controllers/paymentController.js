@@ -31,6 +31,7 @@ const formatPaymentResponse = async (payment, lang) => (await formatPayments([pa
 const PAYMENT_MESSAGE_KEYS = {
   PAYMENT_GATEWAY_UNSUPPORTED: 'gateway_unsupported',
   PAYMENT_GATEWAY_CURRENCY_UNSUPPORTED: 'gateway_currency_unsupported',
+  PAYMENT_EXCHANGE_RATE_UNAVAILABLE: 'exchange_rate_unavailable',
   PAYMENT_INITIATION_FAILED: 'payment_initiation_failed',
   PAYMENT_WEBHOOK_SIGNATURE_MISSING: 'webhook_signature_missing',
   PAYMENT_WEBHOOK_INVALID: 'webhook_invalid',

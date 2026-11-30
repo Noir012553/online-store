@@ -14,6 +14,7 @@
   "amount_invalid": "Số tiền không hợp lệ",
   "gateway_unsupported": "Cổng thanh toán không được hỗ trợ",
   "gateway_currency_unsupported": "Cổng thanh toán không hỗ trợ loại tiền tệ bắt buộc",
+  "exchange_rate_unavailable": "Không có tỷ giá để quy đổi từ {{fromCurrency}} sang {{toCurrency}}",
   "payment_initiation_failed": "Không thể khởi tạo thanh toán",
   "webhook_signature_missing": "Thiếu chữ ký webhook thanh toán",
   "webhook_invalid": "Không thể xác thực webhook thanh toán",

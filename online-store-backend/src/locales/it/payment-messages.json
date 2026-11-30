@@ -14,6 +14,7 @@
   "amount_invalid": "Importo non valido",
   "gateway_unsupported": "Il gateway di pagamento non è supportato",
   "gateway_currency_unsupported": "Il gateway di pagamento non supporta la valuta richiesta",
+  "exchange_rate_unavailable": "Non è disponibile un tasso di cambio da {{fromCurrency}} a {{toCurrency}}",
   "payment_initiation_failed": "Impossibile avviare il pagamento",
   "webhook_signature_missing": "La firma del webhook di pagamento è mancante",
   "webhook_invalid": "Impossibile verificare il webhook di pagamento",

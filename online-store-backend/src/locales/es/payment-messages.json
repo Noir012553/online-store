@@ -14,6 +14,7 @@
   "amount_invalid": "Monto no válido",
   "gateway_unsupported": "La pasarela de pago no es compatible",
   "gateway_currency_unsupported": "La pasarela de pago no admite la moneda requerida",
+  "exchange_rate_unavailable": "No hay un tipo de cambio disponible para convertir de {{fromCurrency}} a {{toCurrency}}",
   "payment_initiation_failed": "No se pudo iniciar el pago",
   "webhook_signature_missing": "Falta la firma del webhook de pago",
   "webhook_invalid": "No se pudo verificar el webhook de pago",

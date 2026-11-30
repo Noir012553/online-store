@@ -409,6 +409,15 @@ class PaymentService {
         },
       };
     } catch (error) {
+      const missingExchangeRate = error instanceof Error
+        ? /^No exchange rate found between ([A-Z]{3}) and ([A-Z]{3})$/.exec(error.message)
+        : null;
+      if (missingExchangeRate) {
+        return createPaymentFailure('PAYMENT_EXCHANGE_RATE_UNAVAILABLE', {
+          fromCurrency: missingExchangeRate[1],
+          toCurrency: missingExchangeRate[2],
+        });
+      }
       console.error('[PaymentService.initiatePayment] Error:', error.message);
       return createPaymentFailure(error.code || 'PAYMENT_INITIATION_FAILED', error.params);
     }

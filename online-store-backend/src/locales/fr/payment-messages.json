@@ -14,6 +14,7 @@
   "amount_invalid": "Montant invalide",
   "gateway_unsupported": "La passerelle de paiement n'est pas prise en charge",
   "gateway_currency_unsupported": "La passerelle de paiement ne prend pas en charge la devise requise",
+  "exchange_rate_unavailable": "Aucun taux de change n'est disponible pour convertir {{fromCurrency}} en {{toCurrency}}",
   "payment_initiation_failed": "Impossible d'initier le paiement",
   "webhook_signature_missing": "La signature du webhook de paiement est manquante",
   "webhook_invalid": "Impossible de vérifier le webhook de paiement",
