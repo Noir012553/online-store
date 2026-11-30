@@ -3,15 +3,15 @@ const axios = require('axios');
 const SANDBOX_API = 'https://api-m.sandbox.paypal.com';
 const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'SEK'];
 const PAYPAL_LOCALES = {
-  en: 'en_US',
-  vi: 'en_US',
-  pt: 'pt_BR',
-  fr: 'fr_FR',
-  de: 'de_DE',
-  it: 'it_IT',
-  es: 'es_ES',
-  nl: 'nl_NL',
-  sv: 'sv_SE',
+  en: 'en-US',
+  vi: 'en-US',
+  pt: 'pt-BR',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  it: 'it-IT',
+  es: 'es-ES',
+  nl: 'nl-NL',
+  sv: 'sv-SE',
 };
 
 const getProviderFailureCode = (error) => {
@@ -21,6 +21,14 @@ const getProviderFailureCode = (error) => {
   if (status >= 400 && status < 500) return 'PAYMENT_PROVIDER_REQUEST_REJECTED';
   return 'PAYMENT_PROVIDER_UNAVAILABLE';
 };
+
+const getSafeProviderDetails = (details) => (Array.isArray(details) ? details : [])
+  .slice(0, 5)
+  .map(({ issue, field }) => ({
+    ...(typeof issue === 'string' && /^[A-Z0-9_]{1,80}$/.test(issue) ? { issue } : {}),
+    ...(typeof field === 'string' && /^[A-Za-z0-9_./\[\]-]{1,160}$/.test(field) ? { field } : {}),
+  }))
+  .filter((detail) => detail.issue || detail.field);
 
 class PayPalAdapter {
   constructor(config, http = axios) {
@@ -121,6 +129,8 @@ class PayPalAdapter {
         code: getProviderFailureCode(error),
         status: Number(error.response?.status) || undefined,
         providerName: typeof error.response?.data?.name === 'string' ? error.response.data.name : undefined,
+        debugId: typeof error.response?.data?.debug_id === 'string' ? error.response.data.debug_id : undefined,
+        providerDetails: getSafeProviderDetails(error.response?.data?.details),
       });
       return { success: false, code: getProviderFailureCode(error) };
     }

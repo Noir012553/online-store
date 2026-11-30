@@ -32,7 +32,7 @@ describe('PayPalAdapter', () => {
     expect(http.firstCall.args[0].headers['PayPal-Request-Id']).to.equal('create-payment-123');
     expect(http.firstCall.args[0].data.purchase_units[0].amount).to.deep.equal({ currency_code: 'EUR', value: '12.34' });
     const { locale, return_url: returnUrl, cancel_url: cancelUrl } = http.firstCall.args[0].data.payment_source.paypal.experience_context;
-    expect(locale).to.equal('pt_BR');
+    expect(locale).to.equal('pt-BR');
     expect(new URL(returnUrl).searchParams.get('method')).to.equal('paypal');
     expect(new URL(returnUrl).searchParams.get('orderId')).to.equal('local-order');
     expect(new URL(cancelUrl).searchParams.get('method')).to.equal('paypal');
@@ -99,7 +99,14 @@ describe('PayPalAdapter', () => {
 
   it('returns a safe request-rejected code for PayPal client errors', async () => {
     const providerError = Object.assign(new Error('sensitive provider response'), {
-      response: { status: 422, data: { name: 'UNPROCESSABLE_ENTITY' } },
+      response: {
+        status: 400,
+        data: {
+          name: 'INVALID_REQUEST',
+          debug_id: 'debug-123',
+          details: [{ issue: 'INVALID_PARAMETER_SYNTAX', field: '/payment_source/paypal/experience_context/locale', description: 'sensitive provider response' }],
+        },
+      },
     });
     const http = sinon.stub().rejects(providerError);
     http.post = sinon.stub().rejects(providerError);
@@ -110,6 +117,13 @@ describe('PayPalAdapter', () => {
       const result = await adapter.createOrder({ orderId: 'local-order', amount: 12, currency: 'USD' });
       expect(result).to.deep.equal({ success: false, code: 'PAYMENT_PROVIDER_REQUEST_REJECTED' });
       expect(JSON.stringify(result)).not.to.include('sensitive provider response');
+      expect(log.firstCall.args[1]).to.deep.equal({
+        code: 'PAYMENT_PROVIDER_REQUEST_REJECTED',
+        status: 400,
+        providerName: 'INVALID_REQUEST',
+        debugId: 'debug-123',
+        providerDetails: [{ issue: 'INVALID_PARAMETER_SYNTAX', field: '/payment_source/paypal/experience_context/locale' }],
+      });
     } finally {
       log.restore();
     }

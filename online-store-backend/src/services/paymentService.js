@@ -376,7 +376,6 @@ class PaymentService {
         payment.status = 'failed';
         payment.failureReason = paymentResult.code || paymentResult.error;
         await payment.save();
-        await releaseReservedOrderInventory(order._id);
 
         const error = new Error(getMessage(lang, 'checkout.error_payment_url_creation'));
         error.code = PAYMENT_PROVIDER_FAILURE_CODES.has(paymentResult.code)
