@@ -25,7 +25,7 @@ const toLocalDateTime = (value: string | null) => {
 };
 
 function SettingsAdminPage() {
-  const { t, loadNamespace } = useTranslation();
+  const { t, loadNamespace, locale } = useTranslation();
   const [settings, setSettings] = useState<StoreSettingsRecord>(EMPTY_SETTINGS);
   const [scheduledStart, setScheduledStart] = useState('');
   const [scheduledEnd, setScheduledEnd] = useState('');
@@ -169,7 +169,7 @@ function SettingsAdminPage() {
           <h1 className="text-3xl font-semibold tracking-tight text-slate-950">{t('page_title', 'admin-store-settings')}</h1>
           <p className="mt-2 text-sm text-slate-600">{t('page_subtitle', 'admin-store-settings')}</p>
         </div>
-        <p className="text-xs text-slate-500">{t('version', 'admin-store-settings')} {settings.version}{settings.updatedAt ? ` · ${t('updated', 'admin-store-settings')} ${new Date(settings.updatedAt).toLocaleString()}` : ''}</p>
+        <p className="text-xs text-slate-500">{t('version', 'admin-store-settings')} {settings.version}{settings.updatedAt ? ` · ${t('updated', 'admin-store-settings')} ${new Date(settings.updatedAt).toLocaleString(locale)}` : ''}</p>
       </header>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -264,7 +264,7 @@ function SettingsAdminPage() {
           {audit?.data.map((entry) => (
             <div key={entry._id} className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_auto] sm:gap-4">
               <p className="font-medium text-slate-800">{t(entry.action === 'reset' ? 'audit_action_reset' : entry.action === 'logo_upload' ? 'audit_action_asset_upload' : 'audit_action_update', 'admin-store-settings')} · v{entry.version}<span className="block text-xs font-normal text-slate-500">{entry.changedFields.join(', ')}</span></p>
-              <p className="text-xs text-slate-500 sm:text-right">{entry.userName || t('super_admin', 'admin-store-settings')} · {new Date(entry.createdAt).toLocaleString()}</p>
+              <p className="text-xs text-slate-500 sm:text-right">{entry.userName || t('super_admin', 'admin-store-settings')} · {new Date(entry.createdAt).toLocaleString(locale)}</p>
             </div>
           ))}
           {!audit?.data.length && <p className="py-6 text-center text-sm text-slate-500">{t('no_changes', 'admin-store-settings')}</p>}

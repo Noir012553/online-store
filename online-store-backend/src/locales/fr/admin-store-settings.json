@@ -14,6 +14,7 @@
   "reset_failed": "Impossible de rétablir les paramètres",
   "page_title": "Paramètres de la boutique",
   "settings_group_title": "Paramètres du système",
+  "step_count": "Étape {current} / {total}",
   "page_subtitle": "Identité visuelle de la boutique et avis de maintenance.",
   "version": "Version",
   "updated": "Mis à jour",

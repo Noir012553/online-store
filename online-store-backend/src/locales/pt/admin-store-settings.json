@@ -14,6 +14,7 @@
   "reset_failed": "Não foi possível restaurar as configurações",
   "page_title": "Configurações da loja",
   "settings_group_title": "Configurações do sistema",
+  "step_count": "Etapa {current} / {total}",
   "page_subtitle": "Identidade visual da loja e avisos de manutenção.",
   "version": "Versão",
   "updated": "Atualizado",

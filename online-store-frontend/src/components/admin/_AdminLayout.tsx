@@ -466,21 +466,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-8">
             {currentSystemSettingsIndex >= 0 && (
-              <nav aria-label="Điều hướng cài đặt hệ thống" className="mx-auto mb-6 max-w-6xl rounded-xl border border-slate-200 bg-white shadow-sm">
+              <nav aria-label={t('settings_group_title', 'admin-store-settings')} className="mx-auto mb-6 max-w-6xl rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Thiết lập hệ thống</p>
-                    <p className="mt-1 text-sm font-medium text-slate-900">Bước {currentSystemSettingsIndex + 1} / {systemSettingsSteps.length}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('settings_group_title', 'admin-store-settings')}</p>
+                    <p className="mt-1 text-sm font-medium text-slate-900">{t('step_count', 'admin-store-settings').replace('{current}', String(currentSystemSettingsIndex + 1)).replace('{total}', String(systemSettingsSteps.length))}</p>
                   </div>
                   <div className="flex gap-2">
                     {currentSystemSettingsIndex > 0 && (
                       <Link href={systemSettingsSteps[currentSystemSettingsIndex - 1].path} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                        <ChevronLeft className="h-4 w-4" /> Trước
+                        <ChevronLeft className="h-4 w-4" /> {t('previous', 'admin-store-settings')}
                       </Link>
                     )}
                     {currentSystemSettingsIndex < systemSettingsSteps.length - 1 && (
                       <Link href={systemSettingsSteps[currentSystemSettingsIndex + 1].path} className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">
-                        Tiếp theo <ChevronRight className="h-4 w-4" />
+                        {t('next', 'admin-store-settings')} <ChevronRight className="h-4 w-4" />
                       </Link>
                     )}
                   </div>

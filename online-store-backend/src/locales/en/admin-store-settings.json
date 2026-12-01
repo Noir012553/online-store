@@ -14,6 +14,7 @@
   "reset_failed": "Unable to restore settings",
   "page_title": "Store settings",
   "settings_group_title": "System settings",
+  "step_count": "Step {current} / {total}",
   "page_subtitle": "Storefront branding and maintenance notices.",
   "version": "Version",
   "updated": "Updated",

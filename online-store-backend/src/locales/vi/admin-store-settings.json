@@ -14,6 +14,7 @@
   "reset_failed": "Không thể khôi phục cấu hình",
   "page_title": "Cấu hình cửa hàng",
   "settings_group_title": "Cài đặt hệ thống",
+  "step_count": "Bước {current} / {total}",
   "page_subtitle": "Thương hiệu cửa hàng trực tuyến và thông báo bảo trì.",
   "version": "Phiên bản",
   "updated": "Cập nhật",
