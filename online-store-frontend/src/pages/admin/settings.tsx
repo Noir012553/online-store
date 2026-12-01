@@ -210,7 +210,7 @@ function SettingsAdminPage() {
                       <div className="flex h-20 w-32 shrink-0 items-center justify-center rounded-lg bg-slate-50 p-2">
                         {(previews[field] || value) ? <img src={previews[field] || value} alt={`${label} ${t('preview', 'admin-store-settings')}`} className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-400">{t('no_image', 'admin-store-settings')}</span>}
                       </div>
-                      <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                      <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-red-500">
                         {uploading === field ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
                         {t('choose_image', 'admin-store-settings')}
                         <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="sr-only" disabled={uploading !== null} onChange={(event) => { void uploadAsset(field, event.target.files?.[0]); event.currentTarget.value = ''; }} />
