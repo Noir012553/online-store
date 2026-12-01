@@ -11,6 +11,7 @@ const sinon = require('sinon');
 const mongoose = require('mongoose');
 const User = require('../../../models/User');
 const adminUserGovernanceService = require('../../../services/adminUserGovernanceService');
+const { setStorefrontOrigin } = require('../../../services/storefrontOriginService');
 const { authUser, registerUser, getUserProfile, updateUserProfile, getUsers, updateUser, deleteUser, hardDeleteUser } = require('../../../controllers/userController');
 
 describe('User Controller - Dynamic Data Tests', () => {

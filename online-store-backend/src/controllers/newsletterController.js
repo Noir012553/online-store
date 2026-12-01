@@ -8,6 +8,7 @@ const Newsletter = require('../models/Newsletter');
 const emailService = require('../services/emailService');
 const { getMessage } = require('../i18n/messages');
 const { verifyNewsletterUnsubscribeToken } = require('../utils/newsletterUnsubscribeToken');
+const { getStorefrontOrigin } = require('../services/storefrontOriginService');
 
 const escapeHtml = (value) => String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -111,7 +112,7 @@ const showUnsubscribeConfirmation = asyncHandler(async (req, res) => {
     const token = typeof req.query.token === 'string' ? req.query.token : '';
     const email = verifyNewsletterUnsubscribeToken(token);
     const lang = typeof req.query.lang === 'string' ? req.query.lang : req.lang;
-    const pageUrl = new URL('/newsletter/unsubscribe', process.env.FRONTEND_URL || 'https://manln.online');
+    const pageUrl = new URL('/newsletter/unsubscribe', await getStorefrontOrigin());
 
     if (token) pageUrl.searchParams.set('token', token);
     if (lang) pageUrl.searchParams.set('lang', lang);

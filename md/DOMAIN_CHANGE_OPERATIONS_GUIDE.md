@@ -4,7 +4,7 @@
 
 Mua domain mới không tự chuyển website sang domain đó. Cần cấu hình DNS/hosting, cập nhật URL trong ứng dụng, rà soát các hostname được giới hạn trong mã nguồn và cập nhật callback tại những đối tác đang tích hợp.
 
-Hiện có thể cấu hình `siteUrl` ở `/admin/settings` cho domain canonical/SEO của cửa hàng. Cấu hình này không tự thay đổi backend URL, DNS, Cloudflare Tunnel, biến môi trường của hosting hoặc URL đã lưu tại đối tác. Form `/admin/deployment` quản lý các origin tham chiếu cho luồng deployment; form không tự cập nhật DNS hay cấu hình Vercel/Render/Cloudflare. Xem thêm `DEPLOYMENT_FLOW_SWITCHING_GUIDE.md` để biết chi tiết hiện trạng và giới hạn.
+`siteUrl` ở `/admin/settings` là cấu hình runtime cho origin cửa hàng. Backend dùng nó cho URL canonical/SEO, link cửa hàng trong email/redirect và allowlist CORS/Socket.IO. Refresh-token cookie dùng domain từ hostname của `siteUrl` (bỏ tiền tố `www`) để frontend và backend subdomain cùng domain có thể dùng phiên đăng nhập; chuyển sang domain mới sẽ yêu cầu người dùng đăng nhập lại. Origin được cache ngắn hạn ở backend và cập nhật ngay trên instance sau khi Super Admin lưu. Env `FRONTEND_URL` chỉ là fallback khi `siteUrl` chưa được cấu hình. Cấu hình này không tự thay đổi API host, DNS, Cloudflare Tunnel, biến môi trường hosting, build-time Next.js settings hoặc URL đã lưu tại đối tác. Form `/admin/deployment` quản lý các origin tham chiếu cho luồng deployment; form không tự cập nhật DNS hay cấu hình Vercel/Render/Cloudflare. Xem thêm `DEPLOYMENT_FLOW_SWITCHING_GUIDE.md` để biết chi tiết hiện trạng và giới hạn.
 
 ## Biến môi trường hay giao diện admin?
 
