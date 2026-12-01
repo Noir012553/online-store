@@ -3,16 +3,32 @@ const axios = require('axios');
 const SANDBOX_API = 'https://api-m.sandbox.paypal.com';
 const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'SEK'];
 const PAYPAL_LOCALES = {
-  en: 'en_US',
-  vi: 'en_US',
-  pt: 'pt_BR',
-  fr: 'fr_FR',
-  de: 'de_DE',
-  it: 'it_IT',
-  es: 'es_ES',
-  nl: 'nl_NL',
-  sv: 'sv_SE',
+  en: 'en-US',
+  vi: 'en-US',
+  pt: 'pt-BR',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  it: 'it-IT',
+  es: 'es-ES',
+  nl: 'nl-NL',
+  sv: 'sv-SE',
 };
+
+const getProviderFailureCode = (error) => {
+  if (error.message === 'PAYPAL_CONFIG_UNAVAILABLE') return 'PAYMENT_PROVIDER_CONFIGURATION_INVALID';
+  const status = Number(error.response?.status);
+  if (status === 401 || status === 403) return 'PAYMENT_PROVIDER_AUTHENTICATION_FAILED';
+  if (status >= 400 && status < 500) return 'PAYMENT_PROVIDER_REQUEST_REJECTED';
+  return 'PAYMENT_PROVIDER_UNAVAILABLE';
+};
+
+const getSafeProviderDetails = (details) => (Array.isArray(details) ? details : [])
+  .slice(0, 5)
+  .map(({ issue, field }) => ({
+    ...(typeof issue === 'string' && /^[A-Z0-9_]{1,80}$/.test(issue) ? { issue } : {}),
+    ...(typeof field === 'string' && /^[A-Za-z0-9_./\[\]-]{1,160}$/.test(field) ? { field } : {}),
+  }))
+  .filter((detail) => detail.issue || detail.field);
 
 class PayPalAdapter {
   constructor(config, http = axios) {
@@ -74,7 +90,7 @@ class PayPalAdapter {
     try {
       this.validateConfig();
       if (!this.supportsCurrency(currency) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-        return { success: false, error: 'PAYMENT_GATEWAY_CURRENCY_UNSUPPORTED' };
+        return { success: false, code: 'PAYMENT_GATEWAY_CURRENCY_UNSUPPORTED' };
       }
       const returnUrl = new URL(this.config.returnUrl);
       returnUrl.searchParams.set('method', 'paypal');
@@ -106,10 +122,17 @@ class PayPalAdapter {
         },
       }, requestId);
       const approvalUrl = data.links?.find(link => ['payer-action', 'approve'].includes(link.rel))?.href;
-      if (!data.id || !approvalUrl) return { success: false, error: 'PAYMENT_PROVIDER_ERROR' };
+      if (!data.id || !approvalUrl) return { success: false, code: 'PAYMENT_PROVIDER_UNAVAILABLE' };
       return { success: true, data: { order: data, orderId: data.id, approvalUrl } };
-    } catch {
-      return { success: false, error: 'PAYMENT_PROVIDER_ERROR' };
+    } catch (error) {
+      console.error('[PayPalAdapter.createOrder] Provider request failed:', {
+        code: getProviderFailureCode(error),
+        status: Number(error.response?.status) || undefined,
+        providerName: typeof error.response?.data?.name === 'string' ? error.response.data.name : undefined,
+        debugId: typeof error.response?.data?.debug_id === 'string' ? error.response.data.debug_id : undefined,
+        providerDetails: getSafeProviderDetails(error.response?.data?.details),
+      });
+      return { success: false, code: getProviderFailureCode(error) };
     }
   }
 

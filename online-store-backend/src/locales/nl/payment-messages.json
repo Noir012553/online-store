@@ -14,6 +14,7 @@
   "amount_invalid": "Ongeldig bedrag",
   "gateway_unsupported": "De betalingsgateway wordt niet ondersteund",
   "gateway_currency_unsupported": "De betalingsgateway ondersteunt de vereiste valuta niet",
+  "exchange_rate_unavailable": "Er is geen wisselkoers beschikbaar om van {{fromCurrency}} naar {{toCurrency}} om te rekenen",
   "payment_initiation_failed": "Betaling kan niet worden gestart",
   "webhook_signature_missing": "De handtekening van de betalingswebhook ontbreekt",
   "webhook_invalid": "De betalingswebhook kon niet worden geverifieerd",

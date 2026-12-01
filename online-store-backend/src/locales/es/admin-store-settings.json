@@ -14,6 +14,7 @@
   "reset_failed": "No se pudo restablecer la configuración",
   "page_title": "Configuración de la tienda",
   "settings_group_title": "Configuración del sistema",
+  "step_count": "Paso {current} / {total}",
   "page_subtitle": "Imagen de marca de la tienda y avisos de mantenimiento.",
   "version": "Versión",
   "updated": "Actualizado",

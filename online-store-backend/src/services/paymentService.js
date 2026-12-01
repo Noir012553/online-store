@@ -29,6 +29,14 @@ const createPaymentFailure = (code, params = {}) => ({
   params,
 });
 
+const PAYMENT_PROVIDER_FAILURE_CODES = new Set([
+  'PAYMENT_GATEWAY_CURRENCY_UNSUPPORTED',
+  'PAYMENT_PROVIDER_CONFIGURATION_INVALID',
+  'PAYMENT_PROVIDER_AUTHENTICATION_FAILED',
+  'PAYMENT_PROVIDER_REQUEST_REJECTED',
+  'PAYMENT_PROVIDER_UNAVAILABLE',
+]);
+
 class PaymentService {
   constructor() {
     this.adapters = {};
@@ -366,11 +374,14 @@ class PaymentService {
       if (!paymentResult.success) {
         // Cập nhật Payment thành failed
         payment.status = 'failed';
-        payment.failureReason = paymentResult.error;
+        payment.failureReason = paymentResult.code || paymentResult.error;
         await payment.save();
-        await releaseReservedOrderInventory(order._id);
 
-        throw new Error(getMessage(lang, 'checkout.error_payment_url_creation'));
+        const error = new Error(getMessage(lang, 'checkout.error_payment_url_creation'));
+        error.code = PAYMENT_PROVIDER_FAILURE_CODES.has(paymentResult.code)
+          ? paymentResult.code
+          : 'PAYMENT_INITIATION_FAILED';
+        throw error;
       }
 
       // Lưu request data vào Payment
@@ -397,6 +408,15 @@ class PaymentService {
         },
       };
     } catch (error) {
+      const missingExchangeRate = error instanceof Error
+        ? /^No exchange rate found between ([A-Z]{3}) and ([A-Z]{3})$/.exec(error.message)
+        : null;
+      if (missingExchangeRate) {
+        return createPaymentFailure('PAYMENT_EXCHANGE_RATE_UNAVAILABLE', {
+          fromCurrency: missingExchangeRate[1],
+          toCurrency: missingExchangeRate[2],
+        });
+      }
       console.error('[PaymentService.initiatePayment] Error:', error.message);
       return createPaymentFailure(error.code || 'PAYMENT_INITIATION_FAILED', error.params);
     }

@@ -36,14 +36,14 @@ export function ImageViewer({
     ? [...imageSources, ...imageSources, ...imageSources]
     : imageSources;
 
-  const scrollMobileTo = (index: number, behavior: ScrollBehavior = 'smooth') => {
+  const scrollMobileTo = (index: number, behavior?: ScrollBehavior) => {
     const mobileGallery = mobileGalleryRef.current;
     if (!mobileGallery) return;
 
     const mobileIndex = hasGalleryNavigation ? index + imageSources.length : index;
     mobileGallery.scrollTo({
       left: mobileIndex * mobileGallery.clientWidth,
-      behavior,
+      behavior: behavior ?? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'),
     });
   };
 

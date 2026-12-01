@@ -5,6 +5,8 @@ import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { Button } from '../../components/ui/button';
 import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRouterConfig, type DeploymentStatus } from '../../lib/api';
 import { normalizeSiteUrl } from '../../lib/seo';
+import { useTranslation } from '../../lib/i18n';
+import { getIntlLocale } from '../../lib/localeUtils';
 
 export const getServerSideProps = async () => ({ props: {} });
 
@@ -29,7 +31,9 @@ const emptySuggestions: DeploymentSuggestions = {
   runnerIds: [],
   runnerTokenPaths: [],
 };
-const formatTime = (value?: number | string | null) => value ? new Date(value).toLocaleString() : '—';
+const formatTime = (value: number | string | null | undefined, locale: string) => value ? new Date(value).toLocaleString(locale) : '—';
+const deploymentText = (t: (key: string, namespace?: string) => string, key: string, values: Record<string, string> = {}) =>
+  Object.entries(values).reduce((message, [name, value]) => message.replaceAll(`{${name}}`, value), t(`deployment_${key}`, 'admin-deployment'));
 
 const getTunnelDomain = (frontendOrigin: string, backendOrigin: string) => {
   for (const [origin, prefix] of [[frontendOrigin, 'tunnel-frontend'], [backendOrigin, 'tunnel-backend']] as const) {
@@ -62,6 +66,7 @@ type SuggestionInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' 
 };
 
 function SuggestionInput({ value, suggestions, onChange, onValueBlur, className, ...inputProps }: SuggestionInputProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [filterMatches, setFilterMatches] = useState(false);
   const filteredSuggestions = suggestions
@@ -70,7 +75,7 @@ function SuggestionInput({ value, suggestions, onChange, onValueBlur, className,
     .slice(0, 8);
 
   return (
-    <div className="relative mt-1">
+    <div className="relative mt-1 w-full min-w-0">
       <input
         {...inputProps}
         value={value}
@@ -83,7 +88,7 @@ function SuggestionInput({ value, suggestions, onChange, onValueBlur, className,
       />
       <button
         type="button"
-        aria-label="Hiện gợi ý"
+        aria-label={t('deployment_suggestions_toggle', 'admin-deployment')}
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => { setFilterMatches(false); setOpen((current) => !current); }}
@@ -106,7 +111,7 @@ function SuggestionInput({ value, suggestions, onChange, onValueBlur, className,
               {suggestion.label !== suggestion.value && <span className="block truncate text-xs text-slate-500">{suggestion.value}</span>}
             </button>
           )) : (
-            <p className="px-3 py-2 text-sm text-slate-500">Không có gợi ý khớp nội dung đang nhập; xóa nội dung để xem các mẫu.</p>
+            <p className="px-3 py-2 text-sm text-slate-500">{t('deployment_no_suggestions', 'admin-deployment')}</p>
           )}
         </div>
       )}
@@ -114,38 +119,29 @@ function SuggestionInput({ value, suggestions, onChange, onValueBlur, className,
   );
 }
 
-const getDeploymentErrorMessage = (error: unknown, fallback: string) => {
+const getDeploymentErrorMessage = (error: unknown, fallback: string, t: (key: string, namespace?: string) => string) => {
   const details = error && typeof error === 'object' ? error as {
     code?: unknown;
     status?: unknown;
   } : {};
   const code = details.code;
-  if (code === 'DEPLOYMENT_ROUTER_NOT_CONFIGURED') {
-    return 'Cloudflare Tunnel hiện tại vẫn có; phần chưa cấu hình là Worker deployment router (DEPLOYMENT_ROUTER_URL và DEPLOYMENT_CONTROL_TOKEN ở backend). Vì vậy trang chưa đọc được trạng thái điều phối và cutover/rollback vẫn bị khóa.';
-  }
-  if (error instanceof Error && error.message === 'Deployment router is not configured safely') {
-    return 'Worker đã nhận request nhưng thiếu cấu hình an toàn. Kiểm tra binding DEPLOYMENT_STATE, secrets control/runner, runner ID và các HTTPS origin trong cấu hình Worker. Lỗi này không liên quan đến đường dẫn DPAPI runner.';
-  }
-  if (code === 'DEPLOYMENT_ROUTER_AUTH_FAILED') {
-    return 'Backend đã kết nối được Worker nhưng Worker từ chối control token. Hãy bảo đảm DEPLOYMENT_CONTROL_TOKEN trong cấu hình backend trùng chính xác với Worker Secret, rồi tải lại trạng thái.';
-  }
-  if (code === 'DEPLOYMENT_ROUTER_UNAVAILABLE') {
-    return 'Cloudflare Tunnel hiện tại vẫn có; chưa kết nối được Worker deployment router. Kiểm tra Worker và cấu hình backend; cutover/rollback vẫn bị khóa.';
-  }
-  if (code === 'DEPLOYMENT_ROUTER_CONFIG_STORE_UNAVAILABLE' || code === 'PROVIDER_CONFIG_STORE_UNAVAILABLE') {
-    return 'Kho cấu hình mã hóa chưa sẵn sàng. Backend cần PROVIDER_CONFIG_ENCRYPTION_KEY hợp lệ trước khi lưu token.';
-  }
-  if (code === 'INVALID_DEPLOYMENT_ROUTER_URL') return 'URL Worker phải là HTTPS origin, không có đường dẫn, query hoặc thông tin đăng nhập.';
-  if (code === 'DEPLOYMENT_CONTROL_TOKEN_REQUIRED') return 'Nhập control token mới trước khi lưu vì hiện chưa có token cấu hình.';
-  if (code === 'INVALID_DEPLOYMENT_CONTROL_TOKEN') return 'Control token phải dài từ 32 đến 2048 ký tự.';
-  if (code === 'INVALID_DEPLOYMENT_ORIGIN') return 'Origin phải là HTTPS origin hợp lệ, không có đường dẫn, query hoặc thông tin đăng nhập.';
-  if (code === 'INVALID_DEPLOYMENT_RUNNER_ID') return 'Runner ID chỉ được chứa chữ, số, dấu chấm, gạch ngang hoặc gạch dưới (tối đa 128 ký tự).';
-  if (code === 'INVALID_DEPLOYMENT_RUNNER_TOKEN') return 'Runner token phải dài từ 16 đến 2048 ký tự.';
-  if (code === 'DEPLOYMENT_RUNNER_TOKEN_NOT_CONFIGURED') return 'Chưa có runner token được lưu.';
-  if (code === 'INVALID_DEPLOYMENT_RUNNER_TOKEN_FILE') return 'Đường dẫn file token runner không hợp lệ hoặc quá dài.';
-  if (code === 'INVALID_DEPLOYMENT_CHECKLIST') return 'Giá trị checklist không hợp lệ.';
-  if (code === 'ROUTE_NOT_FOUND') return 'Backend đang chạy chưa có API cấu hình deployment. Cần triển khai phiên bản backend có /api/admin/deployment/config.';
-  if (code === 'REAUTHENTICATION_FAILED') return 'Mật khẩu Super Admin không chính xác.';
+  if (code === 'DEPLOYMENT_ROUTER_NOT_CONFIGURED') return t('deployment_error_router_not_configured', 'admin-deployment');
+  if (error instanceof Error && error.message === 'Deployment router is not configured safely') return t('deployment_error_worker_config', 'admin-deployment');
+  if (code === 'DEPLOYMENT_ROUTER_AUTH_FAILED') return t('deployment_error_control_token', 'admin-deployment');
+  if (code === 'DEPLOYMENT_ROUTER_UNAVAILABLE') return t('deployment_error_worker_unavailable', 'admin-deployment');
+  if (code === 'DEPLOYMENT_ROUTER_CONFIG_STORE_UNAVAILABLE' || code === 'PROVIDER_CONFIG_STORE_UNAVAILABLE') return t('deployment_error_encryption_store', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_ROUTER_URL') return t('deployment_error_router_url', 'admin-deployment');
+  if (code === 'DEPLOYMENT_CONTROL_TOKEN_REQUIRED') return t('deployment_error_control_token_required', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_CONTROL_TOKEN') return t('deployment_error_control_token_invalid', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_ORIGIN') return t('deployment_error_origin', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_RUNNER_ID') return t('deployment_error_runner_id', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_RUNNER_TOKEN') return t('deployment_error_runner_token', 'admin-deployment');
+  if (code === 'DEPLOYMENT_RUNNER_TOKEN_NOT_CONFIGURED') return t('deployment_error_runner_token_missing', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_RUNNER_TOKEN_FILE') return t('deployment_error_runner_token_file', 'admin-deployment');
+  if (code === 'INVALID_DEPLOYMENT_CHECKLIST') return t('deployment_error_checklist', 'admin-deployment');
+  if (code === 'ROUTE_NOT_FOUND') return t('deployment_error_route_missing', 'admin-deployment');
+  if (code === 'REAUTHENTICATION_FAILED') return t('deployment_error_reauth', 'admin-deployment');
+  if (error instanceof Error && error.message === 'INVALID_RUNNER_TOKEN_RESPONSE') return t('deployment_error_invalid_runner_response', 'admin-deployment');
   return error instanceof Error && !['http_error', 'api_error'].includes(error.message) ? error.message : fallback;
 };
 
@@ -155,17 +151,19 @@ const createRandomToken = () => {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
-const copyToken = async (token: string, tokenType: 'control' | 'runner') => {
+const copyToken = async (token: string, tokenType: 'control' | 'runner', t: (key: string, namespace?: string) => string) => {
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(token);
-    toast.success(`Đã sao chép ${tokenType} token.`);
+    toast.success(deploymentText(t, 'token_copied', { tokenType: t(`deployment_${tokenType}_token`, 'admin-deployment') }));
   } catch {
-    toast.error('Không thể sao chép tự động. Hãy chọn và sao chép token thủ công.');
+    toast.error(t('deployment_token_copy_failed', 'admin-deployment'));
   }
 };
 
 function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
+  const { t } = useTranslation();
+  const tr = (key: string, values: Record<string, string> = {}) => deploymentText(t, key, values);
   const [password, setPassword] = useState('');
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
@@ -183,11 +181,11 @@ function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
       const response = await deploymentAPI.revealRunnerToken(password, controller.signal);
       if (controller.signal.aborted) return;
       const revealedToken = 'runnerToken' in response ? response.runnerToken : 'runnerToken' in response.data ? response.data.runnerToken : response.data.value;
-      if (typeof revealedToken !== 'string' || !revealedToken) throw new Error('Backend không trả về runner token hợp lệ.');
+      if (typeof revealedToken !== 'string' || !revealedToken) throw new Error('INVALID_RUNNER_TOKEN_RESPONSE');
       setToken(revealedToken);
       setPassword('');
     } catch (requestError) {
-      if (!controller.signal.aborted) setError(getDeploymentErrorMessage(requestError, 'Không thể hiển thị runner token.'));
+      if (!controller.signal.aborted) setError(getDeploymentErrorMessage(requestError, tr('reveal_runner_error'), t));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -203,25 +201,25 @@ function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
 
   return (
     <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-      <h3 className="font-semibold text-slate-900">Xem runner token đã lưu</h3>
-      <p className="mt-1 text-xs text-slate-600">Xác thực lại bằng mật khẩu Super Admin. Token chỉ hiển thị trong phiên này và được xóa khỏi màn hình khi đóng.</p>
+      <h3 className="font-semibold text-slate-900">{tr('reveal_runner_title')}</h3>
+      <p className="mt-1 text-xs text-slate-600">{tr('reveal_runner_description')}</p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {!token ? (
         <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void reveal(); }}>
-          <label className="block min-w-0 flex-1 text-sm font-medium text-slate-800">Mật khẩu Super Admin
-            <input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+          <label className="block min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('admin_password')}
+            <input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
           </label>
-          <Button type="submit" disabled={loading || !password}>{loading && <LoaderCircle className="animate-spin" />} Hiển thị token</Button>
-          <Button type="button" variant="outline" onClick={dismiss}>Đóng</Button>
+          <Button type="submit" disabled={loading || !password}>{loading && <LoaderCircle className="animate-spin" />} {tr('reveal_token')}</Button>
+          <Button type="button" variant="outline" onClick={dismiss}>{tr('close')}</Button>
         </form>
       ) : (
         <div className="mt-3">
-          <label className="block text-sm font-medium text-slate-800">Runner token đã lưu
-            <input type="text" readOnly value={token} onFocus={(event) => event.currentTarget.select()} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm" />
+          <label className="block text-sm font-medium text-slate-800">{tr('stored_runner_token')}
+            <input type="text" readOnly value={token} onFocus={(event) => event.currentTarget.select()} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm" />
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => void copyToken(token, 'runner')}>Sao chép token</Button>
-            <Button type="button" variant="outline" onClick={dismiss}>Đóng và xóa khỏi màn hình</Button>
+            <Button type="button" variant="outline" onClick={() => void copyToken(token, 'runner', t)}>{tr('copy_token')}</Button>
+            <Button type="button" variant="outline" onClick={dismiss}>{tr('close_clear')}</Button>
           </div>
         </div>
       )}
@@ -230,6 +228,8 @@ function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
 }
 
 function DeploymentAdminPage() {
+  const { t, loadNamespace, locale } = useTranslation();
+  const tr = (key: string, values: Record<string, string> = {}) => deploymentText(t, key, values);
   const [status, setStatus] = useState<DeploymentStatus | null>(null);
   const [routerConfig, setRouterConfig] = useState<DeploymentRouterConfig | null>(null);
   const [routerUrl, setRouterUrl] = useState('');
@@ -277,7 +277,7 @@ function DeploymentAdminPage() {
       setReadinessChecklist(response.data.readinessChecklist);
       setConfigError('');
     } catch (requestError) {
-      setConfigError(getDeploymentErrorMessage(requestError, 'Không thể tải cấu hình control plane.'));
+      setConfigError(getDeploymentErrorMessage(requestError, tr('config_load_error'), t));
     }
     try {
       const [current, events] = await Promise.all([deploymentAPI.getStatus(), deploymentAPI.getAudit()]);
@@ -287,11 +287,13 @@ function DeploymentAdminPage() {
       setControlPlaneEvents(events.controlPlaneEvents || []);
     } catch (requestError) {
       setStatus(null);
-      setError(getDeploymentErrorMessage(requestError, 'Không thể tải trạng thái deploy.'));
+      setError(getDeploymentErrorMessage(requestError, tr('status_load_error'), t));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
+
+  useEffect(() => { void loadNamespace('admin-deployment'); }, [loadNamespace]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -372,11 +374,11 @@ function DeploymentAdminPage() {
           setAudit(events.data || []);
           setControlPlaneEvents(events.controlPlaneEvents || []);
           toast[updated.status === 'succeeded' ? 'success' : 'error'](
-            updated.status === 'succeeded' ? 'Luồng deploy đã hoàn tất.' : 'Tác vụ deploy thất bại; cần kiểm tra vận hành.',
+            updated.status === 'succeeded' ? tr('job_complete') : tr('job_failed'),
           );
         }
       } catch {
-        setError('Mất kết nối tới control plane khi theo dõi job.');
+        setError(tr('control_plane_disconnected'));
       }
     }, 3000);
     return () => window.clearInterval(timer);
@@ -400,10 +402,10 @@ function DeploymentAdminPage() {
       setRunnerToken('');
       setRevealOpen(false);
       setReauthPassword('');
-      toast.success('Đã lưu cấu hình. Các token được mã hóa; cần đồng bộ thủ công với Worker và runner.');
+      toast.success(tr('config_saved'));
       await loadData();
     } catch (requestError) {
-      setConfigError(getDeploymentErrorMessage(requestError, 'Không thể lưu cấu hình Worker.'));
+      setConfigError(getDeploymentErrorMessage(requestError, tr('save_config_error'), t));
     } finally {
       setConfigSaving(false);
     }
@@ -413,7 +415,7 @@ function DeploymentAdminPage() {
     try {
       setRunnerToken(createRandomToken());
     } catch {
-      toast.error('Không thể tạo token an toàn. Hãy sử dụng trình duyệt hỗ trợ Web Crypto trong ngữ cảnh bảo mật.');
+      toast.error(tr('error_invalid_token'));
     }
   };
 
@@ -421,7 +423,7 @@ function DeploymentAdminPage() {
     try {
       setControlToken(createRandomToken());
     } catch {
-      toast.error('Không thể tạo token an toàn. Hãy sử dụng trình duyệt hỗ trợ Web Crypto trong ngữ cảnh bảo mật.');
+      toast.error(tr('error_invalid_token'));
     }
   };
 
@@ -430,49 +432,66 @@ function DeploymentAdminPage() {
     try {
       const result = await deploymentAPI.preflight(mode);
       setPreflight((current) => ({ ...current, [mode]: result.passed }));
-      const renderHint = mode === 'vercel-render' ? ' Hãy kiểm tra trạng thái Render; dịch vụ miễn phí có thể đang ngủ.' : '';
-      toast[result.passed ? 'success' : 'error'](result.passed ? `Preflight ${mode} đạt.` : `Preflight ${mode} không đạt.${renderHint}`);
+      const modeLabel = tr(mode === 'tunnel' ? 'tunnel_mode' : 'vercel_render_mode');
+      const renderHint = mode === 'vercel-render' ? ` ${tr('render_sleep_hint')}` : '';
+      toast[result.passed ? 'success' : 'error'](result.passed
+        ? tr('preflight_passed', { mode: modeLabel })
+        : `${tr('preflight_failed', { mode: modeLabel })}${renderHint}`);
     } catch (requestError) {
       setPreflight((current) => ({ ...current, [mode]: false }));
       const details = requestError && typeof requestError === 'object' ? requestError as { status?: unknown; code?: unknown } : {};
       const codes = [typeof details.status === 'number' ? `HTTP ${details.status}` : '', typeof details.code === 'string' ? details.code : ''].filter(Boolean).join(' · ');
       const renderHint = mode === 'vercel-render' && [502, 503, 504].includes(Number(details.status))
-        ? ' Hãy kiểm tra trạng thái Render; dịch vụ miễn phí có thể đang ngủ.'
+        ? ` ${tr('render_sleep_hint')}`
         : '';
-      toast.error(`${codes ? `${codes} · ` : ''}${getDeploymentErrorMessage(requestError, 'Preflight thất bại.')}${renderHint}`);
+      toast.error(`${codes ? `${codes} · ` : ''}${getDeploymentErrorMessage(requestError, tr('preflight_error'), t)}${renderHint}`);
     } finally {
       setBusy(null);
     }
   };
 
-  const startCutover = async () => {
-    if (!window.confirm('Xác nhận chuyển toàn bộ traffic production sang Vercel + Render? Chỉ tiếp tục trong maintenance window đã phê duyệt.')) return;
+  const runCutover = async () => {
     setBusy('cutover');
     try {
       const created = await deploymentAPI.cutover();
       setJob(created);
-      toast.info(`Đã tạo job ${created.id}.`);
+      toast.info(tr('job_created', { id: created.id }));
     } catch (requestError) {
-      toast.error(getDeploymentErrorMessage(requestError, 'Không thể tạo job cutover.'));
+      toast.error(getDeploymentErrorMessage(requestError, tr('cutover_error'), t));
       await loadData();
     } finally {
       setBusy(null);
     }
   };
 
-  const startRollback = async () => {
-    if (!window.confirm('Trước tiên hãy dừng backend Render trong dashboard của nhà cung cấp để tránh hai backend cùng ghi vào cùng MongoDB production. Bạn xác nhận Render đã dừng và muốn khởi động lại frontend/backend Tunnel?')) return;
+  const startCutover = () => {
+    toast.warning(tr('cutover_confirm'), {
+      duration: Infinity,
+      action: { label: tr('confirm_action'), onClick: () => { void runCutover(); } },
+      cancel: { label: tr('cancel_action'), onClick: () => undefined },
+    });
+  };
+
+  const runRollback = async () => {
     setBusy('rollback');
     try {
       const created = await deploymentAPI.rollback();
       setJob(created);
-      toast.info(`Đã tạo job rollback ${created.id}.`);
+      toast.info(tr('rollback_job_created', { id: created.id }));
     } catch (requestError) {
-      toast.error(getDeploymentErrorMessage(requestError, 'Không thể tạo job rollback.'));
+      toast.error(getDeploymentErrorMessage(requestError, tr('rollback_error'), t));
       await loadData();
     } finally {
       setBusy(null);
     }
+  };
+
+  const startRollback = () => {
+    toast.warning(tr('rollback_confirm'), {
+      duration: Infinity,
+      action: { label: tr('confirm_action'), onClick: () => { void runRollback(); } },
+      cancel: { label: tr('cancel_action'), onClick: () => undefined },
+    });
   };
 
   const buildSuggestions = (values: string[], options: SuggestionOption[] = []) => {
@@ -483,14 +502,15 @@ function DeploymentAdminPage() {
     return [...byValue.values()].slice(0, 8);
   };
   const storeDomainHost = storeDomain ? new URL(storeDomain).hostname : '';
+  const intlLocale = getIntlLocale(locale);
   const originSuggestions = {
     TUNNEL_FRONTEND_ORIGIN: buildSuggestions([workerOrigins.TUNNEL_FRONTEND_ORIGIN, ...suggestions.TUNNEL_FRONTEND_ORIGIN], storeDomainHost ? [{
       value: `https://tunnel-frontend.${storeDomainHost}`,
-      label: 'Gợi ý từ domain cửa hàng — cần provision DNS và Tunnel origin riêng',
+      label: tr('origin_suggestion'),
     }] : []),
     TUNNEL_BACKEND_ORIGIN: buildSuggestions([workerOrigins.TUNNEL_BACKEND_ORIGIN, ...suggestions.TUNNEL_BACKEND_ORIGIN], storeDomainHost ? [{
       value: `https://tunnel-backend.${storeDomainHost}`,
-      label: 'Gợi ý từ domain cửa hàng — cần provision DNS và Tunnel origin riêng',
+      label: tr('origin_suggestion'),
     }] : []),
     VERCEL_FRONTEND_ORIGIN: buildSuggestions([workerOrigins.VERCEL_FRONTEND_ORIGIN, ...suggestions.VERCEL_FRONTEND_ORIGIN]),
     RENDER_BACKEND_ORIGIN: buildSuggestions([workerOrigins.RENDER_BACKEND_ORIGIN, ...suggestions.RENDER_BACKEND_ORIGIN]),
@@ -506,32 +526,32 @@ function DeploymentAdminPage() {
     <main className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-red-600">Super Admin</p>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">Chuyển luồng triển khai</h1>
-          <p className="mt-2 max-w-3xl text-sm text-slate-600">Điều khiển routing qua control plane độc lập. Mode trong Durable Object chỉ phản ánh traffic production nếu hostname production đã được gắn Worker route; màn hình này không thay đổi DNS hoặc cấu hình nhà cung cấp.</p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-red-600">{tr('super_admin')}</p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">{tr('title')}</h1>
+          <p className="mt-2 max-w-3xl text-sm text-slate-600">{tr('description')}</p>
         </div>
-        <Button variant="outline" onClick={() => void loadData()} disabled={loading || Boolean(busy)}>
-          {loading ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} Tải lại
+        <Button variant="outline" className="w-full sm:w-auto" onClick={() => void loadData()} disabled={loading || Boolean(busy)}>
+          {loading ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} {tr('reload')}
         </Button>
       </div>
 
       {error && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"><CircleAlert className="mr-2 inline size-4" />{error}</div>}
 
-      <section aria-labelledby="deployment-setup-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 id="deployment-setup-title" className="text-lg font-semibold text-slate-900">Cấu hình deployment</h2>
-        <p className="mt-1 text-sm text-slate-600">Gợi ý Tunnel lấy từ domain cửa hàng nhưng không xác nhận DNS đã provision. URL Vercel, Render và Worker phải lấy từ dashboard tương ứng. Các giá trị đã nhập được ghi nhớ riêng theo từng loại ô; token bí mật không được đưa vào gợi ý. Lưu tại đây không tự cập nhật Cloudflare hoặc WinSW.</p>
-        <p className="mt-2 text-sm text-slate-600">{storeDomainHost ? <>Domain cửa hàng dùng làm gợi ý: <code>{storeDomainHost}</code></> : <>Chưa tải được domain cửa hàng. Hãy cấu hình tại Cài đặt cửa hàng để tạo gợi ý Tunnel.</>}</p>
+      <section aria-labelledby="deployment-setup-title" className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h2 id="deployment-setup-title" className="text-lg font-semibold text-slate-900">{tr('config_title')}</h2>
+        <p className="mt-1 text-sm text-slate-600">{tr('config_description')}</p>
+        <p className="mt-2 text-sm text-slate-600">{storeDomainHost ? <>{tr('store_domain_hint', { domain: storeDomainHost })}</> : tr('store_domain_missing')}</p>
         {configError && <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{configError}</p>}
-        {routerConfig && <p className="mt-3 text-xs text-slate-500">Backend URL: {routerConfig.routerUrlSource === 'unset' ? 'chưa cấu hình' : `nguồn ${routerConfig.routerUrlSource}`} · Control token: {routerConfig.controlTokenValid ? `đã cấu hình (${routerConfig.controlTokenSource})` : 'chưa hợp lệ hoặc chưa cấu hình'} · Runner token: {routerConfig.runnerTokenConfigured ? 'đã lưu mã hóa' : 'chưa lưu'} · Kho mã hóa: {routerConfig.storeAvailable ? 'sẵn sàng' : 'chưa sẵn sàng'}</p>}
-        {routerConfig && !routerConfig.storeAvailable && <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Backend cần <code>PROVIDER_CONFIG_ENCRYPTION_KEY</code> gồm 64 ký tự hex để lưu cấu hình mã hóa.</p>}
+        {routerConfig && <p className="mt-3 break-words text-xs text-slate-500">{tr('backend_url_status', { status: routerConfig.routerUrlSource === 'unset' ? tr('router_not_configured') : tr('router_saved_source', { source: tr(routerConfig.routerUrlSource) }) })} · Control token: {routerConfig.controlTokenValid ? tr('control_token_valid', { source: tr(routerConfig.controlTokenSource) }) : tr('control_token_invalid_status')} · Runner token: {routerConfig.runnerTokenConfigured ? tr('runner_token_saved') : tr('runner_token_not_saved')} · {tr('encryption_store')}: {routerConfig.storeAvailable ? tr('encryption_store_ready') : tr('encryption_store_not_ready')}</p>}
+        {routerConfig && !routerConfig.storeAvailable && <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr('encryption_key_warning')}</p>}
         <form className="mt-4" onSubmit={(event) => { event.preventDefault(); void saveRouterConfig(); }}>
-          <ol className="grid gap-4 md:grid-cols-2">
-            <li className="rounded-lg border border-slate-200 p-4">
-              <h3 className="font-semibold text-slate-900">1. Cloudflare Worker</h3>
-              <p className="mt-1 text-sm text-slate-600">Nhập HTTPS origins và cấu hình secrets cho Worker <code>deployment-router</code>. Tunnel origins phải có Cloudflare Access policy và Worker Secrets <code>TUNNEL_ACCESS_CLIENT_ID</code>/<code>TUNNEL_ACCESS_CLIENT_SECRET</code>; Durable Object binding <code>DEPLOYMENT_STATE</code> vẫn được quản lý qua Wrangler.</p>
-              <div className="mt-3 grid gap-3">
-                <label className="block text-sm font-medium text-slate-800">Tên miền gốc Tunnel
-                  <SuggestionInput type="text" value={tunnelDomain} suggestions={storeDomainHost ? [{ value: storeDomainHost, label: 'Domain website — chỉ dùng nếu đã trỏ trực tiếp tới Tunnel' }] : []} onChange={(value) => {
+          <ol className="grid min-w-0 gap-4 md:grid-cols-2">
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
+              <h3 className="font-semibold text-slate-900">{tr('worker_step')}</h3>
+              <p className="mt-1 text-sm text-slate-600">{tr('worker_step_help')}</p>
+              <div className="mt-3 grid min-w-0 gap-3">
+                <label className="block text-sm font-medium text-slate-800">{tr('tunnel_domain')}
+                  <SuggestionInput type="text" value={tunnelDomain} suggestions={storeDomainHost ? [{ value: storeDomainHost, label: tr('tunnel_domain_suggestion') }] : []} onChange={(value) => {
                     const host = getTunnelOriginHost(value);
                     setTunnelDomain(value);
                     if (!host) return;
@@ -541,97 +561,97 @@ function DeploymentAdminPage() {
                       TUNNEL_FRONTEND_ORIGIN: `https://tunnel-frontend.${host}`,
                       TUNNEL_BACKEND_ORIGIN: `https://tunnel-backend.${host}`,
                     }));
-                  }} placeholder={storeDomainHost || 'Domain đã trỏ trực tiếp tới Tunnel'} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-                  <span className="mt-1 block text-xs font-normal text-slate-500">Gợi ý lấy từ domain cửa hàng; chỉ sử dụng sau khi đã provision hostname riêng và trỏ trực tiếp tới Tunnel, không dùng hostname đang đi qua Worker.</span>
+                  }} placeholder={storeDomainHost || tr('tunnel_domain_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <span className="mt-1 block text-xs font-normal text-slate-500">{tr('tunnel_domain_hint')}</span>
                 </label>
                 {([
-                  ['TUNNEL_FRONTEND_ORIGIN', 'Tunnel frontend origin'],
-                  ['TUNNEL_BACKEND_ORIGIN', 'Tunnel backend origin'],
-                  ['VERCEL_FRONTEND_ORIGIN', 'Vercel frontend origin'],
-                  ['RENDER_BACKEND_ORIGIN', 'Render backend origin'],
+                  ['TUNNEL_FRONTEND_ORIGIN', tr('tunnel_frontend_origin')],
+                  ['TUNNEL_BACKEND_ORIGIN', tr('tunnel_backend_origin')],
+                  ['VERCEL_FRONTEND_ORIGIN', tr('vercel_frontend_origin')],
+                  ['RENDER_BACKEND_ORIGIN', tr('render_backend_origin')],
                 ] as const).map(([key, label]) => (
                   <label key={key} className="block text-sm font-medium text-slate-800">{label}
-                    <SuggestionInput type="url" value={workerOrigins[key]} suggestions={originSuggestions[key]} onChange={(value) => setWorkerOrigins((current) => ({ ...current, [key]: value }))} onValueBlur={(value) => rememberSuggestion(key, value)} placeholder="HTTPS origin đã provision" className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-                    <span className="mt-1 block text-xs font-normal text-slate-500">HTTPS origin riêng, không có path/query. Tunnel cần DNS/ingress đã provision và được bảo vệ bằng Cloudflare Access; Vercel/Render lấy URL thật từ dashboard.</span>
+                    <SuggestionInput type="url" value={workerOrigins[key]} suggestions={originSuggestions[key]} onChange={(value) => setWorkerOrigins((current) => ({ ...current, [key]: value }))} onValueBlur={(value) => rememberSuggestion(key, value)} placeholder={tr('origin_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                    <span className="mt-1 block text-xs font-normal text-slate-500">{tr('origin_hint')}</span>
                   </label>
                 ))}
                 <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_ID
-                  <SuggestionInput required maxLength={128} value={runnerId} suggestions={runnerIdSuggestions} onChange={setRunnerId} onValueBlur={(value) => rememberSuggestion('runnerIds', value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <SuggestionInput required maxLength={128} value={runnerId} suggestions={runnerIdSuggestions} onChange={setRunnerId} onValueBlur={(value) => rememberSuggestion('runnerIds', value)} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                 </label>
                 <div>
-                  <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_TOKEN mới
-                    <input type="text" autoComplete="off" spellCheck={false} maxLength={2048} value={runnerToken} onChange={(event) => setRunnerToken(event.target.value)} placeholder={routerConfig?.runnerTokenConfigured ? 'Để trống để giữ token hiện tại' : 'Tối thiểu 16 ký tự'} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <label className="block text-sm font-medium text-slate-800">{tr('runner_token_new')}
+                    <input type="text" autoComplete="off" spellCheck={false} maxLength={2048} value={runnerToken} onChange={(event) => setRunnerToken(event.target.value)} placeholder={routerConfig?.runnerTokenConfigured ? tr('keep_existing_token') : tr('token_minimum')} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" onClick={generateRunnerToken}>Tạo token ngẫu nhiên 256-bit</Button>
-                    <Button type="button" variant="outline" disabled={!runnerToken} onClick={() => void copyToken(runnerToken, 'runner')}>Sao chép token mới</Button>
+                    <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={generateRunnerToken}>{tr('generate_runner_token')}</Button>
+                    <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={!runnerToken} onClick={() => void copyToken(runnerToken, 'runner', t)}>{tr('copy_new_token')}</Button>
                   </div>
-                  <p className="mt-2 text-xs text-slate-600">Tạo token không tự lưu. Nhấn Lưu cấu hình deployment và xác nhận bằng mật khẩu Super Admin để lưu mã hóa; sau đó phải tự đồng bộ chính giá trị này vào Cloudflare Worker Secret và file DPAPI của Windows runner.</p>
-                  <p className="mt-1 text-xs text-slate-600">Token không phải mật khẩu dùng một lần: tạo một lần và dùng để xác thực cho đến khi được thay thế (rotate).</p>
+                  <p className="mt-2 text-xs text-slate-600">{tr('runner_token_help')}</p>
+                  <p className="mt-1 text-xs text-slate-600">{tr('token_rotation_help')}</p>
                 </div>
               </div>
             </li>
-            <li className="rounded-lg border border-slate-200 p-4">
-              <h3 className="font-semibold text-slate-900">2. Backend API</h3>
-              <p className="mt-1 text-sm text-slate-600">Các trường này được backend dùng trực tiếp; cấu hình database ưu tiên environment variables.</p>
-              <div className="mt-3 grid gap-3">
-                <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_ROUTER_URL
-                  <SuggestionInput type="url" required maxLength={2048} value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} placeholder="URL Worker đã deploy" className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-                  <span className="mt-1 block text-xs font-normal text-slate-500">HTTPS origin của Worker, không có path, query hoặc thông tin đăng nhập.</span>
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
+              <h3 className="font-semibold text-slate-900">{tr('backend_step')}</h3>
+              <p className="mt-1 text-sm text-slate-600">{tr('backend_config_help')}</p>
+              <div className="mt-3 grid min-w-0 gap-3">
+                <label className="block text-sm font-medium text-slate-800">{tr('router_url')}
+                  <SuggestionInput type="url" required maxLength={2048} value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} placeholder={tr('router_url_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <span className="mt-1 block text-xs font-normal text-slate-500">{tr('router_url_hint')}</span>
                 </label>
                 <div>
-                  <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_CONTROL_TOKEN mới
-                    <input type="password" required={!routerConfig?.controlTokenValid} autoComplete="new-password" maxLength={2048} value={controlToken} onChange={(event) => setControlToken(event.target.value)} placeholder={routerConfig?.controlTokenValid ? 'Để trống để giữ token hiện tại' : 'Từ 32 đến 2048 ký tự'} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <label className="block text-sm font-medium text-slate-800">{tr('control_token_new')}
+                    <input type="password" required={!routerConfig?.controlTokenValid} autoComplete="new-password" maxLength={2048} value={controlToken} onChange={(event) => setControlToken(event.target.value)} placeholder={routerConfig?.controlTokenValid ? tr('keep_existing_token') : tr('control_token_minimum')} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" onClick={generateControlToken}>Tạo control token ngẫu nhiên 256-bit</Button>
-                    <Button type="button" variant="outline" disabled={!controlToken} onClick={() => void copyToken(controlToken, 'control')}>Sao chép token mới</Button>
+                    <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={generateControlToken}>{tr('generate_control_token')}</Button>
+                    <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={!controlToken} onClick={() => void copyToken(controlToken, 'control', t)}>{tr('copy_new_token')}</Button>
                   </div>
-                  <p className="mt-2 text-xs text-slate-600">Token được lưu mã hóa khi bấm Lưu và phải đồng bộ cùng giá trị với Cloudflare Worker Secret. Token dùng lâu dài cho tới khi thay thế, không phải mã dùng một lần.</p>
+                  <p className="mt-2 text-xs text-slate-600">{tr('control_token_help')}</p>
                 </div>
-                <p className="text-xs text-slate-600"><code>DEPLOYMENT_SWITCH_ENABLED=false</code> cho đến khi staging được duyệt.</p>
+                <p className="text-xs text-slate-600">{tr('switch_disabled_note')}</p>
               </div>
             </li>
-            <li className="rounded-lg border border-slate-200 p-4">
-              <h3 className="font-semibold text-slate-900">3. Windows runner</h3>
-              <p className="mt-1 text-sm text-slate-600">Các giá trị cần đồng bộ trong cấu hình WinSW service. Runner ID phải trùng với Worker.</p>
-              <div className="mt-3 grid gap-3">
-                <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_ROUTER_URL
-                  <SuggestionInput type="url" required value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
+              <h3 className="font-semibold text-slate-900">{tr('runner_step')}</h3>
+              <p className="mt-1 text-sm text-slate-600">{tr('runner_config_help')}</p>
+              <div className="mt-3 grid min-w-0 gap-3">
+                <label className="block text-sm font-medium text-slate-800">{tr('router_url')}
+                  <SuggestionInput type="url" required value={routerUrl} suggestions={routerUrlSuggestions} onChange={setRouterUrl} onValueBlur={(value) => rememberSuggestion('routerUrls', value)} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
                 </label>
                 <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_ID
-                  <input readOnly value={runnerId} className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
+                  <input readOnly value={runnerId} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-normal text-slate-600" />
                 </label>
                 <label className="block text-sm font-medium text-slate-800">DEPLOYMENT_RUNNER_TOKEN_DPAPI_FILE
-                  <SuggestionInput maxLength={1024} value={runnerTokenFilePath} suggestions={runnerPathSuggestions} onChange={setRunnerTokenFilePath} onValueBlur={(value) => rememberSuggestion('runnerTokenPaths', value)} placeholder="Đường dẫn file DPAPI trên máy runner" className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+                  <SuggestionInput maxLength={1024} value={runnerTokenFilePath} suggestions={runnerPathSuggestions} onChange={setRunnerTokenFilePath} onValueBlur={(value) => rememberSuggestion('runnerTokenPaths', value)} placeholder={tr('runner_token_file_placeholder')} className="block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
                 </label>
               </div>
             </li>
-            <li className="rounded-lg border border-slate-200 p-4">
-              <h3 className="font-semibold text-slate-900">4. Kiểm tra trước khi bật switch</h3>
-              <p className="mt-1 text-sm text-slate-600">Checklist được lưu để theo dõi vận hành; đánh dấu chỉ xác nhận thủ công, không thay thế preflight hoặc staging.</p>
+            <li className="min-w-0 rounded-lg border border-slate-200 p-4">
+              <h3 className="font-semibold text-slate-900">{tr('readiness_title')}</h3>
+              <p className="mt-1 text-sm text-slate-600">{tr('readiness_help')}</p>
               <div className="mt-3 space-y-3">
                 {([
-                  ['WORKER_DEPLOYED', 'Đã áp dụng và deploy cấu hình Worker'],
-                  ['RUNNER_CONFIGURED', 'Đã cấu hình, khởi động runner và xác nhận online'],
-                  ['STAGING_VERIFIED', 'Đã chạy preflight Tunnel và Vercel + Render, staging đạt'],
+                  ['WORKER_DEPLOYED', tr('check_worker')],
+                  ['RUNNER_CONFIGURED', tr('check_runner')],
+                  ['STAGING_VERIFIED', tr('check_staging')],
                 ] as const).map(([key, label]) => (
                   <label key={key} className="flex items-start gap-2 text-sm text-slate-700">
                     <input type="checkbox" checked={readinessChecklist[key]} onChange={(event) => setReadinessChecklist((current) => ({ ...current, [key]: event.target.checked }))} className="mt-1" />
                     <span>{label}</span>
                   </label>
                 ))}
-                <p className="text-xs text-slate-600">Tunnel origin phải là HTTPS hostname riêng; không dùng <code>127.0.0.1</code> hoặc hostname production đi qua chính Worker.</p>
+                <p className="text-xs text-slate-600">{tr('tunnel_origin_warning')}</p>
               </div>
             </li>
           </ol>
-          <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-800">Mật khẩu Super Admin để xác nhận lưu
-              <input type="password" required autoComplete="current-password" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+          <div className="mt-4 grid min-w-0 gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
+            <label className="block text-sm font-medium text-slate-800">{tr('admin_password_save')}
+              <input type="password" required autoComplete="current-password" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
             </label>
             <div className="flex items-end">
               <Button type="submit" disabled={configSaving || loading || !routerConfig?.storeAvailable || !routerUrl.trim() || !reauthPassword}>
-                {configSaving && <LoaderCircle className="animate-spin" />} Lưu cấu hình deployment
+                {configSaving && <LoaderCircle className="animate-spin" />} {tr('save_config')}
               </Button>
             </div>
           </div>
@@ -639,40 +659,40 @@ function DeploymentAdminPage() {
         {routerConfig?.runnerTokenConfigured && (revealOpen ? (
           <RevealRunnerToken onDismiss={() => setRevealOpen(false)} />
         ) : (
-          <Button type="button" variant="outline" className="mt-4" onClick={() => setRevealOpen(true)}>Xem token runner đã lưu</Button>
+          <Button type="button" variant="outline" className="mt-4 w-full sm:w-auto" onClick={() => setRevealOpen(true)}>{tr('reveal_runner_title')}</Button>
         ))}
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Mode trong control plane</p>
-          <p className="mt-2 text-xl font-semibold text-slate-900">{loading ? 'Đang kiểm tra…' : status?.mode === 'tunnel' ? 'Cloudflare Tunnel' : status?.mode === 'vercel-render' ? 'Vercel + Render' : 'Không khả dụng'}</p>
-          <p className="mt-1 text-xs text-slate-500">Đọc từ Durable Object; không xác nhận hostname production đã đi qua Worker.</p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+          <p className="text-sm text-slate-500">{tr('mode_control_plane')}</p>
+          <p className="mt-2 text-xl font-semibold text-slate-900">{loading ? tr('waiting') : status?.mode === 'tunnel' ? tr('tunnel_mode') : status?.mode === 'vercel-render' ? tr('vercel_render_mode') : tr('mode_unavailable')}</p>
+          <p className="mt-1 text-xs text-slate-500">{tr('mode_description')}</p>
         </div>
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Windows runner</p>
-          <p className={`mt-2 text-xl font-semibold ${status?.runnerOnline ? 'text-emerald-700' : status ? 'text-red-700' : 'text-slate-500'}`}>{loading ? 'Đang kiểm tra…' : status ? status.runnerOnline ? 'Đang trực tuyến' : 'Ngoại tuyến' : 'Không khả dụng'}</p>
-          <p className="mt-1 text-xs text-slate-500">Heartbeat: {status ? formatTime(status.lastRunnerHeartbeatAt) : loading ? 'Đang tải…' : 'Không có dữ liệu'}</p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+          <p className="text-sm text-slate-500">{tr('windows_runner')}</p>
+          <p className={`mt-2 text-xl font-semibold ${status?.runnerOnline ? 'text-emerald-700' : status ? 'text-red-700' : 'text-slate-500'}`}>{loading ? tr('waiting') : status ? status.runnerOnline ? tr('runner_online') : tr('runner_offline') : tr('runner_unknown')}</p>
+          <p className="mt-1 text-xs text-slate-500">{tr('heartbeat', { time: status ? formatTime(status.lastRunnerHeartbeatAt, intlLocale) : loading ? tr('waiting') : '—' })}</p>
         </div>
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Job gần nhất</p>
-          <p className="mt-2 break-all text-sm font-semibold text-slate-900">{job?.id || 'Chưa có job trong phiên này'}</p>
-          <p className="mt-1 text-xs text-slate-500">{job ? `${job.action} · ${job.status}` : 'Job có thể theo dõi bằng ID.'}</p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+          <p className="text-sm text-slate-500">{tr('last_job')}</p>
+          <p className="mt-2 break-all text-sm font-semibold text-slate-900">{job?.id || tr('no_job')}</p>
+          <p className="mt-1 text-xs text-slate-500">{job ? `${job.action} · ${job.status}` : tr('job_hint')}</p>
         </div>
       </section>
 
-      <section className="rounded-xl border bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-slate-700" /><h2 className="text-lg font-semibold">Kiểm tra health (preflight)</h2></div>
-        <p className="mt-1 text-sm text-slate-600">Preflight chỉ gọi health endpoint đã cấu hình; không deploy và không đổi traffic. “Chưa kiểm tra” là chưa chạy preflight trong phiên này, không có nghĩa target chưa được triển khai. Kết quả này cũng không thay thế kiểm thử staging đăng nhập, thanh toán, callback và websocket.</p>
+      <section className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-slate-700" /><h2 className="text-lg font-semibold">{tr('preflight_title')}</h2></div>
+        <p className="mt-1 text-sm text-slate-600">{tr('preflight_description')}</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          {([['vercel-render', 'Vercel + Render'], ['tunnel', 'Cloudflare Tunnel']] as const).map(([mode, label]) => (
-            <div key={mode} className="flex items-center gap-3 rounded-lg border p-3">
+          {([['vercel-render', tr('vercel_render_mode')], ['tunnel', tr('tunnel_mode')]] as const).map(([mode, label]) => (
+            <div key={mode} className="flex flex-col items-stretch gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
               <span className="font-medium">{label}</span>
               <span className={`text-sm ${preflight[mode] === true ? 'text-emerald-700' : preflight[mode] === false ? 'text-red-700' : 'text-slate-400'}`}>
-                {preflight[mode] === true ? 'Health đạt' : preflight[mode] === false ? 'Health không đạt' : 'Chưa kiểm tra'}
+                {preflight[mode] === true ? tr('health_passed') : preflight[mode] === false ? tr('health_failed') : tr('not_checked')}
               </span>
-              <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void runPreflight(mode)}>
-                {busy === `preflight:${mode}` && <LoaderCircle className="animate-spin" />} Kiểm tra health
+              <Button className="w-full sm:w-auto" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void runPreflight(mode)}>
+                {busy === `preflight:${mode}` && <LoaderCircle className="animate-spin" />} {tr('check_health')}
               </Button>
             </div>
           ))}
@@ -680,44 +700,61 @@ function DeploymentAdminPage() {
       </section>
 
       <section className="rounded-xl border border-slate-300 bg-slate-50 p-5">
-        <div className="flex items-center gap-2"><Activity className="size-5" /><h2 className="text-lg font-semibold">Thao tác production</h2></div>
-        <p className="mt-1 text-sm text-slate-600">Chỉ thao tác trong cửa sổ bảo trì đã phê duyệt. Nếu runner hoặc control plane không sẵn sàng, thao tác sẽ bị từ chối.</p>
-        {!status?.switchEnabled && <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Switch đang khóa. Backend chỉ chấp nhận cutover/rollback khi DEPLOYMENT_SWITCH_ENABLED được bật sau khi hoàn tất kiểm thử staging và xác nhận vận hành.</p>}
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button disabled={!cutoverReady || Boolean(busy)} onClick={() => void startCutover()}>
-            {busy === 'cutover' ? <LoaderCircle className="animate-spin" /> : <ArrowLeftRight />} Cutover sang Vercel + Render
+        <div className="flex items-center gap-2"><Activity className="size-5" /><h2 className="text-lg font-semibold">{tr('status_production_title')}</h2></div>
+        <p className="mt-1 text-sm text-slate-600">{tr('status_production_description')}</p>
+        {!status?.switchEnabled && <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr('switch_locked')}</p>}
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button className="w-full sm:w-auto" disabled={!cutoverReady || Boolean(busy)} onClick={() => void startCutover()}>
+            {busy === 'cutover' ? <LoaderCircle className="animate-spin" /> : <ArrowLeftRight />} {tr('cutover_button')}
           </Button>
-          <Button variant="destructive" disabled={!rollbackReady || Boolean(busy)} onClick={() => void startRollback()}>
-            {busy === 'rollback' ? <LoaderCircle className="animate-spin" /> : <RotateCcw />} Khởi chạy rollback về Tunnel
+          <Button className="w-full sm:w-auto" variant="destructive" disabled={!rollbackReady || Boolean(busy)} onClick={() => void startRollback()}>
+            {busy === 'rollback' ? <LoaderCircle className="animate-spin" /> : <RotateCcw />} {tr('rollback_button')}
           </Button>
         </div>
-        {activeJob && <p role="status" className="mt-4 text-sm font-medium text-blue-800">Job {job.id}: {job.action} · {job.status}{job.recovery ? ' · khôi phục tự động' : ''}</p>}
-        {job && terminalStatuses.has(job.status) && <p className="mt-4 text-sm text-slate-600">Job {job.id} kết thúc với trạng thái {job.status}.</p>}
       </section>
 
       <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
-        <div className="border-b px-5 py-4"><h2 className="text-lg font-semibold">Audit API Super Admin</h2></div>
-        <div className="overflow-x-auto">
+        <div className="border-b px-4 py-4 sm:px-5"><h2 className="text-lg font-semibold">{tr('audit_title')}</h2></div>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">Thời điểm</th><th className="px-5 py-3">Tác vụ</th><th className="px-5 py-3">Admin</th><th className="px-5 py-3">Luồng / job</th><th className="px-5 py-3">Kết quả</th></tr></thead>
+            <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">{tr('audit_time')}</th><th className="px-5 py-3">{tr('audit_action')}</th><th className="px-5 py-3">{tr('audit_admin')}</th><th className="px-5 py-3">{tr('audit_mode_job')}</th><th className="px-5 py-3">{tr('audit_outcome')}</th></tr></thead>
             <tbody className="divide-y">
-              {audit.map((event) => <tr key={event._id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.createdAt)}</td><td className="px-5 py-3">{event.action}</td><td className="px-5 py-3">{event.actorName}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.outcome}</td></tr>)}
-              {audit.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={5}>Chưa có bản ghi audit.</td></tr>}
+              {audit.map((event) => <tr key={event._id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.createdAt, intlLocale)}</td><td className="px-5 py-3">{event.action}</td><td className="px-5 py-3">{event.actorName}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.outcome}</td></tr>)}
+              {audit.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={5}>{tr('audit_empty')}</td></tr>}
             </tbody>
           </table>
+        </div>
+        <div className="divide-y sm:hidden">
+          {audit.map((event) => <article key={event._id} className="space-y-2 p-4 text-sm">
+            <p className="font-medium text-slate-900">{event.action}</p>
+            <p><span className="text-slate-500">{tr('audit_time')}: </span>{formatTime(event.createdAt, intlLocale)}</p>
+            <p><span className="text-slate-500">{tr('audit_admin')}: </span>{event.actorName}</p>
+            <p className="break-words"><span className="text-slate-500">{tr('audit_mode_job')}: </span>{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</p>
+            <p><span className="text-slate-500">{tr('audit_outcome')}: </span>{event.outcome}</p>
+          </article>)}
+          {audit.length === 0 && <p className="p-5 text-center text-sm text-slate-500">{tr('audit_empty')}</p>}
         </div>
       </section>
 
       <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
-        <div className="border-b px-5 py-4"><h2 className="text-lg font-semibold">Sự kiện control plane</h2><p className="mt-1 text-sm text-slate-500">Lịch sử độc lập trên Durable Object, lưu tối đa 100 sự kiện gần nhất.</p></div>
-        <div className="overflow-x-auto">
+        <div className="border-b px-4 py-4 sm:px-5"><h2 className="text-lg font-semibold">{tr('events_title')}</h2><p className="mt-1 text-sm text-slate-500">{tr('events_description')}</p></div>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[650px] text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">Thời điểm</th><th className="px-5 py-3">Sự kiện</th><th className="px-5 py-3">Mode / job</th><th className="px-5 py-3">Actor</th></tr></thead>
+            <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">{tr('audit_time')}</th><th className="px-5 py-3">{tr('event')}</th><th className="px-5 py-3">{tr('event_mode_job')}</th><th className="px-5 py-3">{tr('event_actor')}</th></tr></thead>
             <tbody className="divide-y">
-              {controlPlaneEvents.map((event) => <tr key={event.id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.timestamp)}</td><td className="px-5 py-3">{event.type}{event.passed === undefined ? '' : event.passed ? ' · đạt' : ' · không đạt'}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.actorId || '—'}</td></tr>)}
-              {controlPlaneEvents.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={4}>Chưa có sự kiện control plane.</td></tr>}
+              {controlPlaneEvents.map((event) => <tr key={event.id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.timestamp, intlLocale)}</td><td className="px-5 py-3">{event.type}{event.passed === undefined ? '' : ` · ${tr(event.passed ? 'event_passed' : 'event_failed')}`}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.actorId || '—'}</td></tr>)}
+              {controlPlaneEvents.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={4}>{tr('events_empty')}</td></tr>}
             </tbody>
           </table>
+        </div>
+        <div className="divide-y sm:hidden">
+          {controlPlaneEvents.map((event) => <article key={event.id} className="space-y-2 p-4 text-sm">
+            <p className="break-words font-medium text-slate-900">{event.type}{event.passed === undefined ? '' : ` · ${tr(event.passed ? 'event_passed' : 'event_failed')}`}</p>
+            <p><span className="text-slate-500">{tr('audit_time')}: </span>{formatTime(event.timestamp, intlLocale)}</p>
+            <p className="break-words"><span className="text-slate-500">{tr('event_mode_job')}: </span>{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</p>
+            <p className="break-all"><span className="text-slate-500">{tr('event_actor')}: </span>{event.actorId || '—'}</p>
+          </article>)}
+          {controlPlaneEvents.length === 0 && <p className="p-5 text-center text-sm text-slate-500">{tr('events_empty')}</p>}
         </div>
       </section>
     </main>

@@ -14,6 +14,7 @@
   "reset_failed": "Einstellungen konnten nicht zurückgesetzt werden",
   "page_title": "Shop-Einstellungen",
   "settings_group_title": "Systemeinstellungen",
+  "step_count": "Schritt {current} / {total}",
   "page_subtitle": "Shop-Branding und Wartungshinweise.",
   "version": "Version",
   "updated": "Aktualisiert",

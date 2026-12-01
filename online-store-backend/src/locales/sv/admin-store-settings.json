@@ -14,6 +14,7 @@
   "reset_failed": "Det gick inte att återställa inställningarna",
   "page_title": "Butiksinställningar",
   "settings_group_title": "Systeminställningar",
+  "step_count": "Steg {current} / {total}",
   "page_subtitle": "Webbutikens varumärke och underhållsmeddelanden.",
   "version": "Version",
   "updated": "Uppdaterad",

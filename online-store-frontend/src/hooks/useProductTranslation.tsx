@@ -19,7 +19,7 @@ export function useProductTranslation(productId: string | null) {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['product-translation', productId, locale],
-    queryFn: async ({ signal }) => {
+    queryFn: async () => {
       if (!productId) {
         return null;
       }
@@ -27,7 +27,6 @@ export function useProductTranslation(productId: string | null) {
       const response = await apiCall<{ data?: TranslatedProduct }>(
         `/products/${encodeURIComponent(productId)}/translations?lang=${encodeURIComponent(locale)}`,
         {
-          signal,
           timeout: 8000,
           skipErrorToast: true,
         },

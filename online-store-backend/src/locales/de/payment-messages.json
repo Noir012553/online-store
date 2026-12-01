@@ -14,6 +14,7 @@
   "amount_invalid": "Ungültiger Betrag",
   "gateway_unsupported": "Das Zahlungsgateway wird nicht unterstützt",
   "gateway_currency_unsupported": "Das Zahlungsgateway unterstützt die erforderliche Währung nicht",
+  "exchange_rate_unavailable": "Es ist kein Wechselkurs für die Umrechnung von {{fromCurrency}} in {{toCurrency}} verfügbar",
   "payment_initiation_failed": "Zahlung konnte nicht eingeleitet werden",
   "webhook_signature_missing": "Die Signatur des Zahlungs-Webhooks fehlt",
   "webhook_invalid": "Der Zahlungs-Webhook konnte nicht verifiziert werden",
