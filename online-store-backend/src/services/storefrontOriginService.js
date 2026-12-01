@@ -64,7 +64,8 @@ const getStorefrontOrigin = async () => (
 const getAllowedBrowserOrigins = async () => {
   const configuredOrigin = await loadStorefrontOrigin();
   const fallbackOrigin = configuredOrigin ? '' : normalizeOrigin(process.env.FRONTEND_URL);
-  return [...new Set([...LOCAL_ORIGINS, configuredOrigin || fallbackOrigin].filter(Boolean))];
+  const localOrigins = process.env.NODE_ENV === 'production' ? [] : LOCAL_ORIGINS;
+  return [...new Set([...localOrigins, configuredOrigin || fallbackOrigin].filter(Boolean))];
 };
 
 module.exports = {

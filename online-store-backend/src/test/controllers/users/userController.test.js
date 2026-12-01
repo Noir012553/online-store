@@ -53,6 +53,30 @@ describe('User Controller - Dynamic Data Tests', () => {
       expect(update.$set.refreshTokenId).to.be.a('string');
     });
 
+    it('sets the refresh cookie domain from the runtime storefront origin', async () => {
+      const originalEnvironment = process.env.NODE_ENV;
+      const userId = new mongoose.Types.ObjectId();
+      const user = {
+        _id: userId,
+        email: 'test@example.com',
+        matchPassword: sandbox.stub().resolves(true),
+      };
+      process.env.NODE_ENV = 'production';
+      setStorefrontOrigin('https://shop.example.test');
+      sandbox.stub(User, 'findOne').returns({ select: sandbox.stub().resolves(user) });
+      sandbox.stub(User, 'updateOne').resolves({ modifiedCount: 1 });
+      const res = { cookie: sandbox.stub(), json: sandbox.stub(), status: sandbox.stub().returnsThis() };
+
+      try {
+        await authUser({ body: { email: user.email, password: 'test123' } }, res);
+        expect(res.cookie.firstCall.args[2]).to.include({ domain: 'shop.example.test', path: '/', httpOnly: true });
+      } finally {
+        if (originalEnvironment === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = originalEnvironment;
+        setStorefrontOrigin('');
+      }
+    });
+
     it('should reject invalid credentials', async () => {
       sandbox.stub(User, 'findOne').resolves(null);
       
