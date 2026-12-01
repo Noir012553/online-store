@@ -6,13 +6,23 @@ Mua domain mới không tự chuyển website sang domain đó. Cần cấu hìn
 
 `siteUrl` ở `/admin/settings` là cấu hình runtime cho origin cửa hàng. Backend dùng nó cho URL canonical/SEO, link cửa hàng trong email/redirect và allowlist CORS/Socket.IO. Refresh-token cookie dùng domain từ hostname của `siteUrl` (bỏ tiền tố `www`) để frontend và backend subdomain cùng domain có thể dùng phiên đăng nhập; chuyển sang domain mới sẽ yêu cầu người dùng đăng nhập lại. Origin được cache ngắn hạn ở backend và cập nhật ngay trên instance sau khi Super Admin lưu. Env `FRONTEND_URL` chỉ là fallback khi `siteUrl` chưa được cấu hình. Cấu hình này không tự thay đổi API host, DNS, Cloudflare Tunnel, biến môi trường hosting, build-time Next.js settings hoặc URL đã lưu tại đối tác. Form `/admin/deployment` quản lý các origin tham chiếu cho luồng deployment; form không tự cập nhật DNS hay cấu hình Vercel/Render/Cloudflare. Xem thêm `DEPLOYMENT_FLOW_SWITCHING_GUIDE.md` để biết chi tiết hiện trạng và giới hạn.
 
+## Trạng thái phần code đã làm
+
+- Dùng `branding.siteUrl` hiện có trong `/admin/settings` làm origin cửa hàng runtime; không thêm biến env để admin sửa trực tiếp.
+- Backend nạp origin vào cache 10 giây, cập nhật ngay trên instance sau khi Super Admin lưu và dùng `FRONTEND_URL` làm fallback khi setting trống/không hợp lệ. Các instance khác tự đọc lại sau khi cache hết hạn.
+- Express CORS và Socket.IO dùng cùng allowlist; khi đã có `siteUrl`, origin cũ trong `FRONTEND_URL` không còn được giữ lại trong allowlist. `localhost` chỉ được phép ngoài production.
+- Email xác minh/đặt lại mật khẩu, redirect sau Google OAuth và trang hủy newsletter dùng origin runtime. Google OAuth callback URL vẫn là cấu hình env/đối tác.
+- Refresh-token cookie dùng domain lấy từ hostname `siteUrl` (bỏ tiền tố `www`) để hỗ trợ frontend và backend subdomain cùng domain. Khi chuyển domain, người dùng cần đăng nhập lại; chỉ dùng origin domain gốc đã được kiểm soát.
+- Kiểm thử backend liên quan đến origin, CORS, auth cookie, email và newsletter đã qua. Chưa xác minh trực tiếp trang admin trên preview vì request qua Cloudflare Tunnel trả 530/preview timeout.
+- Phần chưa tự động đổi: API host/rewrite, DNS, Cloudflare Tunnel/Worker, hostname ảnh, cấu hình build-time Next.js, OAuth callback và callback/webhook tại đối tác.
+
 ## Biến môi trường hay giao diện admin?
 
-- Biến môi trường phù hợp cho giá trị bootstrap/fallback và cấu hình build/deploy. Admin của website không thể sửa `process.env` đang chạy trong Vercel, Render hay container. Thay đổi env thường cần redeploy hoặc restart dịch vụ.
-- Giao diện admin có thể quản lý cấu hình runtime nếu backend có API được bảo vệ, lưu cấu hình có phiên bản, validate, audit và các thành phần trong ứng dụng thực sự đọc cấu hình runtime đó.
-- Không nên cho phép sửa tùy ý mọi biến môi trường từ website. Chỉ mở allowlist đã đánh giá; không đưa secret xuống frontend, không ghi secret vào log hoặc Git.
-- Một số giá trị không thể đổi nóng an toàn, ví dụ API origin được đóng gói lúc build hoặc cấu hình của nền tảng hosting. Chúng cần quy trình deploy riêng; giao diện admin không nên giả vờ đã áp dụng nếu mới chỉ lưu giá trị.
-- Có thể giữ env làm fallback/giá trị khởi tạo, nhưng cần xác định rõ thứ tự ưu tiên giữa env và runtime setting, cách cache đồng bộ giữa các backend instance, health check và rollback.
+- Biến môi trường phù hợp cho fallback và cấu hình build/deploy. Admin website không thể sửa `process.env` đang chạy trên Vercel, Render hay container; thay env thường cần redeploy hoặc restart.
+- Giao diện admin hiện quản lý `siteUrl` runtime qua API Super Admin có version, validation và audit; chỉ các consumer đã nối với cấu hình này thay đổi theo.
+- Không cho phép sửa tùy ý mọi biến môi trường từ website. Chỉ mở allowlist đã đánh giá; không đưa secret xuống frontend, không ghi secret vào log hoặc Git.
+- API origin được đóng gói lúc build, DNS/hosting và cấu hình đối tác vẫn cần quy trình deploy hoặc cập nhật riêng. Giao diện không nên báo đã chuyển toàn bộ domain nếu mới chỉ lưu `siteUrl`.
+- `FRONTEND_URL` là fallback khi `siteUrl` trống; `NEXT_PUBLIC_SITE_URL` vẫn là fallback SEO phía frontend khi public settings không tải được. Cấu hình API/build vẫn cần được đồng bộ riêng.
 
 ## Checklist chuyển domain
 
@@ -38,12 +48,12 @@ Nếu chỉ đổi frontend và backend vẫn giữ nguyên hostname, phạm vi 
 
 Rà soát các cấu hình theo môi trường đang triển khai:
 
-- Backend: `FRONTEND_URL`, `BACKEND_URL`, `GOOGLE_CALLBACK_URL_PROD`, `VNPAY_RETURN_URL`, `VNPAY_CALLBACK_URL`.
-- Frontend build: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_BASE_URL` nếu API đổi, `NEXT_PUBLIC_SOCKET_URL` nếu Socket.IO đổi.
-- Cập nhật `siteUrl` tại `/admin/settings` để canonical, sitemap và URL SEO/share dùng domain mới sau khi API backend tương ứng đã được triển khai.
-- Kiểm tra cấu hình origin trong `/admin/deployment`; đây là cấu hình ứng dụng/deployment, không thay DNS hoặc cấu hình nhà cung cấp.
-- Rà soát hostname cố định trong CORS, Socket.IO, API fallback, Next.js `allowedOrigins`/image hosts và các fallback URL của email. Cập nhật rồi deploy lại nếu có thay đổi trong source.
-- Kiểm tra cookie domain/refresh token, OAuth redirect, API proxy/rewrites, ảnh, upload và websocket trên domain mới.
+- Backend: `FRONTEND_URL` chỉ là fallback cho domain cửa hàng; `BACKEND_URL`, `GOOGLE_CALLBACK_URL_PROD`, `VNPAY_RETURN_URL`, `VNPAY_CALLBACK_URL` vẫn là cấu hình riêng.
+- Frontend build: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_BASE_URL` nếu API đổi, `NEXT_PUBLIC_SOCKET_URL` nếu Socket.IO backend đổi.
+- Lưu `siteUrl` tại `/admin/settings`. Backend dùng origin runtime này cho sitemap/SEO, link storefront, CORS và Socket.IO; cookie đăng nhập dùng domain của `siteUrl` để hỗ trợ subdomain.
+- `/admin/deployment` chỉ lưu origin tham chiếu cho luồng deployment; không đổi DNS hoặc cấu hình nhà cung cấp.
+- CORS/Socket.IO backend không còn cần sửa hostname cố định cho storefront, nhưng API fallback, Next.js `allowedOrigins`/image hosts, API proxy/rewrites và các hostname build-time vẫn cần rà soát nếu domain tương ứng đổi.
+- Kiểm tra OAuth callback, cookie domain/refresh token, API proxy, ảnh, upload và websocket. Người dùng sẽ cần đăng nhập lại sau khi domain đổi.
 
 ### 4. Cập nhật đối tác
 
