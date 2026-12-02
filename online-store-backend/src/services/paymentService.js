@@ -100,39 +100,57 @@ class PaymentService {
   }
 
   async capturePayPalOrder(orderId, paypalOrderId, io = null, lang) {
+    let stage = 'refresh-adapter';
+    const reject = (code, reason) => {
+      console.warn('[PayPal capture rejected]', { code, reason, stage });
+      return createPaymentFailure(code);
+    };
+
     try {
       await this.refreshPayPalAdapter();
       const adapter = this.adapters.paypal;
       if (!this.paypalCheckoutEnabled || !adapter || !orderId || !paypalOrderId) {
-        return createPaymentFailure('PAYMENT_CAPTURE_FAILED');
+        return reject('PAYMENT_CAPTURE_FAILED', 'adapter-or-parameters-unavailable');
       }
+      stage = 'find-payment';
       const payment = await Payment.findOne({ orderId, gateway: 'paypal', gatewayOrderId: paypalOrderId })
         .sort({ createdAt: -1 });
       if (!payment || payment.status === 'failed' || payment.status === 'cancelled' || payment.status === 'expired') {
-        return createPaymentFailure('PAYMENT_RECORD_NOT_FOUND');
+        return reject('PAYMENT_RECORD_NOT_FOUND', 'payment-record-unavailable');
       }
       if (payment.status === 'success') {
         return { success: true, data: { orderId: String(orderId), paymentStatus: 'success', isPaid: true } };
       }
+      stage = 'find-order';
       const order = await Order.findById(orderId);
-      if (!order || order.paymentMethod !== 'paypal') return createPaymentFailure('PAYMENT_ORDER_NOT_FOUND');
-      if (order.isPaid) return createPaymentFailure('PAYMENT_ORDER_ALREADY_PAID');
+      if (!order || order.paymentMethod !== 'paypal') return reject('PAYMENT_ORDER_NOT_FOUND', 'order-or-method-mismatch');
+      if (order.isPaid) return reject('PAYMENT_ORDER_ALREADY_PAID', 'order-already-paid');
 
+      stage = 'fetch-provider-order';
       const providerOrder = await adapter.getOrder(paypalOrderId);
       if (!providerOrder || providerOrder.id !== payment.gatewayOrderId
         || providerOrder.intent !== 'CAPTURE'
         || !['APPROVED', 'COMPLETED'].includes(providerOrder.status)
         || !providerOrder.purchase_units?.some(unit => unit.reference_id === String(orderId)
           && unit.custom_id === String(orderId))) {
-        return createPaymentFailure('PAYMENT_RECONCILIATION_FAILED');
+        return reject('PAYMENT_RECONCILIATION_FAILED', 'provider-order-mismatch');
       }
+      stage = 'capture-provider-order';
       const capture = providerOrder.status === 'COMPLETED'
         ? providerOrder
         : await adapter.captureOrder(paypalOrderId, `capture-${payment._id}`);
       const captureDetails = this.getPayPalCaptureDetails(capture, payment, orderId);
-      if (!captureDetails.valid) return createPaymentFailure('PAYMENT_RECONCILIATION_FAILED');
+      if (!captureDetails.valid) return reject('PAYMENT_RECONCILIATION_FAILED', 'capture-amount-currency-or-status-mismatch');
+      stage = 'finalize-order';
       return this.finalizePayPalPayment(payment, order, capture, captureDetails.capture, io, lang);
-    } catch {
+    } catch (error) {
+      console.error('[PayPal capture exception]', {
+        stage,
+        errorName: error?.name || 'Error',
+        errorCode: typeof error?.code === 'string' ? error.code : undefined,
+        providerStatus: Number(error?.response?.status) || undefined,
+        providerName: typeof error?.response?.data?.name === 'string' ? error.response.data.name : undefined,
+      });
       return createPaymentFailure('PAYMENT_CAPTURE_FAILED');
     }
   }

@@ -87,7 +87,9 @@ router.route('/')
  * POST /api/orders/summary - Tính lại giỏ hàng và checkout theo dữ liệu tin cậy
  * @access Private
  */
-router.post('/summary', protect, validateCheckoutSummary, handleValidationErrors, getOrderSummary);
+router.route('/summary')
+  .post(protect, validateCheckoutSummary, handleValidationErrors, getOrderSummary)
+  .all((req, res) => res.set('Allow', 'POST').status(405).json({ success: false, code: 'METHOD_NOT_ALLOWED' }));
 
 /**
  * GET /api/orders/deleted/list - Lấy danh sách đơn hàng đã xóa (Admin only)
