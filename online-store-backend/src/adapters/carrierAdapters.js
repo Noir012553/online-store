@@ -38,7 +38,7 @@ class GHNAdapter extends BaseCarrierAdapter {
         };
       }
 
-      // GHN only operates in VND; fall back gracefully if DB record is missing the field
+      // GHN chỉ hỗ trợ VND; dùng VND nếu bản ghi trong cơ sở dữ liệu thiếu trường tiền tệ.
       const providerCurrencyCode = provider.currencyCode || 'VND';
 
       const availableServices = await ghnService.getAvailableServices({
@@ -172,7 +172,7 @@ class GHNAdapter extends BaseCarrierAdapter {
       const result = await ghnService.createShipment(params);
 
       if (result.success) {
-        // Ensure order_code_norm has a value (fallback to order_code if not provided by GHN)
+        // Đảm bảo order_code_norm có giá trị, dùng order_code nếu GHN không cung cấp trường này.
         const orderCodeNorm = result.data.order_code_norm || result.data.order_code;
 
         return {

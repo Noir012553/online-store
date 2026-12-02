@@ -25,12 +25,11 @@ class ExchangeRateService {
    * @returns {Object} ExchangeRate object
    */
   async createExchangeRate(data) {
-    // Validate: fromCode != toCode
     if (data.fromCode === data.toCode) {
       throw createExchangeRateError('EXCHANGE_RATE_CURRENCIES_MATCH');
     }
 
-    // Validate: cả hai mệnh giá phải tồn tại
+    // Cả hai mã tiền tệ phải tồn tại trước khi tạo tỷ giá.
     await this._validateCurrencies(data.fromCode, data.toCode);
 
     // Kiểm tra tỷ giá này đã tồn tại chưa
@@ -52,7 +51,7 @@ class ExchangeRateService {
     // Ghi lịch sử (init)
     await this._recordHistory(data.fromCode, data.toCode, null, data.rate, 'init', data.source);
 
-    // Clear cache
+
     this._clearCache();
 
     return exchangeRate;
@@ -164,7 +163,7 @@ class ExchangeRateService {
     Object.assign(rate, updates);
     await rate.save();
 
-    // Clear cache
+
     this._clearCache();
 
     return rate;
@@ -182,7 +181,7 @@ class ExchangeRateService {
 
     await ExchangeRate.findByIdAndDelete(id);
 
-    // Clear cache
+
     this._clearCache();
   }
 

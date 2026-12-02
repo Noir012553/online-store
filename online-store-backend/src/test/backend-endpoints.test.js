@@ -1,12 +1,12 @@
 /**
- * Test Backend Translation Endpoints - Phase 3 (#7c)
- * 
- * Test scenarios:
- * 1. getProductTranslations: Query new schema first, fallback to old
- * 2. getReviewTranslations: Query new schema first, fallback to old
- * 3. Rate limiting and queue behavior
- * 4. Shadow writes are working
- * 5. Audit logging on manual overrides
+ * Kiểm thử endpoint dịch của backend - Phase 3 (#7c).
+ *
+ * Các tình huống kiểm thử:
+ * 1. getProductTranslations: Ưu tiên truy vấn schema mới, dự phòng schema cũ.
+ * 2. getReviewTranslations: Ưu tiên truy vấn schema mới, dự phòng schema cũ.
+ * 3. Giới hạn tốc độ và hoạt động của hàng đợi.
+ * 4. Ghi đồng thời vào schema cũ và mới.
+ * 5. Ghi nhật ký kiểm toán khi ghi đè thủ công.
  */
 
 require('dotenv').config();
@@ -129,7 +129,6 @@ const getStaticNamespace = async () => {
 
 const testLang = getTargetLanguage();
 
-// Color output helpers
 const colors = {
   reset: '\x1b[0m',
   green: '\x1b[32m',
@@ -196,12 +195,10 @@ class EndpointTester {
       return;
     }
 
-    // Check response structure
     if (!data.specs || typeof data.specs !== 'object') {
       throw new Error('specs should be an object');
     }
 
-    // If data has specs, should be from new schema (aggregated)
     if (data.specs && typeof data.specs === 'object' && Object.keys(data.specs).length > 0) {
       log.info(`  └─ Found ${Object.keys(data.specs).length} specs (aggregated in new schema)`);
     }
@@ -387,7 +384,6 @@ class EndpointTester {
   }
 
   async test7_CacheHeadersPresent() {
-    // Test that cache headers are properly set
     const namespace = await getStaticNamespace();
     const lang = getTargetLanguage();
     const response = await axios.get(

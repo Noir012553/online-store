@@ -428,7 +428,7 @@ async function getAvailableServices({ from_district_id, to_district_id, lang }) 
 
     throw new Error(`GHN API error: ${response.data.message}`);
   } catch (error) {
-    // Detailed error logging for debugging
+    // Ghi chi tiết lỗi để hỗ trợ chẩn đoán.
     console.error(`${CLI_SYMBOLS.error} [getAvailableServices] ERROR DETAILS:`);
     console.error('   Status Code:', error.response?.status);
     console.error('   Error Message:', error.message);
@@ -479,7 +479,6 @@ async function createShipment(params) {
       lang,
     } = params;
 
-    // Validation
     if (!to_name || !to_phone || !to_address || !to_district_id || !to_ward_code || !weight || !items) {
       return {
         success: false,

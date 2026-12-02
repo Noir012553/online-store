@@ -1,14 +1,12 @@
 /**
- * Test Language Synchronization Flow
- * 
- * This script tests the complete backend-driven language sync implementation:
- * 1. Creates a new language via API
- * 2. Verifies static translations were cloned
- * 3. Verifies product translations were created
- * 4. Tests all translation endpoints
- * 
- * Usage: node language-sync-flow.test.js [LANGUAGE_CODE]
- * Example: node language-sync-flow.test.js fr
+ * Kiểm thử toàn bộ luồng đồng bộ ngôn ngữ do backend điều phối:
+ * 1. Tạo ngôn ngữ mới qua API.
+ * 2. Xác nhận bản dịch tĩnh được sao chép.
+ * 3. Xác nhận bản dịch sản phẩm được tạo.
+ * 4. Kiểm thử các endpoint dịch.
+ *
+ * Cách chạy: node language-sync-flow.test.js [LANGUAGE_CODE]
+ * Ví dụ: node language-sync-flow.test.js fr
  */
 
 const http = require('http');
@@ -20,7 +18,6 @@ const BASE_URL = baseUrl;
 const TEST_LANG = process.argv[2] || languageCode;
 const TIMEOUT = backgroundTimeoutMs;
 
-// Color codes for console output
 const colors = {
   reset: '\x1b[0m',
   green: '\x1b[32m',
@@ -92,7 +89,6 @@ async function testLanguageSync() {
     const adminToken = await getAdminToken(BASE_URL, timeoutMs);
     log.test(`Testing Language Synchronization for: ${TEST_LANG.toUpperCase()}`);
 
-    // Test 1: Check if language already exists
     log.test('TEST 1: Check Existing Languages');
     let res = await makeRequest('GET', '/api/languages', null, adminToken);
     if (res.status !== 200) {
@@ -105,7 +101,6 @@ async function testLanguageSync() {
     }
     log.success(`Language ${TEST_LANG} does not exist yet`);
 
-    // Test 2: Create new language
     log.test('TEST 2: Create New Language');
     res = await makeRequest('POST', '/api/languages', {
       code: TEST_LANG,
@@ -118,7 +113,6 @@ async function testLanguageSync() {
     log.success(`Language created: ${TEST_LANG}`);
     log.info(`Response: ${JSON.stringify(res.data.data, null, 2)}`);
 
-    // Test 3: Wait for background job to complete
     log.test('TEST 3: Wait for Background Job to Complete');
     log.warn(`Waiting ${TIMEOUT / 1000} seconds for background job...`);
     for (let i = 0; i < 10; i++) {
@@ -126,7 +120,6 @@ async function testLanguageSync() {
       log.info(`Progress: ${(i + 1) * 10}%`);
     }
 
-    // Test 4: Get supported languages (should include new language now)
     log.test('TEST 4: Check Supported Languages');
     res = await makeRequest('GET', '/api/languages/supported', null, adminToken);
     if (res.status !== 200) {
@@ -140,7 +133,6 @@ async function testLanguageSync() {
     log.success(`${TEST_LANG} is in supported languages`);
     log.info(`Name: ${found.name}`);
 
-    // Test 5: Get static translations for new language
     log.test('TEST 5: Get Static Translations');
     res = await makeRequest('GET', `/api/translations?lang=${TEST_LANG}&ns=common`, null, adminToken);
     if (res.status !== 200) {
@@ -153,7 +145,6 @@ async function testLanguageSync() {
     log.success(`Static translations found for ${TEST_LANG}`);
     log.info(`Translation keys: ${transCount}`);
 
-    // Test 6: Get cache statistics
     log.test('TEST 6: Check Translation Cache Stats');
     res = await makeRequest('GET', '/api/translations/cache/stats', null, adminToken);
     if (res.status !== 200) {

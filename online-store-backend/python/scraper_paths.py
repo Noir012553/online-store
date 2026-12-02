@@ -640,7 +640,7 @@ def extract_product_image_urls(soup):
                 seen.add(url)
                 urls.append(url)
 
-    # Keep the explicit GearVN main image first, followed by thumbnails in DOM order.
+    # Ưu tiên ảnh chính GearVN, sau đó giữ thứ tự thumbnail trong DOM.
     add_images(soup.select('button[aria-label^="Xem ảnh sản phẩm"] img'))
     add_images(soup.select('img[alt^="Thumbnail "]'))
 
