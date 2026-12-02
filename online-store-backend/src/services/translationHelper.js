@@ -759,13 +759,11 @@ async function overlayTestimonialTranslations(testimonials, lang) {
 }
 
 /**
- * Fallback chain: [requestedLang, ...otherLanguages]
- * Dynamic fallback supporting all 9 languages: VI, EN, PT, FR, DE, IT, ES, NL, SV
- * Returns translation from first available language in chain
+ * Returns the cached translation for the requested language only.
  * @param {String} entityId - Entity ID
  * @param {String} entityType - Entity type
  * @param {String} requestedLang - Requested language
- * @returns {Promise<Object>} Translation object or null
+ * @returns {Promise<Object|null>} Translation or null
  */
 async function getTranslationWithFallback(entityId, entityType, requestedLang) {
   if (!entityId || !entityType) {
@@ -795,20 +793,19 @@ async function getTranslationWithFallback(entityId, entityType, requestedLang) {
       };
     }
 
-    // No translation found for requested language
     return null;
   } catch (error) {
-    console.error(`[translationHelper] Error fetching translation with fallback:`, error);
+    console.error(`[translationHelper] Error fetching translation:`, error);
     return null;
   }
 }
 
 /**
- * Overlay with fallback chain support
+ * Overlays cached translations for the exact target language.
  * @param {Array} entities - Entities to overlay
  * @param {String} entityType - Entity type
  * @param {String} targetLang - Target language
- * @returns {Promise<Array>} Entities with translations (fallback applied)
+ * @returns {Promise<Array>} Entities with available translations
  */
 async function overlayTranslationBatchWithFallback(entities, entityType, targetLang) {
   if (!entities || entities.length === 0) {
@@ -895,7 +892,7 @@ async function overlayTranslationBatchWithFallback(entities, entityType, targetL
 
     return result;
   } catch (error) {
-    console.error(`[translationHelper] Error overlaying ${entityType} translations with fallback:`, error);
+    console.error(`[translationHelper] Error overlaying ${entityType} translations:`, error);
     return entities;
   }
 }
