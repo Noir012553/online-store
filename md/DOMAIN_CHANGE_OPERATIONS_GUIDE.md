@@ -55,6 +55,24 @@ Rà soát các cấu hình theo môi trường đang triển khai:
 - CORS/Socket.IO backend không còn cần sửa hostname cố định cho storefront, nhưng API fallback, Next.js `allowedOrigins`/image hosts, API proxy/rewrites và các hostname build-time vẫn cần rà soát nếu domain tương ứng đổi.
 - Kiểm tra OAuth callback, cookie domain/refresh token, API proxy, ảnh, upload và websocket. Người dùng sẽ cần đăng nhập lại sau khi domain đổi.
 
+### Env key đã tìm thấy trong source
+
+Danh sách dưới đây là tên key được quét từ source, không khẳng định key nào đang có giá trị trong từng môi trường. Chỉ cập nhật key có liên quan tới hostname thực sự thay đổi:
+
+| Nhóm | Key | Khi nào rà soát |
+| --- | --- | --- |
+| Domain storefront | `FRONTEND_URL` | Fallback khi `siteUrl` trong admin trống. |
+| Domain/backend | `BACKEND_URL` | Khi hostname backend/API thay đổi. |
+| Frontend build | `NEXT_PUBLIC_SITE_URL` | Fallback SEO; đồng bộ nếu đổi domain hoặc public settings không tải được. |
+| Frontend API | `NEXT_PUBLIC_API_BASE_URL` | Khi hostname API thay đổi; cần build/deploy lại frontend. |
+| Socket.IO | `NEXT_PUBLIC_SOCKET_URL` | Khi đang được cấu hình và hostname Socket.IO thay đổi. |
+| Google OAuth | `GOOGLE_CALLBACK_URL_PROD`, `GOOGLE_CALLBACK_URL_DEV` | Chỉ khi callback URL của môi trường tương ứng đổi; phải đồng bộ với cấu hình OAuth bên ngoài. |
+| VNPay | `VNPAY_RETURN_URL`, `VNPAY_CALLBACK_URL` | Chỉ khi URL callback đổi; phải đồng bộ với cấu hình merchant bên ngoài. |
+| CDN/ảnh R2 | `NEXT_PUBLIC_R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL_2` đến `R2_PUBLIC_BASE_URL_9` | Chỉ khi public hostname của ảnh/CDN đổi. Các suffix R2 được tạo động trong source. |
+| Control plane deployment | `DEPLOYMENT_ROUTER_URL` | Không đổi theo domain storefront; chỉ đổi nếu URL router/control plane deployment đổi. |
+| Endpoint dịch vụ khác | `GHN_API_URL`, `EMAIL_HOST`, `REDIS_URL` | API vận chuyển, SMTP host và Redis; không đổi chỉ vì domain cửa hàng đổi. |
+| Test/tooling | `API_BASE_URL`, `BASE_URL`, `EXPORT_BACKEND_BASE_URL`, `TEST_API_BASE_URL`, `TEST_BASE_URL` | Chỉ rà soát cho test, script hoặc export job ở môi trường tương ứng. |
+
 ### 4. Cập nhật đối tác
 
 Các mục sau phải được cập nhật ở dashboard/API của từng nhà cung cấp nếu URL tương ứng thay đổi:
