@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader2, Plus, Trash2, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import { getApiBaseUrl } from '../../config';
 import { Button } from '../ui/button';
 import { AVAILABLE_LOCALES, SUPPORTED_LOCALES, useLanguage, type Locale, useTranslation } from '../../lib/i18n';
 
@@ -40,7 +41,7 @@ export function LanguageManagementPanel() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`/api/admin/translations/activate-language?lang=${locale}`, {
+      const response = await fetch(`${getApiBaseUrl()}/admin/translations/activate-language?lang=${locale}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang: selectedLang }),
@@ -80,7 +81,7 @@ export function LanguageManagementPanel() {
     );
 
     try {
-      const response = await fetch(`/api/admin/translations/deactivate-language?lang=${locale}`, {
+      const response = await fetch(`${getApiBaseUrl()}/admin/translations/deactivate-language?lang=${locale}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lang }),

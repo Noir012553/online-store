@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '../lib/i18n';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../lib/i18n/types';
 import { bannerAPI, getAuthToken, type BannerRecord } from '../lib/api';
+import { getApiBaseUrl } from '../config';
 import { Shield, RefreshCw, Headphones } from 'lucide-react';
 
 interface WarrantyInfo {
@@ -65,7 +66,7 @@ export function WarrantyInfoBanner() {
           try {
             const token = getAuthToken();
             const translationsResponse = await fetch(
-              `/api/banners/${banner._id}/translations?lang=${currentLang}`,
+              `${getApiBaseUrl()}/banners/${banner._id}/translations?lang=${currentLang}`,
               {
                 headers: {
                   ...(token && { 'Authorization': `Bearer ${token}` }),

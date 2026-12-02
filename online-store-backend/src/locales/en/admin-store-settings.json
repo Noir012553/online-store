@@ -25,7 +25,7 @@
   "brand": "Branding",
   "store_name": "Store name",
   "site_domain": "Website domain",
-  "site_domain_help": "Enter the storefront's HTTPS origin, with or without https://. Used for SEO, verification/reset links, and API/Socket.IO allowlists. The login cookie applies to subdomains under this domain; changing domains may require users to sign in again. This does not change the API host, DNS, Tunnel, or partner settings.",
+  "site_domain_help": "Enter the storefront's HTTPS origin, with or without https://. Used for SEO, verification/reset links, and API/Socket.IO allowlists. The frontend derives API and Socket.IO at backend.<store-domain> (without www); the backend must already be available at that hostname. The login cookie applies to subdomains under this domain; changing domains may require users to sign in again. This does not change DNS, Tunnel, or partner settings.",
   "support_email": "Support email",
   "logo_main": "Main logo",
   "logo_dark": "Dark-background logo",

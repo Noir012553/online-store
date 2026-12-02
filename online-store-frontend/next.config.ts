@@ -40,15 +40,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   skipProxyUrlNormalize: true,
 
-  /**
-   * Experimental Configuration
-   * Cấu hình cho Server Actions (cho phép gọi từ domain của bạn)
-   */
   experimental: {
     agentUpgrade: 'security',
-    serverActions: {
-      allowedOrigins: ['manln.online'],
-    },
   },
 
   images: {

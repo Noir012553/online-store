@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '../lib/context/LanguageContext';
 import { getAuthToken, type R2AssetReference } from '../lib/api';
+import { getApiBaseUrl } from '../config';
 
 export interface R2UploadResult {
   storageKey: string;
@@ -65,7 +66,7 @@ export const useR2Upload = () => {
             }
           });
           xhr.addEventListener('error', () => reject(new Error('Upload failed')));
-          xhr.open('POST', '/api/assets/upload');
+          xhr.open('POST', `${getApiBaseUrl()}/assets/upload`);
           if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
           xhr.send(formData);
         });

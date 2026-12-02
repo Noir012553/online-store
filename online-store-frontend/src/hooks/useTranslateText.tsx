@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { API_BASE_PATH } from '../config';
+import { getApiBaseUrl } from '../config';
 import { useLanguage } from '../lib/i18n';
 
 interface TranslateResult {
@@ -11,7 +11,7 @@ interface TranslateResult {
 
 export function useTranslateText() {
   const { locale } = useLanguage();
-  const apiBase = API_BASE_PATH;
+  const apiBase = getApiBaseUrl();
 
   const translateText = useCallback(
     async (text: string, targetLang?: string, sourceLang?: string): Promise<string> => {

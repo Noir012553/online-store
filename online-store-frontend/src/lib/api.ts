@@ -1,25 +1,21 @@
 /**
- * API Client - Kết nối frontend với backend qua proxy
+ * API Client - Kết nối frontend trực tiếp tới backend runtime
  * Quản lý tất cả API calls, xác thực, interceptors
  *
- * Cách hoạt động:
- * - Frontend gọi /api/... (cùng domain)
- * - Next.js server proxy tới backend (no CORS needed)
- * - Server-to-server communication = an toàn & sạch
+ * API origin production được suy ra từ hostname cửa hàng; preview dùng cấu hình override.
  *
  * Optimizations:
  * - Request deduplication: Nếu request đang pending, reuse result thay vì gửi lại
  * - AbortController: Cancel request khi component unmounts
  */
 
-import { BACKEND_URL, API_BASE_PATH } from '../config';
+import { getBackendOrigin, getApiBaseUrl } from '../config';
 import type { ProductDescriptionImage, ProductPromotion } from './data';
 import { handleApiError } from './errorHandler';
 import { productAdapter } from './adapters';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from './i18n/types';
 
-// Export BACKEND_URL for use in other files (e.g., image URL construction)
-export { BACKEND_URL };
+export { getBackendOrigin };
 
 // Get current language from localStorage (SSR-safe)
 // Must match key used in LanguageContext (laptopstore_lang)
@@ -112,8 +108,7 @@ export interface BackendProduct {
   localizedSlugs?: Partial<Record<Locale, string>>;
 }
 
-// API Base URL = proxy path (cùng domain với frontend)
-const API_URL = API_BASE_PATH;
+const API_URL = getApiBaseUrl;
 const debugApi = (..._args: unknown[]): void => {};
 
 const describeResponse = (data: unknown) => ({
@@ -329,7 +324,7 @@ const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
       const timeoutId = setTimeout(() => controller.abort(new Error('refresh_token_timeout')), 5000); // 5 second timeout
 
       try {
-        const response = await fetch(`${API_URL}/users/refresh`, {
+        const response = await fetch(`${API_URL()}/users/refresh`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -414,7 +409,7 @@ export async function apiCall<T = any>(
   endpoint: string,
   options: FetchOptions = {}
 ): Promise<T> {
-  const url = `${API_URL}${endpoint}`;
+  const url = `${API_URL()}${endpoint}`;
   const token = getAuthToken();
   const method = options.method || 'GET';
   const requestId = 0;
@@ -555,7 +550,7 @@ export const settingsAPI = {
     formData.append('file', file);
     formData.append('field', field);
     const token = getAuthToken();
-    const response = await fetch(`${API_URL}/settings/admin/branding/assets`, {
+    const response = await fetch(`${API_URL()}/settings/admin/branding/assets`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       credentials: 'include',
@@ -1330,7 +1325,7 @@ export const productAPI = {
    */
   createProduct: async (formData: FormData) => {
     const token = getAuthToken();
-    const url = `${API_URL}/products?lang=${encodeURIComponent(getCurrentLang())}`;
+    const url = `${API_URL()}/products?lang=${encodeURIComponent(getCurrentLang())}`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -1354,7 +1349,7 @@ export const productAPI = {
    */
   updateProduct: async (id: string, formData: FormData) => {
     const token = getAuthToken();
-    const url = `${API_URL}/products/${id}?lang=${encodeURIComponent(getCurrentLang())}`;
+    const url = `${API_URL()}/products/${id}?lang=${encodeURIComponent(getCurrentLang())}`;
 
     const response = await fetch(url, {
       method: 'PUT',
@@ -1428,7 +1423,7 @@ export const productAPI = {
     if (limit) params.append('limit', limit.toString());
 
     const token = getAuthToken();
-    const url = `${API_URL}/products/admin/export?${params.toString()}`;
+    const url = `${API_URL()}/products/admin/export?${params.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -1501,7 +1496,7 @@ export const productAPI = {
     if (externalSignal?.aborted) abortRequest();
 
     try {
-      const response = await fetch(`${API_URL}/products/admin/export-bundle?${params.toString()}`, {
+      const response = await fetch(`${API_URL()}/products/admin/export-bundle?${params.toString()}`, {
         headers: {
           ...(token && { Authorization: `Bearer ${token}` }),
         },
@@ -1568,7 +1563,7 @@ export const productAPI = {
 
         try {
           const currentToken = getAuthToken();
-          const response = await fetch(`${API_URL}${normalizedEndpoint}`, {
+          const response = await fetch(`${API_URL()}${normalizedEndpoint}`, {
             ...init,
             headers: {
               ...(currentToken && { Authorization: `Bearer ${currentToken}` }),
@@ -2091,7 +2086,7 @@ export const bannerAPI = {
 
   createBanner: async (formData: FormData) => {
     const token = getAuthToken();
-    const response = await fetch(`${API_URL}/banners`, {
+    const response = await fetch(`${API_URL()}/banners`, {
       method: 'POST',
       headers: {
         ...(token && { 'Authorization': `Bearer ${token}` }),
@@ -2109,7 +2104,7 @@ export const bannerAPI = {
 
   updateBanner: async (id: string, formData: FormData) => {
     const token = getAuthToken();
-    const response = await fetch(`${API_URL}/banners/${id}`, {
+    const response = await fetch(`${API_URL()}/banners/${id}`, {
       method: 'PUT',
       headers: {
         ...(token && { 'Authorization': `Bearer ${token}` }),

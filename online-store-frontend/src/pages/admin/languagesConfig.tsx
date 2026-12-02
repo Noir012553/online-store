@@ -15,7 +15,7 @@ import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { useAuth } from '../../lib/context/AuthContext';
 import { getAuthToken } from '../../lib/api';
 import { getUserFriendlyErrorMessage } from '../../lib/errorHandler';
-import { API_BASE_PATH } from '../../config';
+import { getApiBaseUrl } from '../../config';
 
 interface Language {
   _id: string;
@@ -57,7 +57,7 @@ const LanguagesConfigContent = () => {
   const languagesRequestIdRef = useRef(0);
   const supportedLanguagesRequestIdRef = useRef(0);
 
-  const LANGUAGES_API = `${API_BASE_PATH}/languages`;
+  const LANGUAGES_API = `${getApiBaseUrl()}/languages`;
 
   useEffect(() => {
     isMountedRef.current = true;

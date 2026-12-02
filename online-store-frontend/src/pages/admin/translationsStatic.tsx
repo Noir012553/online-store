@@ -7,7 +7,7 @@ import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { getAuthToken } from '../../lib/api';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
-import { API_BASE_PATH } from '../../config';
+import { getApiBaseUrl } from '../../config';
 import styles from '../../css/pages/admin/translationsStatic.module.css';
 
 interface StaticTranslation {
@@ -54,7 +54,7 @@ const TranslationsAdminTier1Content = () => {
   const [pageSize, setPageSize] = useState(10);
   const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; keyName: string }>({ isOpen: false, keyName: '' });
 
-  const API_BASE = API_BASE_PATH;
+  const API_BASE = getApiBaseUrl();
 
   useEffect(() => {
     Promise.all([

@@ -4,6 +4,7 @@
 
 import type { Locale } from '../i18n/types';
 import { apiCall } from '../api';
+import { getApiBaseUrl } from '../../config';
 
 export interface Currency {
   _id: string;
@@ -42,7 +43,7 @@ export interface ConvertResult {
 }
 
 class CurrencyService {
-  private baseUrl = '/api';
+  private get baseUrl() { return getApiBaseUrl(); }
 
   /**
    * Lấy danh sách tất cả mệnh giá

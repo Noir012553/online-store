@@ -4,6 +4,7 @@ import { Save, X, Check, AlertCircle, Eye, EyeOff, ArrowRight } from 'lucide-rea
 import { useTranslation } from '../../lib/i18n';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { getUserFriendlyErrorMessage } from '../../lib/errorHandler';
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE, AVAILABLE_LOCALES, Locale } from '../../lib/i18n/types';
 import styles from '../../css/pages/admin/translationManualOverride.module.css';
@@ -98,7 +99,7 @@ const TranslationManualOverride = () => {
 
     setSubmitting(true);
     try {
-      const response = await fetch('/api/translations/admin/manual-override', {
+      const response = await fetch(getApiBaseUrl() + '/translations/admin/manual-override', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

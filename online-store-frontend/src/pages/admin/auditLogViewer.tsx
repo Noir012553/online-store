@@ -5,6 +5,7 @@ import { SUPPORTED_LOCALES, Locale } from '../../lib/i18n/types';
 import { getIntlLocale } from '../../lib/localeUtils';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { getUserFriendlyErrorMessage } from '../../lib/errorHandler';
 import { HamsterLoader } from '../../components/HamsterLoader';
 import styles from '../../css/pages/admin/auditLogViewer.module.css';
@@ -74,7 +75,7 @@ const AuditLogViewerContent = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
-  const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const API_BASE = getApiBaseUrl();
 
   useEffect(() => {
     Promise.all([
@@ -109,7 +110,7 @@ const AuditLogViewerContent = () => {
       if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
       if (filters.dateTo) params.append('dateTo', filters.dateTo);
 
-      const response = await fetch(`${API_BASE}/api/audit-logs?${params.toString()}`, {
+      const response = await fetch(`${API_BASE}/audit-logs?${params.toString()}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

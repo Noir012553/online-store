@@ -11,7 +11,7 @@ const { getProviderRuntimeValues } = require('./providerRuntimeConfigCache');
 const { getMessage } = require('../i18n/messages');
 const { getDefaultLanguage, getIntlLocale } = require('../config/languageInventory');
 const { createNewsletterUnsubscribeToken } = require('../utils/newsletterUnsubscribeToken');
-const { getStorefrontOrigin } = require('./storefrontOriginService');
+const { getBackendOrigin, getStorefrontOrigin } = require('./storefrontOriginService');
 
 const emailStyles = fs.readFileSync(path.join(__dirname, '../email/email.css'), 'utf8');
 const inlineEmailStyles = (html) => juice.inlineContent(html, emailStyles);
@@ -305,7 +305,7 @@ const sendNewsletterConfirmationEmail = async (email, lang) => {
     const emailLang = (lang || getDefaultLanguage().code).toLowerCase();
     const msg = getMessage(emailLang, 'email.newsletter');
     const copyright = getMessage(emailLang, 'email.copyright');
-    const backendUrl = process.env.BACKEND_URL || process.env.FRONTEND_URL || `http://localhost:${process.env.PORT || 5000}`;
+    const backendUrl = await getBackendOrigin() || `http://localhost:${process.env.PORT || 5000}`;
     const frontendUrl = await getStorefrontOrigin();
     const unsubscribeUrl = new URL('/api/newsletter/unsubscribe', backendUrl);
     const unsubscribePageUrl = new URL('/newsletter/unsubscribe', frontendUrl);

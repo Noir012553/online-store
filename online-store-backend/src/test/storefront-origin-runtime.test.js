@@ -9,6 +9,7 @@ const { updateAdminSettings } = require('../controllers/storeSettingsController'
 const { app } = require('../app');
 const {
   getAllowedBrowserOrigins,
+  getBackendOrigin,
   loadStorefrontOrigin,
   setStorefrontOrigin,
 } = require('../services/storefrontOriginService');
@@ -31,12 +32,14 @@ const createSettingsQuery = (value = settings) => {
 test.beforeEach(() => {
   originalEnv = {
     FRONTEND_URL: process.env.FRONTEND_URL,
+    BACKEND_URL: process.env.BACKEND_URL,
     NODE_ENV: process.env.NODE_ENV,
   };
   originalReadyState = mongoose.connection.readyState;
   mongoose.connection.readyState = 1;
   process.env.NODE_ENV = 'production';
   process.env.FRONTEND_URL = 'https://old-store.example.test';
+  process.env.BACKEND_URL = 'https://backend.old-store.example.test';
   settings = { branding: { siteUrl: 'https://new-store.example.test' } };
   StoreSettings.findOne = () => createSettingsQuery();
   setStorefrontOrigin('');
@@ -54,11 +57,13 @@ test.afterEach(() => {
   }
 });
 
-test('configured storefront origin replaces the frontend environment fallback', async () => {
+test('configured storefront origin replaces the frontend environment fallback and derives the backend host', async () => {
   await loadStorefrontOrigin({ force: true });
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
+  assert.ok(origins.includes('https://www.new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
+  assert.equal(await getBackendOrigin(), 'https://backend.new-store.example.test');
 });
 
 test('empty or invalid stored origins fall back to the configured frontend origin', async () => {

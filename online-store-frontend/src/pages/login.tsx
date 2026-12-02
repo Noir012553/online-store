@@ -4,6 +4,7 @@ import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/context/AuthContext";
 import { getSafeReturnPath } from "../lib/utils";
+import { getApiBaseUrl } from '../config';
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -289,7 +290,7 @@ export default function Login() {
                       className="w-full flex items-center justify-center gap-2"
                       onClick={() => {
                         try { sessionStorage.setItem("google_oauth_pending", "1"); } catch {}
-                        window.location.href = '/api/users/auth/google';
+                        window.location.href = `${getApiBaseUrl()}/users/auth/google`;
                       }}
                     >
                       <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">

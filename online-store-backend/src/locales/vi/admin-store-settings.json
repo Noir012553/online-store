@@ -25,7 +25,7 @@
   "brand": "Thương hiệu",
   "store_name": "Tên cửa hàng",
   "site_domain": "Tên miền website",
-  "site_domain_help": "Nhập origin HTTPS của cửa hàng, có thể bỏ https://. Dùng cho SEO, link xác minh/đặt lại mật khẩu và allowlist API/Socket.IO. Cookie đăng nhập áp dụng cho các subdomain cùng domain; đổi domain có thể yêu cầu đăng nhập lại. Không đổi API host, DNS, Tunnel hay cấu hình đối tác.",
+  "site_domain_help": "Nhập origin HTTPS của cửa hàng, có thể bỏ https://. Dùng cho SEO, link xác minh/đặt lại mật khẩu và allowlist API/Socket.IO. Frontend tự gọi API và Socket.IO tại backend.<domain cửa hàng> (bỏ www); backend phải được cấu hình sẵn ở hostname đó. Cookie đăng nhập áp dụng cho các subdomain cùng domain; đổi domain có thể yêu cầu đăng nhập lại. Không đổi DNS, Tunnel hay cấu hình đối tác.",
   "support_email": "Email hỗ trợ",
   "logo_main": "Logo chính",
   "logo_dark": "Logo nền tối",

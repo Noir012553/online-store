@@ -16,6 +16,7 @@ import { Button } from '../../components/ui/button';
 import { toast } from 'sonner';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { apiCall, getAuthToken, productTranslationAPI } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { useTranslation } from '@/lib/i18n';
 import { getUserFriendlyErrorMessage } from '@/lib/errorHandler';
 
@@ -137,7 +138,7 @@ function ImportProductsContent() {
       formData.append('mode', mode);
       formData.append('dryRun', String(shouldDryRun));
 
-      const response = await fetch(`/api/products/admin/import-file?lang=${locale}`, {
+      const response = await fetch(`${getApiBaseUrl()}/products/admin/import-file?lang=${locale}`, {
         method: 'POST',
         headers: {
           ...(token && { Authorization: `Bearer ${token}` }),
