@@ -27,7 +27,7 @@ Chỉ thêm comment khi code không tự thể hiện đầy đủ một thông 
 - Contract của hàm public mà tên và type chưa diễn đạt đủ.
 
 ```ts
-// Verify ownership before populating related customer data.
+// Kiểm tra quyền sở hữu trước khi lấy thông tin khách hàng liên quan.
 const order = await getOrderForCustomer(orderId, customerId);
 ```
 
@@ -42,7 +42,7 @@ Nếu comment chỉ tồn tại vì tên biến hoặc cấu trúc code khó hi�
 
 ### 2.2. Cách viết
 
-- Comment trong source code viết bằng tiếng Anh để nhất quán với identifier và thuật ngữ kỹ thuật. Tài liệu hướng dẫn người dùng hoặc tài liệu nghiệp vụ có thể viết tiếng Việt.
+- Comment trong source code viết bằng tiếng Việt; giữ nguyên identifier và thuật ngữ kỹ thuật cần thiết. Tài liệu kỹ thuật hoặc hướng dẫn người dùng có thể dùng ngôn ngữ phù hợp với đối tượng đọc.
 - Viết ngắn, cụ thể, đặt sát đoạn code liên quan; cập nhật hoặc xóa comment khi hành vi code thay đổi.
 - Dùng `//` cho ghi chú ngắn. Dùng `/** ... */` cho JSDoc khi hàm/type public cần mô tả contract, tham số, kết quả hoặc lỗi có thể phát sinh.
 - Không bắt buộc JSDoc cho mọi hàm nội bộ có tên và type rõ nghĩa.
@@ -56,7 +56,7 @@ Nếu comment chỉ tồn tại vì tên biến hoặc cấu trúc code khó hi�
 - Với workaround, ghi rõ nguyên nhân và điều kiện để có thể gỡ bỏ; không ghi thời hạn giả định.
 
 ```ts
-// TODO(TEAM-123): Remove the compatibility mapping after the old clients are retired.
+// TODO(TEAM-123): Xóa ánh xạ tương thích sau khi ngừng hỗ trợ các client cũ.
 ```
 
 ## 3. Quy tắc đặt tên

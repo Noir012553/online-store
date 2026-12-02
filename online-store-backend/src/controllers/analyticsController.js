@@ -666,11 +666,11 @@ async function getTopProductsQuery(limit = 5, days = 30, startDateParam = null, 
 }
 
 /**
- * Helper: Get order status
- * @param days - Number of days to look back
- * @param startDateParam - Start date override
- * @param endDateParam - End date override
- * @param lang - Language for status names
+ * Tổng hợp số đơn theo trạng thái trong khoảng thời gian.
+ * @param days - Số ngày cần xem lại
+ * @param startDateParam - Ngày bắt đầu tùy chỉnh
+ * @param endDateParam - Ngày kết thúc tùy chỉnh
+ * @param lang - Ngôn ngữ hiển thị tên trạng thái
  */
 async function getOrderStatusQuery(days = 30, startDateParam = null, endDateParam = null, lang = null) {
   lang = lang || getDefaultLanguage().code;

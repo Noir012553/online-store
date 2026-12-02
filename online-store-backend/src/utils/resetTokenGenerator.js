@@ -1,25 +1,23 @@
 /**
- * Utility to generate password reset tokens
- * Generates a secure random token and returns hashed version for DB storage
+ * Tiện ích tạo token đặt lại mật khẩu.
  */
 
 const crypto = require('crypto');
 
 /**
- * Generate a password reset token
- * @returns {Object} { token: plain token, hashedToken: hashed token, expires: expiry date }
+ * Tạo token đặt lại mật khẩu.
+ * @returns {Object} Gồm token gốc, mã băm và thời hạn sử dụng.
  */
 const generatePasswordResetToken = () => {
-  // Generate random token
   const resetToken = crypto.randomBytes(32).toString('hex');
 
-  // Hash token for storing in database
+  // Chỉ lưu mã băm trong cơ sở dữ liệu.
   const hashedToken = crypto
     .createHash('sha256')
     .update(resetToken)
     .digest('hex');
 
-  // Token expires in 30 minutes
+  // Token hết hạn sau 30 phút.
   const expires = new Date(Date.now() + 30 * 60 * 1000);
 
   return {
