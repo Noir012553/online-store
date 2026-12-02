@@ -26,7 +26,6 @@ function CheckoutContent() {
   const { currentStep, formData } = useCheckout();
   const { t } = useTranslation();
 
-  // Phase 3: Route-based namespace loading
   useNamespaceLoader(['checkout', 'products', 'orders', 'payment']);
 
   useEffect(() => {

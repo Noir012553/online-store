@@ -129,9 +129,7 @@ const paymentSchema = mongoose.Schema(
   }
 );
 
-// Indexes để tối ưu query
-// Note: gatewayTransactionId đã được index trong schema definition (index: true)
-// Không thêm lại ở đây để tránh duplicate index warning
+// gatewayTransactionId is indexed in its field definition; avoid a duplicate index.
 paymentSchema.index({ orderId: 1 });
 paymentSchema.index({ gateway: 1, status: 1 });
 paymentSchema.index({ status: 1 });

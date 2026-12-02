@@ -250,12 +250,11 @@ const orderSchema = mongoose.Schema(
   }
 );
 
-// Indexes để tối ưu query
 orderSchema.index({ user: 1, isDeleted: 1 });
-orderSchema.index({ customer: 1, isDeleted: 1 }); // Tối ưu query getMyOrders & historical orders
+orderSchema.index({ customer: 1, isDeleted: 1 }); // Supports customer order history queries.
 orderSchema.index({ isDeleted: 1, createdAt: -1 });
 orderSchema.index({ inventoryStatus: 1, inventoryHoldExpiresAt: 1 });
-// Note: idempotencyKey index is already handled in field definition above with sparse: true
+// idempotencyKey declares its sparse index in the field definition.
 
 const Order = mongoose.model('Order', orderSchema);
 
