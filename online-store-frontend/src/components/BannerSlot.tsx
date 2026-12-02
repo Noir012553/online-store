@@ -85,7 +85,6 @@ export function BannerSlot({ slot, variant = 'strip', className = '', limit = 10
   const localizedDescription = getTranslatedValue(currentBanner.description, locale);
   const localizedCtaText = getTranslatedValue(currentBanner.ctaText, locale);
 
-  // Chỉ hiển thị text/button cho homepage_hero, các slot khác chỉ hiển thị image tĩnh
   const isHeroSlot = slot === 'homepage_hero';
   const effectiveVariant = isHeroSlot ? variant : 'image-only';
   const imageSizes = effectiveVariant === 'image-only'

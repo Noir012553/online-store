@@ -84,7 +84,6 @@ export function Footer() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate both fields
     const emailValid = validateEmail(email);
     const phoneValid = validatePhone(phone);
 

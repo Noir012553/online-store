@@ -123,7 +123,6 @@ export default function OrderSuccess() {
     }
   }, []);
 
-  // Lấy 5 đơn hàng gần đây (không bao gồm đơn vừa tạo nếu đã được thêm)
   const recentOrders = orders.slice(0, 5);
 
   if (isLoading) {

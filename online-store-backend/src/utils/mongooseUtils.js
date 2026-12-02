@@ -1,15 +1,13 @@
 /**
- * Mongoose Utilities
- * Provides helpers for database operations with timeouts
- * Prevents buffering issues and ensures operations fail gracefully
+ * Tiện ích Mongoose giới hạn thời gian chờ thao tác cơ sở dữ liệu.
  */
 
 /**
- * Wrap a database operation with a timeout
- * If operation takes longer than timeout, rejects with error
- * @param {Promise} operation - The database operation promise
- * @param {number} timeoutMs - Timeout in milliseconds (default: 30000)
- * @returns {Promise} - Original operation or timeout error
+ * Giới hạn thời gian chờ của thao tác cơ sở dữ liệu.
+ * Nếu hết thời gian, Promise bị từ chối.
+ * @param {Promise} operation - Promise của thao tác cơ sở dữ liệu
+ * @param {number} timeoutMs - Thời gian chờ tính bằng mili giây (mặc định: 30000)
+ * @returns {Promise} Kết quả thao tác hoặc lỗi quá thời gian
  */
 const configuredTimeout = Number(process.env.DB_OPERATION_TIMEOUT);
 const DEFAULT_TIMEOUT = Number.isFinite(configuredTimeout) && configuredTimeout > 0

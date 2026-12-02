@@ -54,13 +54,9 @@ interface Order {
   shippingService?: string;
   createdAt: string;
   updatedAt: string;
-  // PHASE 3: Historical Currency Accuracy
   currencyCode: string;
 }
 
-/**
- * Memoized helper components untuk optimize rendering
- */
 
 interface OrderCardProps {
   order: Order;
@@ -78,7 +74,6 @@ interface OrderItemRowProps {
   currencyCode?: string;
 }
 
-// Memoized Order Item Row Component
 const OrderItemRow = ({ item, t, locale, currencyCode }: OrderItemRowProps & { t: (key: string, ns?: string) => string }) => (
   <div className="flex items-center gap-3 p-3 bg-white rounded border border-gray-200">
     <img
@@ -103,7 +98,6 @@ const OrderItemRow = ({ item, t, locale, currencyCode }: OrderItemRowProps & { t
   </div>
 );
 
-// Memoized Order Card Component - extracted to avoid re-renders
 const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, locale, t, getDeliveryStatusBadgeColor, getDeliveryStatusText, getPaymentStatusBadgeColor, getPaymentStatusText, getPaymentMethodLabel }: OrderCardProps & { t: (key: string, ns?: string) => string; getDeliveryStatusBadgeColor: (isDelivered: boolean) => string; getDeliveryStatusText: (isDelivered: boolean) => string; getPaymentStatusBadgeColor: (isPaid: boolean) => string; getPaymentStatusText: (isPaid: boolean, paymentMethod?: string) => string; getPaymentMethodLabel: (method?: string) => string }) => {
   const itemCount = useMemo(() =>
     order.orderItems.reduce((sum, item) => sum + item.qty, 0),

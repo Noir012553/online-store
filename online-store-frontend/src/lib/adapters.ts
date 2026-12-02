@@ -26,19 +26,12 @@ export abstract class BaseAdapter<TInput, TOutput> {
    */
   public transform(data: any): TOutput {
     try {
-      // Pre-transform logic can be added here if needed (e.g., snake_case to camelCase)
       const normalizedData = this.beforeParse(data);
       
-      // Validate with Zod
       const validatedData = this.schema.parse(normalizedData);
 
-      // Post-transform logic
       return this.afterParse(validatedData);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-      }
-      // Return a safe fallback or re-throw based on requirements
-      // For now, we'll return the data but log the error
+    } catch {
       return data as unknown as TOutput;
     }
   }

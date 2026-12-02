@@ -95,11 +95,9 @@ export function WarrantyInfoBanner() {
                 }
               }
             }
-          } catch {
-            // Use the banner fields when translation lookup fails.
-          }
+          } catch {}
 
-          // Fallback to banner fields if translations not found
+          // Keep banner content visible when no translation is available.
           const getTextByLang = (field: any): string => {
             if (typeof field === 'object') {
               if (field[currentLang]) return String(field[currentLang]).trim();
@@ -124,7 +122,6 @@ export function WarrantyInfoBanner() {
           if (warrantyItems.length > 0) {
             setWarrantyInfo(warrantyItems);
           } else {
-            // Use translation keys for fallback
             setWarrantyInfo([
               {
                 icon: DEFAULT_WARRANTY_INFO[0].icon,

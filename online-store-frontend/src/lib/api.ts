@@ -149,8 +149,7 @@ const pendingRequests = new Map<string, Promise<any>>();
 const requestTimestamps = new Map<string, number>();
 const REQUEST_CACHE_TTL = 5000; // 5 seconds - cache dedupe window
 
-// In-memory access token storage (XSS protection)
-// Will be implemented in step 2
+// Access tokens remain in memory instead of browser storage.
 let inMemoryAccessToken: string | null = null;
 
 // Flag to prevent multiple simultaneous refresh attempts

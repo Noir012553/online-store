@@ -11,21 +11,14 @@ interface Props {
   specLabels?: Record<string, string>;
 }
 
-/**
- * Hàm làm sạch văn bản mô tả sản phẩm
- * - Loại bỏ các thẻ HTML/XML
- * - Loại bỏ các khối mã AI (Prompt leaks)
- * - Loại bỏ các từ khóa thừa
- */
+/** Removes markup and leaked translation prompts from product descriptions. */
 const sanitizeDescription = (text: string): string => {
   if (!text) return "";
 
   let cleaned = text;
 
-  // 1. Loại bỏ các khối mã (Code blocks) thường gặp từ AI leak
   cleaned = cleaned.replace(/```[a-z]*[\s\S]*?```/gi, '');
 
-  // 2. Loại bỏ các từ khóa Prompt của AI
   const promptKeywords = [
     /STRICT RULES:/gi,
     /CONTENT TO TRANSLATE:/gi,
@@ -42,7 +35,7 @@ const sanitizeDescription = (text: string): string => {
 
   cleaned = cleaned.replace(/^\s*(?:here(?:'s| is) the translated text|here is the translation|translated text|translation)\s*:\s*/i, '');
 
-  // 3. Decode entities before removing encoded tags
+  // Decode entities before stripping encoded tags.
   cleaned = cleaned
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
@@ -52,7 +45,7 @@ const sanitizeDescription = (text: string): string => {
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
 
-  // 4. Convert structural tags to line breaks and remove all remaining tags
+  // Preserve paragraph boundaries while stripping markup.
   cleaned = cleaned
     .replace(/<\s*(script|style|iframe|object|embed|template|noscript)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '\n')
     .replace(/<\s*\/?\s*(?:br|hr|p|div|li|tr|section|article|h[1-6]|ul|ol|table|thead|tbody|dl|dt|dd)\b[^>]*>/gi, '\n')
@@ -88,11 +81,7 @@ const DescriptionPoints = ({ paragraphs }: { paragraphs: string[] }) => (
   </ul>
 );
 
-/**
- * Component để hiển thị mô tả sản phẩm với xuống dòng tự động
- * - Tách đoạn theo dòng trống
- * - Chức năng "Xem chi tiết" / "Thu lại"
- */
+/** Renders product description paragraphs with optional expand/collapse. */
 export const ProductDescriptionFormatter: React.FC<Props> = ({
   text,
   className = "mb-4",

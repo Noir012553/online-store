@@ -119,26 +119,10 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Tạo link thanh toán VNPAY (VNPAY 2026 Compliant)
-   * ================================================
-   *
-   * Các bước:
-   * 1. Sắp xếp tất cả parameters theo thứ tự alphabet (A-Z)
-   * 2. Format chuỗi: key1=value1&key2=value2&... (KHÔNG URL encode)
-   * 3. Tính HMAC-SHA512 signature: crypto.createHmac('sha512', secretKey).update(data).digest('hex')
-   * 4. Thêm signature vào URL parameters
-   * 5. Redirect user tới https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?[params]
-   *
-   * ⚠️ QUAN TRỌNG:
-   * - Chỉ các tham số trong danh sách allowed mới được tham gia vào hash
-   * - vnp_Email và vnp_PhoneNumber KHÔNG tham gia vào chuỗi hash
-   * - KHÔNG encode khi tính signature, chỉ encode khi tạo URL cuối cùng
-   * - TxnRef phải UNIQUE cho mỗi giao dịch
-   * - Amount phải nhân 100
-   * - OrderInfo phải sanitize (loại bỏ ký tự đặc biệt)
-   *
-   * @param {Object} paymentData - Dữ liệu thanh toán
-   * @returns {Promise<Object>} {success, data: {redirectUrl, transactionRef, requestData}}
+   * Creates a signed VNPay redirect URL.
+   * TxnRef must be unique; amounts use VND minor units and OrderInfo spaces use '+'.
+   * @param {Object} paymentData
+   * @returns {Promise<Object>}
    */
   async createPaymentUrl(paymentData) {
     try {
@@ -154,7 +138,6 @@ class VnpayAdapter extends BasePaymentGateway {
         clientIp,
       } = paymentData;
 
-      // Validate required fields
       if (!orderId) {
         throw new Error('Missing required field: orderId');
       }
@@ -168,38 +151,23 @@ class VnpayAdapter extends BasePaymentGateway {
         throw new Error(`Unsupported currency: ${currency}`);
       }
 
-      // Validate clientIp - REQUIRED (no fallback)
       if (!clientIp) {
         throw new Error('Missing required field: clientIp - Must provide actual client IP from request');
       }
 
-      // Validate description - REQUIRED (no fallback)
       if (!description) {
         throw new Error('Missing required field: description - Must provide payment description');
       }
 
-      // Chuẩn bị dữ liệu gửi tới VNPAY
-      const ipAddress = clientIp; // IP khách hàng (từ req) - không có fallback
+      const ipAddress = clientIp;
       const createDate = this.formatDate(new Date());
 
       const txnRef = this.generateTransactionRef(orderId);
 
-      // ============================================
-      // Xử lý OrderInfo - Replace khoảng trắng bằng dấu +
-      // ✅ VNPAY spec: spaces → + (not %20 or removed)
-      // Ref: PowerShell test script verified working
-      // ============================================
-      let sanitizedDescription = description;
-      // Replace whitespace với + (giống VNPAY standard)
-      sanitizedDescription = sanitizedDescription
-        .trim()
-        .replace(/\s+/g, '+'); // Khoảng trắng → dấu +
+      // Preserve spaces as '+' for VNPay OrderInfo.
+      const sanitizedDescription = description.trim().replace(/\s+/g, '+');
 
-      // Danh sách các tham số BẮT BUỘC tham gia vào chuỗi băm (SecureHash)
-      // VNPAY 2.1.0 chỉ cho phép các tham số này
-      // Email và PhoneNumber KHÔNG được đưa vào chuỗi băm!
-      // ⚠️ VNPAY REQUIREMENT: Tất cả values PHẢI là STRING
-      // ✅ PowerShell test script verified: using "other" for vnp_OrderType (not "190000")
+      // Only provider-approved fields participate in the signature; exclude email and phone.
       const vnpayDataForHash = this.buildProviderPayload({
         amount,
         currency,
@@ -209,66 +177,29 @@ class VnpayAdapter extends BasePaymentGateway {
         createDate,
       });
 
-      // Loại bỏ tất cả undefined/null values
       const cleanedData = Object.fromEntries(
         Object.entries(vnpayDataForHash).filter(([_, value]) => value !== null && value !== undefined)
       );
 
-      // ============================================
-      // BƯỚC 1: Sắp xếp param theo thứ tự alphabet (VNPAY 2026 requirement)
-      // ============================================
       const sortedData = this.sortObject(cleanedData);
 
-      // ============================================
-      // BƯỚC 2: Format chuỗi dữ liệu để tính chữ ký
-      // ✅ VNPAY 2026 Requirement (PowerShell verified):
-      // - vnp_OrderInfo: KHÔNG encode (giữ dấu +)
-      // - Các param khác: PHẢI URL encode (theo URI standard)
-      // Ví dụ: vnp_ReturnUrl=https%3A%2F%2Fmanln.online%2Freturn
-      // ============================================
       const signatureData = this.createVnpaySignatureString(sortedData);
 
-      // ============================================
-      // BƯỚC 3: Tính HMAC-SHA512 signature (VNPAY 2026 requirement)
-      // Công thức: HMAC-SHA512(secretKey, signatureData)
-      // Kết quả: 128 ký tự hex string
-      // ============================================
       const secretKey = this.config.partnerKey;
       const signature = this.createSignature(signatureData, secretKey, 'sha512');
 
-      // ============================================
-      // BƯỚC 4: Thêm signature vào URL
-      // Chú ý: Email/Phone KHÔNG được thêm vào URL (gây lỗi Code 99)
-      // VNPAY sẽ reject nếu có extra parameter không nằm trong hash
-      // ============================================
-      let finalUrlParams = { ...sortedData, vnp_SecureHash: signature };
-
-      // ============================================
-      // BƯỚC 5: Tạo URL redirect cuối cùng
-      // ✅ VNPAY 2026 Requirement:
-      // - Dấu + trong vnp_OrderInfo PHẢI giữ nguyên (KHÔNG encode thành %2B)
-      // - Phải khớp với chuỗi đã dùng để băm signature
-      // - Các param khác: Standard URL encoding (%20 → +)
-      //
-      // ⚠️  CRITICAL: Signature hash KHÔNG được replace/modify!
-      // Chỉ replace dấu + trong các params bình thường, KHÔNG signature
-      // ============================================
-
-      // Tách signature ra riêng
+      const finalUrlParams = { ...sortedData, vnp_SecureHash: signature };
       const { vnp_SecureHash, ...paramsWithoutHash } = finalUrlParams;
 
-      // Build query string từ các params (KHÔNG có signature)
-      let queryParams = Object.keys(paramsWithoutHash)
+      const queryParams = Object.keys(paramsWithoutHash)
         .map(key => {
           const value = String(paramsWithoutHash[key]);
-          // ✅ Custom encoding: giữ lại dấu +, không encode thành %2B
-          // encodeURIComponent biến + thành %2B, nên ta replace lại
           const encoded = encodeURIComponent(value).replace(/%2B/g, '+');
           return `${key}=${encoded}`;
         })
         .join('&');
 
-      // Thêm signature vào cuối (KHÔNG encode, giữ nguyên hex string)
+      // The signature is a hex digest and must remain unencoded.
       const redirectUrl = `${this.config.endpoint}?${queryParams}&vnp_SecureHash=${vnp_SecureHash}`;
 
       console.log(`${CLI_SYMBOLS.success} VNPAY payment URL created - Order: ${sortedData.vnp_TxnRef}`);
