@@ -100,39 +100,63 @@ class PaymentService {
   }
 
   async capturePayPalOrder(orderId, paypalOrderId, io = null, lang) {
+    let stage = 'refresh-adapter';
+    const reject = (code, reason, details = {}) => {
+      console.warn('[PayPal capture rejected]', { code, reason, stage, ...details });
+      return createPaymentFailure(code);
+    };
+
     try {
       await this.refreshPayPalAdapter();
       const adapter = this.adapters.paypal;
       if (!this.paypalCheckoutEnabled || !adapter || !orderId || !paypalOrderId) {
-        return createPaymentFailure('PAYMENT_CAPTURE_FAILED');
+        return reject('PAYMENT_CAPTURE_FAILED', 'adapter-or-parameters-unavailable');
       }
+      stage = 'find-payment';
       const payment = await Payment.findOne({ orderId, gateway: 'paypal', gatewayOrderId: paypalOrderId })
         .sort({ createdAt: -1 });
       if (!payment || payment.status === 'failed' || payment.status === 'cancelled' || payment.status === 'expired') {
-        return createPaymentFailure('PAYMENT_RECORD_NOT_FOUND');
+        return reject('PAYMENT_RECORD_NOT_FOUND', 'payment-record-unavailable');
       }
       if (payment.status === 'success') {
         return { success: true, data: { orderId: String(orderId), paymentStatus: 'success', isPaid: true } };
       }
+      stage = 'find-order';
       const order = await Order.findById(orderId);
-      if (!order || order.paymentMethod !== 'paypal') return createPaymentFailure('PAYMENT_ORDER_NOT_FOUND');
-      if (order.isPaid) return createPaymentFailure('PAYMENT_ORDER_ALREADY_PAID');
+      if (!order || order.paymentMethod !== 'paypal') return reject('PAYMENT_ORDER_NOT_FOUND', 'order-or-method-mismatch');
+      if (order.isPaid) return reject('PAYMENT_ORDER_ALREADY_PAID', 'order-already-paid');
 
+      stage = 'fetch-provider-order';
       const providerOrder = await adapter.getOrder(paypalOrderId);
       if (!providerOrder || providerOrder.id !== payment.gatewayOrderId
         || providerOrder.intent !== 'CAPTURE'
         || !['APPROVED', 'COMPLETED'].includes(providerOrder.status)
         || !providerOrder.purchase_units?.some(unit => unit.reference_id === String(orderId)
           && unit.custom_id === String(orderId))) {
-        return createPaymentFailure('PAYMENT_RECONCILIATION_FAILED');
+        return reject('PAYMENT_RECONCILIATION_FAILED', 'provider-order-mismatch');
       }
+      stage = 'capture-provider-order';
       const capture = providerOrder.status === 'COMPLETED'
         ? providerOrder
         : await adapter.captureOrder(paypalOrderId, `capture-${payment._id}`);
       const captureDetails = this.getPayPalCaptureDetails(capture, payment, orderId);
-      if (!captureDetails.valid) return createPaymentFailure('PAYMENT_RECONCILIATION_FAILED');
+      if (!captureDetails.valid) return reject('PAYMENT_RECONCILIATION_FAILED', 'capture-amount-currency-or-status-mismatch', {
+        providerStatus: captureDetails.providerStatus,
+        purchaseUnitMatched: captureDetails.purchaseUnitMatched,
+        completedCaptureFound: captureDetails.completedCaptureFound,
+        amountMatches: captureDetails.amountMatches,
+        currencyMatches: captureDetails.currencyMatches,
+      });
+      stage = 'finalize-order';
       return this.finalizePayPalPayment(payment, order, capture, captureDetails.capture, io, lang);
-    } catch {
+    } catch (error) {
+      console.error('[PayPal capture exception]', {
+        stage,
+        errorName: error?.name || 'Error',
+        errorCode: typeof error?.code === 'string' ? error.code : undefined,
+        providerStatus: Number(error?.response?.status) || undefined,
+        providerName: typeof error?.response?.data?.name === 'string' ? error.response.data.name : undefined,
+      });
       return createPaymentFailure('PAYMENT_CAPTURE_FAILED');
     }
   }
@@ -143,10 +167,24 @@ class PaymentService {
     const capture = unit?.payments?.captures?.find(item => item.status === 'COMPLETED');
     const amount = Number(capture?.amount?.value);
     const currency = String(capture?.amount?.currency_code || '').toUpperCase();
-    const valid = Boolean(response?.status === 'COMPLETED' && capture?.id
-      && currency === payment.providerCurrency
-      && amount === Number(payment.providerAmount));
-    return { valid, capture, amount, currency };
+    const amountMatches = amount === Number(payment.providerAmount);
+    const currencyMatches = currency === payment.providerCurrency;
+    const providerStatus = response?.status || null;
+    const purchaseUnitMatched = Boolean(unit);
+    const completedCaptureFound = Boolean(capture?.id);
+    const valid = Boolean(providerStatus === 'COMPLETED' && completedCaptureFound
+      && currencyMatches && amountMatches);
+    return {
+      valid,
+      capture,
+      amount,
+      currency,
+      providerStatus,
+      purchaseUnitMatched,
+      completedCaptureFound,
+      amountMatches,
+      currencyMatches,
+    };
   }
 
   async finalizePayPalPayment(payment, order, response, capture, io, lang, webhookData = null) {

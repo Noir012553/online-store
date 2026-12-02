@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { API_BASE_PATH } from '../config';
+import { getApiBaseUrl } from '../config';
 import { useLanguage } from '../lib/context/LanguageContext';
 
 interface TranslatedReview {
@@ -16,7 +16,7 @@ export function useReviewTranslation(reviewId: string) {
         return null;
       }
       const response = await fetch(
-        `${API_BASE_PATH}/translations/reviews/${encodeURIComponent(reviewId)}?lang=${encodeURIComponent(locale)}`
+        `${getApiBaseUrl()}/translations/reviews/${encodeURIComponent(reviewId)}?lang=${encodeURIComponent(locale)}`
       );
       if (!response.ok) {
         return null;

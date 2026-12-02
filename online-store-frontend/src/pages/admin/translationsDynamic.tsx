@@ -3,6 +3,7 @@ import { withAdminLayout } from "../../components/admin/withAdminLayout";
 import { Search, Globe, Save, ChevronDown, RotateCcw, Download, Upload } from "lucide-react";
 import { getImageUrl } from "../../lib/utils";
 import { getAuthToken } from "../../lib/api";
+import { getApiBaseUrl } from '../../config';
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
@@ -127,7 +128,7 @@ export function ProductsTranslationsAdminContent() {
         params.append('lang', locale);
 
         const queryString = params.toString();
-        const response = await fetch(`/api/products/admin/translations?${queryString}`, {
+        const response = await fetch(`${getApiBaseUrl()}/products/admin/translations?${queryString}`, {
           headers: {
             'Authorization': `Bearer ${getAuthToken()}`,
           },
@@ -173,7 +174,7 @@ export function ProductsTranslationsAdminContent() {
     try {
       const productIds = products.map((product) => product._id).join(',');
       const response = await fetch(
-        `/api/translations/admin/products/status?lang=${selectedLanguage}&productIds=${encodeURIComponent(productIds)}`,
+        `${getApiBaseUrl()}/translations/admin/products/status?lang=${selectedLanguage}&productIds=${encodeURIComponent(productIds)}`,
         {
           headers: { Authorization: `Bearer ${getAuthToken()}` },
           credentials: 'include',
@@ -221,7 +222,7 @@ export function ProductsTranslationsAdminContent() {
     Promise.all(RETRANSLATION_LOCALES.map(async (lang) => {
       try {
         const response = await fetch(
-          `/api/translations/admin/products/status?lang=${lang}&productIds=${encodeURIComponent(productToRetranslate._id)}`,
+          `${getApiBaseUrl()}/translations/admin/products/status?lang=${lang}&productIds=${encodeURIComponent(productToRetranslate._id)}`,
           {
             headers: { Authorization: `Bearer ${getAuthToken()}` },
             credentials: 'include',
@@ -259,7 +260,7 @@ export function ProductsTranslationsAdminContent() {
         productIds: products.map((product) => product._id).join(','),
         languages: selectedLanguage,
       });
-      const response = await fetch(`/api/translations/admin/products/assistant-batch/export?${params}`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/admin/products/assistant-batch/export?${params}`, {
         headers: { Authorization: `Bearer ${getAuthToken()}` },
         credentials: 'include',
       });
@@ -286,7 +287,7 @@ export function ProductsTranslationsAdminContent() {
     try {
       setAssistantBatchFeedback({ type: 'info', message: t('assistant_batch_export_progress', 'productsTranslations') });
       const headers = { Authorization: `Bearer ${getAuthToken()}` };
-      const firstPageResponse = await fetch('/api/products/admin/translations?pageNumber=1&pageSize=500', {
+      const firstPageResponse = await fetch(getApiBaseUrl() + '/products/admin/translations?pageNumber=1&pageSize=500', {
         headers,
         credentials: 'include',
       });
@@ -294,7 +295,7 @@ export function ProductsTranslationsAdminContent() {
       if (!firstPageResponse.ok) throw new Error(firstPageData?.message || t('assistant_batch_export_failed', 'productsTranslations'));
       const products = [...(firstPageData.products || [])];
       for (let page = 2; page <= (firstPageData.pages || 1); page++) {
-        const pageResponse = await fetch(`/api/products/admin/translations?pageNumber=${page}&pageSize=500`, {
+        const pageResponse = await fetch(`${getApiBaseUrl()}/products/admin/translations?pageNumber=${page}&pageSize=500`, {
           headers,
           credentials: 'include',
         });
@@ -317,7 +318,7 @@ export function ProductsTranslationsAdminContent() {
           productIds: productIds.slice(index * ASSISTANT_BATCH_PRODUCTS_PER_EXPORT, (index + 1) * ASSISTANT_BATCH_PRODUCTS_PER_EXPORT).join(','),
           languages: RETRANSLATION_LOCALES.join(','),
         });
-        const response = await fetch(`/api/translations/admin/products/assistant-batch/export?${params}`, {
+        const response = await fetch(`${getApiBaseUrl()}/translations/admin/products/assistant-batch/export?${params}`, {
           headers,
           credentials: 'include',
         });
@@ -397,7 +398,7 @@ export function ProductsTranslationsAdminContent() {
           assistantBatch: true as const,
           dryRun: true as const,
         };
-        const response = await fetch('/api/translations/admin/products/import', {
+        const response = await fetch(getApiBaseUrl() + '/translations/admin/products/import', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -470,7 +471,7 @@ export function ProductsTranslationsAdminContent() {
           .replace('{current}', String(index + 1))
           .replace('{total}', String(chunks.length)),
       });
-      const response = await fetch('/api/translations/admin/products/import', {
+      const response = await fetch(getApiBaseUrl() + '/translations/admin/products/import', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -555,7 +556,7 @@ export function ProductsTranslationsAdminContent() {
             .replace('{total}', String(approvalChunks.length)),
         });
         try {
-          const approvalResponse = await fetch('/api/translations/admin/products/assistant-approve-batch', {
+          const approvalResponse = await fetch(getApiBaseUrl() + '/translations/admin/products/assistant-approve-batch', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -622,7 +623,7 @@ export function ProductsTranslationsAdminContent() {
     setIsAssistantBatchProcessing(true);
     try {
       const requiresConfirmation = translationStatuses[assistantProductToApprove._id]?.requiresInconsistencyConfirmation;
-      const response = await fetch(`/api/translations/admin/products/${assistantProductToApprove._id}/assistant-approve?lang=${selectedLanguage}`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/admin/products/${assistantProductToApprove._id}/assistant-approve?lang=${selectedLanguage}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -668,7 +669,7 @@ export function ProductsTranslationsAdminContent() {
       setIsSubmitting(true);
       const token = getAuthToken();
 
-      const response = await fetch(`/api/translations/admin/products/${productId}?lang=${selectedLanguage}`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/admin/products/${productId}?lang=${selectedLanguage}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -732,7 +733,7 @@ export function ProductsTranslationsAdminContent() {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), RETRANSLATE_TIMEOUT_MS);
         try {
-          const response = await fetch(`/api/translations/admin/products/${product._id}/retranslate`, {
+          const response = await fetch(`${getApiBaseUrl()}/translations/admin/products/${product._id}/retranslate`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1181,7 +1182,7 @@ function ProductTranslationCard({
         setTranslations({});
 
         const response = await fetch(
-          `/api/translations/admin/products/${product._id}?lang=${selectedLanguage}`,
+          `${getApiBaseUrl()}/translations/admin/products/${product._id}?lang=${selectedLanguage}`,
           {
             headers: {
               'Authorization': `Bearer ${getAuthToken()}`,

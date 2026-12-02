@@ -1,0 +1,126 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const express = require('express');
+const expressRequest = require('supertest');
+const mongoose = require('mongoose');
+const StoreSettings = require('../models/StoreSettings');
+const StoreSettingsAudit = require('../models/StoreSettingsAudit');
+const { updateAdminSettings } = require('../controllers/storeSettingsController');
+const { app } = require('../app');
+const {
+  getAllowedBrowserOrigins,
+  getBackendOrigin,
+  loadStorefrontOrigin,
+  setStorefrontOrigin,
+} = require('../services/storefrontOriginService');
+
+let settings;
+let originalEnv;
+let originalReadyState;
+const originalFindOne = StoreSettings.findOne;
+const originalFindOneAndUpdate = StoreSettings.findOneAndUpdate;
+const originalAuditCreate = StoreSettingsAudit.create;
+
+const createSettingsQuery = (value = settings) => {
+  const query = {
+    select() { return this; },
+    lean: async () => value,
+  };
+  return query;
+};
+
+test.beforeEach(() => {
+  originalEnv = {
+    FRONTEND_URL: process.env.FRONTEND_URL,
+    BACKEND_URL: process.env.BACKEND_URL,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  originalReadyState = mongoose.connection.readyState;
+  mongoose.connection.readyState = 1;
+  process.env.NODE_ENV = 'production';
+  process.env.FRONTEND_URL = 'https://old-store.example.test';
+  process.env.BACKEND_URL = 'https://backend.old-store.example.test';
+  settings = { branding: { siteUrl: 'https://new-store.example.test' } };
+  StoreSettings.findOne = () => createSettingsQuery();
+  setStorefrontOrigin('');
+});
+
+test.afterEach(() => {
+  StoreSettings.findOne = originalFindOne;
+  StoreSettings.findOneAndUpdate = originalFindOneAndUpdate;
+  StoreSettingsAudit.create = originalAuditCreate;
+  mongoose.connection.readyState = originalReadyState;
+  setStorefrontOrigin('');
+  for (const [key, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+test('configured storefront origin replaces the frontend environment fallback and derives the backend host', async () => {
+  await loadStorefrontOrigin({ force: true });
+  const origins = await getAllowedBrowserOrigins();
+  assert.ok(origins.includes('https://new-store.example.test'));
+  assert.ok(origins.includes('https://www.new-store.example.test'));
+  assert.ok(!origins.includes('https://old-store.example.test'));
+  assert.equal(await getBackendOrigin(), 'https://backend.new-store.example.test');
+});
+
+test('empty or invalid stored origins fall back to the configured frontend origin', async () => {
+  settings.branding.siteUrl = '';
+  await loadStorefrontOrigin({ force: true });
+  assert.ok((await getAllowedBrowserOrigins()).includes('https://old-store.example.test'));
+
+  settings.branding.siteUrl = 'http://untrusted.example.test';
+  await loadStorefrontOrigin({ force: true });
+  assert.ok((await getAllowedBrowserOrigins()).includes('https://old-store.example.test'));
+});
+
+test('admin setting updates refresh the allowed storefront origin immediately', async () => {
+  const current = {
+    key: 'storefront',
+    version: 1,
+    branding: { siteUrl: 'https://old-store.example.test' },
+    maintenance: {},
+  };
+  const updated = {
+    ...current,
+    version: 2,
+    branding: { siteUrl: 'https://new-store.example.test' },
+  };
+  StoreSettings.findOne = () => createSettingsQuery(current);
+  StoreSettings.findOneAndUpdate = (_filter, update) => {
+    if (update.$setOnInsert) return { lean: async () => current };
+    return Promise.resolve(updated);
+  };
+  StoreSettingsAudit.create = async () => ({});
+  const settingsApp = express();
+  settingsApp.use(express.json());
+  settingsApp.put('/settings', (req, res, next) => {
+    req.user = { _id: new mongoose.Types.ObjectId(), name: 'Admin' };
+    updateAdminSettings(req, res, next);
+  });
+
+  await expressRequest(settingsApp)
+    .put('/settings')
+    .send({ branding: { siteUrl: 'https://new-store.example.test' } })
+    .expect(200);
+
+  const origins = await getAllowedBrowserOrigins();
+  assert.ok(origins.includes('https://new-store.example.test'));
+  assert.ok(!origins.includes('https://old-store.example.test'));
+});
+
+test('Express CORS accepts the runtime storefront and rejects the stale environment origin', async () => {
+  setStorefrontOrigin('https://new-store.example.test');
+  const allowed = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://new-store.example.test')
+    .expect(200);
+  assert.equal(allowed.headers['access-control-allow-origin'], 'https://new-store.example.test');
+
+  const rejected = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://old-store.example.test');
+  assert.notEqual(rejected.headers['access-control-allow-origin'], 'https://old-store.example.test');
+});

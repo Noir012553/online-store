@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { bannerAPI, type BannerRecord, getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { formatDate, getImageUrl } from '../../lib/utils';
 import { getTranslatedValue } from '../../lib/data';
 import { Button } from '../ui/button';
@@ -121,7 +122,7 @@ export function BannerManagementPage() {
 
       if (!batchItems.length) return bannerList;
 
-      const response = await fetch(`/api/translations/dynamic?lang=${lang}&entityType=banner`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/dynamic?lang=${lang}&entityType=banner`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

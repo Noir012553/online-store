@@ -6,6 +6,7 @@ import { SUPPORTED_LOCALES, DEFAULT_LOCALE, Locale } from '../../lib/i18n/types'
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { useAuth } from '../../lib/context/AuthContext';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { getUserFriendlyErrorMessage } from '../../lib/errorHandler';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
@@ -77,7 +78,7 @@ const TranslationBatchOverride = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; rowCount: number }>({ isOpen: false, rowCount: 0 });
 
-  const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const API_BASE = getApiBaseUrl();
 
   useEffect(() => {
     loadNamespace('admin-translation-batch').catch(err => {
@@ -244,7 +245,7 @@ const TranslationBatchOverride = () => {
 
       const dataToProcess = Array.from(selectedRows).map(idx => rows[idx]);
 
-      const response = await fetch(`${API_BASE}/api/translations/admin/batch-manual-override?lang=${locale}`, {
+      const response = await fetch(`${API_BASE}/translations/admin/batch-manual-override?lang=${locale}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

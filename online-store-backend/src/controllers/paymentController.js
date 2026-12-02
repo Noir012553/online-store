@@ -184,10 +184,12 @@ const capturePayPalOrder = asyncHandler(async (req, res) => {
   const paypalOrderId = req.body?.token;
   const order = await findOrderForRequest(req, orderId);
   if (!order) {
+    console.warn('[PayPal capture rejected]', { code: 'PAYMENT_ORDER_NOT_FOUND', stage: 'authorize-order' });
     res.status(404);
     throw createPaymentError({ code: 'PAYMENT_ORDER_NOT_FOUND' }, req.lang);
   }
   if (!paypalOrderId || typeof paypalOrderId !== 'string') {
+    console.warn('[PayPal capture rejected]', { code: 'PAYMENT_REQUIRED_FIELDS', stage: 'read-token' });
     res.status(400);
     throw createPaymentError({ code: 'PAYMENT_REQUIRED_FIELDS', params: { fields: 'token' } }, req.lang);
   }

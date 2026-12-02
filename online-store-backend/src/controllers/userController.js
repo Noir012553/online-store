@@ -23,6 +23,13 @@ const bcrypt = require('bcryptjs');
 const { getMessage } = require('../i18n/messages');
 const { getDefaultLanguage, isSupportedLanguage } = require('../config/languageInventory');
 const { validateR2AssetReference, deleteR2Assets } = require('../services/r2AssetService');
+const { getStorefrontOrigin } = require('../services/storefrontOriginService');
+
+const getStorefrontLink = async (path, query = {}) => {
+  const url = new URL(path, await getStorefrontOrigin());
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  return url.toString();
+};
 
 const cleanupUserAvatar = async asset => {
   if (asset?.storageProvider !== 'r2') return { deleted: false, skipped: true };
@@ -49,15 +56,19 @@ const getAuthVersionFilter = authVersion => authVersion === '0'
   ? { $or: [{ authVersion: '0' }, { authVersion: { $exists: false } }] }
   : { authVersion };
 
-const getRefreshTokenCookieOptions = (sameSite = 'lax') => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite,
-  path: '/',
-  ...(process.env.NODE_ENV === 'production' && process.env.FRONTEND_URL
-    ? { domain: new URL(process.env.FRONTEND_URL).hostname.replace(/^www\./, '') }
-    : {}),
-});
+const getRefreshTokenCookieOptions = async (sameSite = 'lax') => {
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite,
+    path: '/',
+  };
+  if (process.env.NODE_ENV === 'production') {
+    const origin = await getStorefrontOrigin();
+    if (origin) options.domain = new URL(origin).hostname.replace(/^www\./, '');
+  }
+  return options;
+};
 
 /**
  * Xác thực người dùng và cấp JWT token
@@ -84,7 +95,7 @@ const authUser = asyncHandler(async (req, res) => {
 
         // Set refresh token in httpOnly secure cookie (not accessible from JavaScript)
         res.cookie('refreshToken', refreshToken, {
-            ...getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax'),
+            ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
             maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
         });
 
@@ -157,13 +168,13 @@ const registerUser = asyncHandler(async (req, res) => {
 
         // Set refresh token in httpOnly secure cookie (not accessible from JavaScript)
         res.cookie('refreshToken', refreshToken, {
-            ...getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax'),
+            ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
             maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
         });
 
         // Gửi email xác minh
         try {
-            const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+            const verificationUrl = await getStorefrontLink('/verify-email', { token: verificationToken });
             await sendVerificationEmail(user.email, verificationUrl, req.lang);
         } catch (emailError) {
             console.warn('⚠️ Email verification could not be sent:', emailError.message);
@@ -282,7 +293,7 @@ const updateUserProfile = asyncHandler(async (req, res) => {
             }
 
             res.cookie('refreshToken', passwordSession.refreshToken, {
-                ...getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax'),
+                ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
                 maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
             });
         } else {
@@ -291,7 +302,7 @@ const updateUserProfile = asyncHandler(async (req, res) => {
 
         if (emailChanged) {
             try {
-                const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+                const verificationUrl = await getStorefrontLink('/verify-email', { token: verificationToken });
                 await sendVerificationEmail(updatedUser.email, verificationUrl, req.lang);
             } catch (emailError) {
                 console.warn('Email verification could not be sent:', emailError.message);
@@ -497,7 +508,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
 
     // Gửi email reset password
     try {
-        const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
+        const resetUrl = await getStorefrontLink('/reset-password', { token });
         await sendResetPasswordEmail(user.email, resetUrl, req.lang);
     } catch (emailError) {
         // Không throw error, không tiết lộ token ngoài email
@@ -556,7 +567,7 @@ const resetPassword = asyncHandler(async (req, res) => {
         throw createUserError(req.lang, 'USER_RESET_TOKEN_INVALID', 'admin-controllers-messages.invalid_reset_token');
     }
 
-    res.clearCookie('refreshToken', getRefreshTokenCookieOptions());
+    res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
 
     res.json({
         message: getMessage(req.lang, 'user-messages.passwordChangedSuccess'),
@@ -634,7 +645,7 @@ const resendVerificationEmail = asyncHandler(async (req, res) => {
 
     // Gửi lại email xác minh
     try {
-        const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
+        const verificationUrl = await getStorefrontLink('/verify-email', { token });
         await sendVerificationEmail(user.email, verificationUrl, req.lang);
     } catch (emailError) {
         console.warn('⚠️ Verification email could not be sent:', emailError.message);
@@ -690,7 +701,7 @@ const logoutUser = asyncHandler(async (req, res) => {
         });
     }
 
-    res.clearCookie('refreshToken', getRefreshTokenCookieOptions());
+    res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
     res.json({ message: getMessage(req.lang, 'user-messages.logoutSuccess') });
 });
 
@@ -711,13 +722,13 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     try {
         decoded = jwt.verify(refreshToken, REFRESH_TOKEN_SECRET, { algorithms: [JWT_ALGORITHM] });
     } catch {
-        res.clearCookie('refreshToken', getRefreshTokenCookieOptions());
+        res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
         res.status(401);
         throw createUserError(req.lang, 'REFRESH_TOKEN_INVALID', 'user-messages.invalid_refresh_token');
     }
 
     if (decoded.type !== 'refresh' || typeof decoded.jti !== 'string' || typeof decoded.id !== 'string') {
-        res.clearCookie('refreshToken', getRefreshTokenCookieOptions());
+        res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
         res.status(401);
         throw createUserError(req.lang, 'REFRESH_TOKEN_INVALID', 'user-messages.invalid_refresh_token');
     }
@@ -725,14 +736,14 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     const user = await User.findById(decoded.id).select('+refreshTokenId +authVersion');
 
     if (!user || user.isDeleted) {
-        res.clearCookie('refreshToken', getRefreshTokenCookieOptions());
+        res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
         res.status(401);
         throw createUserError(req.lang, 'USER_NOT_FOUND', 'user-messages.user_not_found');
     }
 
     const tokenAuthVersion = typeof decoded.authVersion === 'string' ? decoded.authVersion : '0';
     if (tokenAuthVersion !== (user.authVersion || '0') || !user.refreshTokenId || decoded.jti !== user.refreshTokenId) {
-        res.clearCookie('refreshToken', getRefreshTokenCookieOptions());
+        res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
         res.status(401);
         throw createUserError(req.lang, 'REFRESH_TOKEN_INVALID', 'user-messages.invalid_refresh_token');
     }
@@ -750,7 +761,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     }
 
     res.cookie('refreshToken', newRefreshToken, {
-        ...getRefreshTokenCookieOptions(),
+        ...(await getRefreshTokenCookieOptions()),
         maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
     });
     res.json({ accessToken: newAccessToken });
@@ -777,7 +788,7 @@ const testSendEmail = asyncHandler(async (req, res) => {
 
     // Generate a fake token for testing
     const testToken = 'test_token_1234567890abcdef';
-    const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${testToken}`;
+    const verificationUrl = await getStorefrontLink('/verify-email', { token: testToken });
 
     try {
         await sendVerificationEmail(email, verificationUrl, req.lang);
@@ -978,12 +989,11 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
 
   // Set refresh token in httpOnly secure cookie
   res.cookie('refreshToken', refreshToken, {
-    ...getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax'),
+    ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
     maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
   });
 
-  const frontendURL = process.env.FRONTEND_URL || 'http://localhost:3000';
-  res.redirect(`${frontendURL}/login?oauth=google`);
+  res.redirect(await getStorefrontLink('/login', { oauth: 'google' }));
 });
 
 /**

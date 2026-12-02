@@ -11,6 +11,8 @@ export interface ActiveLocaleConfigResponse {
   locales: ActiveLocaleConfig[];
 }
 
+import { getApiBaseUrl } from '../../config';
+
 const LOCALE_CONFIG_TIMEOUT_MS = 8000;
 const LOCALE_CONFIG_MAX_ATTEMPTS = 2;
 
@@ -35,7 +37,7 @@ async function loadActiveLocaleConfig(): Promise<ActiveLocaleConfigResponse> {
     const timeoutId = window.setTimeout(() => controller.abort(), LOCALE_CONFIG_TIMEOUT_MS);
 
     try {
-      const response = await fetch('/api/languages/active-config', {
+      const response = await fetch(getApiBaseUrl() + '/languages/active-config', {
         cache: 'no-store',
         signal: controller.signal,
       });

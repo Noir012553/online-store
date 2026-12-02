@@ -8,6 +8,7 @@ import { Label } from '../components/ui/label';
 import { toast } from 'sonner';
 import { Mail, Phone, MapPin, Lock, Edit2, Check, X, ArrowLeft, Camera } from 'lucide-react';
 import { authAPI, getAuthToken } from '../lib/api';
+import { getApiBaseUrl } from '../config';
 import { getImageUrl } from '../lib/utils';
 import { useTranslation } from '../lib/i18n';
 import { useR2Upload } from '../hooks/useR2Upload';
@@ -117,7 +118,7 @@ export default function Profile() {
         throw new Error(t('profile_avatar_error', 'profile'));
       }
 
-      const response = await fetch(`/api/users/avatar?lang=${locale}`, {
+      const response = await fetch(`${getApiBaseUrl()}/users/avatar?lang=${locale}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

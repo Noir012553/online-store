@@ -8,6 +8,7 @@ import { Label } from '../../../../components/ui/label';
 import { Textarea } from '../../../../components/ui/textarea';
 import { useLanguage, SUPPORTED_LOCALES, AVAILABLE_LOCALES, DEFAULT_LOCALE, type Locale } from '../../../../lib/i18n';
 import { getAuthToken } from '../../../../lib/api';
+import { getApiBaseUrl } from '../../../../config';
 import { getLanguageLabelKey } from '../../../../lib/i18n/localeLabels';
 import { toast } from 'sonner';
 
@@ -63,7 +64,7 @@ function TranslateEditContent() {
       setIsLoading(true);
       const token = getAuthToken();
       const response = await fetch(
-        `/api/banners/${bannerId}/translations?lang=${locale}`,
+        `${getApiBaseUrl()}/banners/${bannerId}/translations?lang=${locale}`,
         {
           headers: {
             ...(token && { Authorization: `Bearer ${token}` }),
@@ -110,8 +111,8 @@ function TranslateEditContent() {
       setIsSubmitting(true);
       const token = getAuthToken();
       const url = translation._id
-        ? `/api/banners/${bannerId}/translations/${translation._id}?lang=${locale}`
-        : `/api/banners/${bannerId}/translations?lang=${locale}`;
+        ? `${getApiBaseUrl()}/banners/${bannerId}/translations/${translation._id}?lang=${locale}`
+        : `${getApiBaseUrl()}/banners/${bannerId}/translations?lang=${locale}`;
 
       const method = translation._id ? 'PUT' : 'POST';
 

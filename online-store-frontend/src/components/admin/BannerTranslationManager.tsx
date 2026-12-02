@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { Globe, Plus, Trash2, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { getLanguageLabelKey } from '../../lib/i18n/localeLabels';
 import { useLanguage, SUPPORTED_LOCALES, AVAILABLE_LOCALES, type Locale } from '../../lib/i18n';
 import { Button } from '../ui/button';
@@ -62,7 +63,7 @@ export function BannerTranslationManager({ bannerId, bannerTitle, onClose }: Ban
     try {
       setIsLoading(true);
       const token = getAuthToken();
-      const response = await fetch(`/api/banners/${bannerId}/translations?lang=${locale}`, {
+      const response = await fetch(`${getApiBaseUrl()}/banners/${bannerId}/translations?lang=${locale}`, {
         headers: {
           ...(token && { 'Authorization': `Bearer ${token}` }),
         },
@@ -97,7 +98,7 @@ export function BannerTranslationManager({ bannerId, bannerTitle, onClose }: Ban
       setIsSubmitting(true);
       const token = getAuthToken();
       const response = await fetch(
-        `/api/banners/${bannerId}/translations/${deleteConfirm}?lang=${locale}`,
+        `${getApiBaseUrl()}/banners/${bannerId}/translations/${deleteConfirm}?lang=${locale}`,
         {
           method: 'DELETE',
           headers: {
@@ -129,7 +130,7 @@ export function BannerTranslationManager({ bannerId, bannerTitle, onClose }: Ban
     try {
       setIsAutoTranslating(true);
       const token = getAuthToken();
-      const response = await fetch(`/api/banners/${bannerId}/auto-translate?lang=${locale}`, {
+      const response = await fetch(`${getApiBaseUrl()}/banners/${bannerId}/auto-translate?lang=${locale}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

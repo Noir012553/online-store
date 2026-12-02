@@ -58,6 +58,7 @@ const { startInventoryReservationWorker } = require('./services/inventoryService
 const { assertStorageConfigured, getStorageStatus } = require('./services/exportStorage');
 const { getR2StorageStatus } = require('./services/r2AssetService');
 const { loadProviderRuntimeConfigCache } = require('./services/providerRuntimeConfigCache');
+const { getAllowedBrowserOrigins, loadStorefrontOrigin } = require('./services/storefrontOriginService');
 
 // ==================== Initialize Express App ====================
 const app = express();
@@ -111,35 +112,17 @@ app.use((req, res, next) => {
 });
 
 /**
- * CORS Middleware
- * Cho phép frontend từ các domain khác gọi API (Cross-Origin Requests)
- *
- * Allowed Origins:
- * - Production: https://manln.online (Frontend URL)
- * - Development: http://localhost:3000
- * - Backend domains are NOT needed (Next.js proxies requests, no direct CORS)
+ * CORS requests are limited to the configured storefront origin and local development.
  */
 const corsOptions = {
-  origin: function (origin, callback) {
-    // Allowed origins for CORS requests
-    const allowedOrigins = [
-      'http://localhost:3000',
-      'http://localhost:5000', // Cho phép từ chính backend
-      'https://manln.online',
-      'https://backend.manln.online',
-      process.env.FRONTEND_URL,
-    ].filter(Boolean);
-
-    // Allow if:
-    // 1. No origin (same-site or non-browser requests)
-    // 2. In allowed list
-    // 3. Builder.io dev server (*.builderio.xyz or *.builderio.dev)
+  origin: (origin, callback) => {
     const isBuilderDev = origin && /\.builderio\.(xyz|dev)$/.test(origin);
-    if (!origin || allowedOrigins.includes(origin) || isBuilderDev) {
-      callback(null, true);
-    } else {
+    if (!origin || isBuilderDev) return callback(null, true);
+
+    getAllowedBrowserOrigins().then((allowedOrigins) => {
+      if (allowedOrigins.includes(origin)) return callback(null, true);
       callback(new Error('Not allowed by CORS'));
-    }
+    }).catch(() => callback(new Error('Not allowed by CORS')));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
@@ -334,6 +317,7 @@ const connectDB = async () => {
     connectionAttempts = 0;
     assertMongoConnected();
     await loadProviderRuntimeConfigCache();
+    await loadStorefrontOrigin({ force: true });
     assertStorageConfigured();
     if (!candidateReadOnly) {
       await paymentMethodService.ensurePaymentMethods();
@@ -594,38 +578,19 @@ server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
 // ==================== Socket.io Configuration ====================
-const allowedOrigins = [
-  'http://localhost:3000',
-  'http://localhost:5000',
-  'https://manln.online',
-  'https://www.manln.online',
-  'https://backend.manln.online',
-  process.env.FRONTEND_URL,
-].filter(Boolean);
-
-
 const io = new Server(server, {
   cors: {
     origin: (origin, callback) => {
-      // Allow requests without origin (mobile apps, same-origin requests)
       if (!origin) return callback(null, true);
 
-      // Check if origin is in allowed list
-      if (allowedOrigins.includes(origin)) {
+      if (process.env.NODE_ENV === 'development') {
         return callback(null, true);
       }
 
-      // Development mode: allow all origins for easier testing
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(`[SOCKET.IO] Development mode - allowing origin: ${origin}`);
-        return callback(null, true);
-      }
-
-      // Production: log rejected origins for debugging
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(`[SOCKET.IO] CORS rejected - origin not allowed: ${origin}`);
-      }
-      return callback(new Error('CORS not allowed'), false);
+      getAllowedBrowserOrigins().then((allowedOrigins) => {
+        if (allowedOrigins.includes(origin)) return callback(null, true);
+        callback(new Error('CORS not allowed'), false);
+      }).catch(() => callback(new Error('CORS not allowed'), false));
     },
     methods: ['GET', 'POST'],
     credentials: true,

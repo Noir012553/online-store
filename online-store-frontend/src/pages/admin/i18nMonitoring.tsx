@@ -3,6 +3,7 @@ import { RefreshCw, AlertCircle, CheckCircle, TrendingUp, TrendingDown, Activity
 import { useTranslation } from '../../lib/i18n';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { getUserFriendlyErrorMessage } from '../../lib/errorHandler';
 import { formatNumber } from '../../lib/utils';
 import { getIntlLocale } from '../../lib/localeUtils';
@@ -78,7 +79,7 @@ const I18nMonitoringContent = () => {
   const [metricsHistory, setMetricsHistory] = useState<HealthMetrics[]>([]);
   const [selectedTimeRange, setSelectedTimeRange] = useState('1h'); // 1h, 6h, 24h
 
-  const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const API_BASE = getApiBaseUrl();
   const fetchRequestIdRef = useRef(0);
 
   const fetchHealthData = useCallback(async () => {
@@ -89,7 +90,7 @@ const I18nMonitoringContent = () => {
         throw new Error('auth_required');
       }
 
-      const response = await fetch(`${API_BASE}/api/health/i18n?lang=${locale}`, {
+      const response = await fetch(`${API_BASE}/health/i18n?lang=${locale}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

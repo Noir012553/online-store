@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '../../lib/i18n';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { Locale, SUPPORTED_LOCALES, DEFAULT_LOCALE } from '../../lib/i18n/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
@@ -53,7 +54,7 @@ export function TranslationManagementPage() {
   const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; action: 'clearCache' }>({ isOpen: false, action: 'clearCache' });
   const cacheStatTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const API_BASE = getApiBaseUrl();
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -71,7 +72,7 @@ export function TranslationManagementPage() {
   const fetchCacheStats = async () => {
     try {
       const token = getAuthToken();
-      const response = await fetch(`${API_BASE}/api/translations/admin/cache-stats?lang=${locale}`, {
+      const response = await fetch(`${API_BASE}/translations/admin/cache-stats?lang=${locale}`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -100,7 +101,7 @@ export function TranslationManagementPage() {
 
     try {
       const token = getAuthToken();
-      const response = await fetch(`${API_BASE}/api/translations/bulk-sync?lang=${locale}`, {
+      const response = await fetch(`${API_BASE}/translations/bulk-sync?lang=${locale}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -148,7 +149,7 @@ export function TranslationManagementPage() {
 
     try {
       const token = getAuthToken();
-      const response = await fetch(`${API_BASE}/api/translations/admin/clear-cache?lang=${locale}`, {
+      const response = await fetch(`${API_BASE}/translations/admin/clear-cache?lang=${locale}`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

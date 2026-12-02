@@ -15,6 +15,7 @@
  */
 
 import { translationService } from './translationService';
+import { getApiBaseUrl } from '../config';
 import { interpolateTranslation } from './translationInterpolate';
 
 export interface DynamicTranslationRequest {
@@ -100,7 +101,7 @@ class TranslationHelper {
       const params = new URLSearchParams({ lang, entityType });
 
       if (!translations) {
-        const response = await fetch(`/api/translations/dynamic?${params.toString()}`, {
+        const response = await fetch(`${getApiBaseUrl()}/translations/dynamic?${params.toString()}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify([
@@ -169,7 +170,7 @@ class TranslationHelper {
 
       // Fetch all translations at once
       const params = new URLSearchParams({ lang, entityType });
-      const response = await fetch(`/api/translations/dynamic?${params.toString()}`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/dynamic?${params.toString()}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(batchItems),
@@ -235,7 +236,7 @@ class TranslationHelper {
   async verifyTranslationConsistency(entityId: string, lang: string): Promise<boolean> {
     try {
       const params = new URLSearchParams({ entityId, lang });
-      const response = await fetch(`/api/translations/verify?${params.toString()}`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/verify?${params.toString()}`, {
         headers: { 'Content-Type': 'application/json' },
       });
 

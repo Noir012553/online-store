@@ -2,6 +2,7 @@ import { useState, useEffect, Fragment } from 'react';
 import { Trash2, Plus, Edit2, ChevronLeft, ChevronRight, RotateCcw, ArchiveX, Archive } from 'lucide-react';
 import { useTranslation } from '../../lib/i18n';
 import { getAuthToken } from '../../lib/api';
+import { getApiBaseUrl } from '../../config';
 import { getLanguageLabelKey } from '../../lib/i18n/localeLabels';
 import { Locale } from '../../lib/i18n/types';
 import { toast } from 'sonner';
@@ -28,7 +29,7 @@ interface PaginationData {
 
 const TranslationsManagementPage = () => {
   const { t, locale } = useTranslation();
-  const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const API_BASE = getApiBaseUrl();
 
   const [translations, setTranslations] = useState<StaticTranslation[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,7 +52,7 @@ const TranslationsManagementPage = () => {
     try {
       const token = getAuthToken();
       const response = await fetch(
-        `${API_BASE}/api/translations/admin/list?page=${page}&limit=${pagination.limit}&includeDeleted=${includeDeleted}&lang=${locale}`,
+        `${API_BASE}/translations/admin/list?page=${page}&limit=${pagination.limit}&includeDeleted=${includeDeleted}&lang=${locale}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -86,7 +87,7 @@ const TranslationsManagementPage = () => {
     try {
       const token = getAuthToken();
       const response = await fetch(
-        `${API_BASE}/api/translations/admin/${translationId}/key?lang=${locale}`,
+        `${API_BASE}/translations/admin/${translationId}/key?lang=${locale}`,
         {
           method: 'PUT',
           headers: {
@@ -126,7 +127,7 @@ const TranslationsManagementPage = () => {
     try {
       const token = getAuthToken();
       const response = await fetch(
-        `${API_BASE}/api/translations/admin/${translationId}/key?lang=${locale}`,
+        `${API_BASE}/translations/admin/${translationId}/key?lang=${locale}`,
         {
           method: 'DELETE',
           headers: {
@@ -160,7 +161,7 @@ const TranslationsManagementPage = () => {
     try {
       const token = getAuthToken();
       const response = await fetch(
-        `${API_BASE}/api/translations/admin/${translationId}/soft?lang=${locale}`,
+        `${API_BASE}/translations/admin/${translationId}/soft?lang=${locale}`,
         {
           method: 'DELETE',
           headers: {
@@ -192,7 +193,7 @@ const TranslationsManagementPage = () => {
     try {
       const token = getAuthToken();
       const response = await fetch(
-        `${API_BASE}/api/translations/admin/${translationId}/hard?lang=${locale}`,
+        `${API_BASE}/translations/admin/${translationId}/hard?lang=${locale}`,
         {
           method: 'DELETE',
           headers: {
@@ -217,7 +218,7 @@ const TranslationsManagementPage = () => {
     try {
       const token = getAuthToken();
       const response = await fetch(
-        `${API_BASE}/api/translations/admin/${translationId}/restore?lang=${locale}`,
+        `${API_BASE}/translations/admin/${translationId}/restore?lang=${locale}`,
         {
           method: 'POST',
           headers: {

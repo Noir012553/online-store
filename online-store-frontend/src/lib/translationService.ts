@@ -1,6 +1,6 @@
 import { indexedDbService } from './services/indexedDbService';
 
-const API_BASE = '/api';
+import { getApiBaseUrl } from '../config';
 const FALLBACK_CACHE_TTL_MS = 60 * 60 * 1000;
 const fallbackCache = new Map<string, { value: Record<string, Record<string, string>>; expiresAt: number }>();
 const pendingFallbackRequests = new Map<string, Promise<Record<string, Record<string, string>>>>();
@@ -52,7 +52,7 @@ class TranslationService {
     try {
       // Ensure namespace is never empty - fallback to 'common'
       const validNamespace = !namespace || namespace.trim() === '' ? 'common' : namespace;
-      const url = `${API_BASE}/translations?lang=${lang}&ns=${validNamespace}`;
+      const url = `${getApiBaseUrl()}/translations?lang=${lang}&ns=${validNamespace}`;
 
       const response = await fetch(url, {
         headers: {
@@ -120,7 +120,7 @@ class TranslationService {
     }
 
     try {
-      const response = await fetch(`${API_BASE}/translations/translate?lang=${targetLang}`, {
+      const response = await fetch(`${getApiBaseUrl()}/translations/translate?lang=${targetLang}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -158,7 +158,7 @@ class TranslationService {
 
   async getAllTranslationsByLanguage(lang: string): Promise<Record<string, Record<string, string>>> {
     try {
-      const response = await fetch(`${API_BASE}/translations/lang/${lang}?lang=${lang}`);
+      const response = await fetch(`${getApiBaseUrl()}/translations/lang/${lang}?lang=${lang}`);
 
       if (!response.ok) {
         throw new Error('fetch_translations_error');
@@ -193,7 +193,7 @@ class TranslationService {
 
     const request = (async () => {
       try {
-        const url = `${API_BASE}/translations/fallback?lang=${lang}`;
+        const url = `${getApiBaseUrl()}/translations/fallback?lang=${lang}`;
         const response = await fetch(url, {
           headers: {
             'Content-Type': 'application/json',

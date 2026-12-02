@@ -2,6 +2,7 @@ const asyncHandler = require('express-async-handler');
 const StoreSettings = require('../models/StoreSettings');
 const StoreSettingsAudit = require('../models/StoreSettingsAudit');
 const { uploadAsset } = require('../services/r2AssetService');
+const { setStorefrontOrigin } = require('../services/storefrontOriginService');
 
 const DEFAULT_SETTINGS = {
   branding: {
@@ -186,6 +187,9 @@ exports.updateAdminSettings = asyncHandler(async (req, res) => {
   if (!settings) {
     return res.status(409).json({ success: false, code: 'SETTINGS_VERSION_CONFLICT' });
   }
+  if (Object.hasOwn(parsed.updates, 'branding.siteUrl')) {
+    setStorefrontOrigin(settings.branding?.siteUrl || '');
+  }
 
   await StoreSettingsAudit.create({
     action: 'update',
@@ -255,6 +259,7 @@ exports.resetAdminSettings = asyncHandler(async (req, res) => {
     },
     { new: true, runValidators: true },
   );
+  setStorefrontOrigin('');
   await StoreSettingsAudit.create({
     action: 'reset',
     changedFields: ['branding', 'maintenance'],

@@ -45,6 +45,13 @@ describe('Order HTTP API', () => {
 
   const auth = (user) => `Bearer ${generateAccessToken(user._id.toString())}`;
 
+  it('rejects GET requests to the checkout summary endpoint with an explicit method error', async () => {
+    const response = await request(app).get('/api/orders/summary?lang=vi&locale=vi-VN&currencyCode=VND');
+    expect(response.status).to.equal(405);
+    expect(response.headers.allow).to.equal('POST');
+    expect(response.body.code).to.equal('METHOD_NOT_ALLOWED');
+  });
+
   it('requires authentication for the order list', async () => {
     const response = await request(app).get('/api/orders');
     expect(response.status).to.equal(401);
