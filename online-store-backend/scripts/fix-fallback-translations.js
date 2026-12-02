@@ -30,8 +30,8 @@ walkDir(adminDir, (filePath) => {
   let content = fs.readFileSync(filePath, 'utf8');
   const originalContent = content;
   
-  // Replace t('key', fallback) with t('key')
-  // Handles both single quotes, double quotes, and backticks for fallback
+  // Bỏ đối số dự phòng khỏi t('key', fallback), giữ lại lời gọi t('key').
+  // Hỗ trợ đối số dự phòng đặt trong dấu nháy đơn, nháy kép hoặc backtick.
   content = content.replace(/t\(['"]([^'"]+)['"]\s*,\s*(?:`[^`]*`|'[^']*'|"[^"]*"|\$\{[^}]+\}|\$\{[^}]+\}(?:`[^`]*`|'[^']*'|"[^"]*"))\)/g, "t('$1')");
   
   if (content !== originalContent) {

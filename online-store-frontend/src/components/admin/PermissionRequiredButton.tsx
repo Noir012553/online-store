@@ -28,19 +28,9 @@ interface PermissionRequiredButtonProps extends React.ComponentProps<"button"> {
 }
 
 /**
- * Button that shows a tooltip when user lacks required permission.
- * Optionally disables the button if permission is denied.
+ * Nút hiển thị tooltip khi người dùng không có quyền cần thiết.
+ * Có thể vô hiệu hóa nút khi người dùng không có quyền.
  * 
- * Usage:
- * ```tsx
- * <PermissionRequiredButton 
- *   permission="manage:users"
- *   permissionDeniedText="Only super admins can manage users"
- *   onClick={handleClick}
- * >
- *   Delete User
- * </PermissionRequiredButton>
- * ```
  */
 export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> = ({
   permission,
@@ -52,7 +42,7 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
   const { can } = useAuth();
   const { t } = useLanguage();
 
-  // If no permission specified, render normal button
+  // Nếu không chỉ định quyền, hiển thị nút thông thường.
   if (!permission) {
     return (
       <Button disabled={disabled} {...props}>
@@ -61,7 +51,7 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
     );
   }
 
-  // Check permission
+
   const hasPermission = (() => {
     switch (permission) {
       case 'manage:products':
@@ -85,7 +75,7 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
     }
   })();
 
-  // If user has permission, render normal button
+  // Nếu người dùng có quyền, hiển thị nút thông thường.
   if (hasPermission) {
     return (
       <Button disabled={disabled} {...props}>
@@ -94,7 +84,7 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
     );
   }
 
-  // If user lacks permission, show tooltip
+  // Khi người dùng thiếu quyền, hiển thị tooltip giải thích.
   const defaultText = permissionDeniedText || t('permission_denied_action', 'admin');
 
   return (

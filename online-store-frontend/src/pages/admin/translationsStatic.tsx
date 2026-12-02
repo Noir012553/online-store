@@ -275,7 +275,7 @@ const TranslationsAdminTier1Content = () => {
     ? Object.entries(currentTranslation.translations).map(([key, value]) => ({ key, value }))
     : [];
 
-  // Filter by search text
+
   if (searchText.trim()) {
     const searchLower = searchText.toLowerCase();
     translationKeys = translationKeys.filter(
@@ -285,7 +285,7 @@ const TranslationsAdminTier1Content = () => {
     );
   }
 
-  // Pagination
+
   const totalPages = Math.ceil(translationKeys.length / pageSize);
   const paginatedKeys = translationKeys.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
 

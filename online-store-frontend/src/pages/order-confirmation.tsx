@@ -54,7 +54,7 @@ export default function OrderConfirmation() {
 
     const initializeOrder = async () => {
       try {
-        // Get order from storage (for direct checkout) or fetch from backend
+
         let orderData: OrderData | null = null;
 
         const storedOrder = sessionStorage.getItem('lastOrder');
@@ -63,17 +63,17 @@ export default function OrderConfirmation() {
             orderData = JSON.parse(storedOrder);
             sessionStorage.removeItem('lastOrder');
           } catch (error) {
-            // Error parsing stored order
+
           }
         }
 
-        // Only call the protected endpoint when we actually have an authenticated user.
+
         if (!orderData && user) {
           try {
             const response = await orderAPI.getOrder(orderId as string, locale, getIntlLocale(locale), currencyCode);
             orderData = response.order || response;
           } catch (error) {
-            // Error fetching order from backend
+
           }
         }
 
@@ -90,13 +90,13 @@ export default function OrderConfirmation() {
     initializeOrder();
   }, [orderId, user, locale, currencyCode, t]);
 
-  // Auto-redirect to order-success page after 5 seconds (only for COD, not VNPAY)
+
   useEffect(() => {
     if (!isLoading && order) {
       // Nếu là VNPAY, không auto-redirect vì user sẽ return từ VNPAY
       // Chỉ auto-redirect cho COD
       if (order.paymentMethod === 'vnpay') {
-        // Don't redirect for VNPAY - let user manually proceed
+
         setRedirectCountdown(0);
         return;
       }
@@ -166,7 +166,7 @@ export default function OrderConfirmation() {
       />
 
       <div className="max-w-2xl mx-auto">
-        {/* Success Message */}
+
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
             <div className="bg-green-100 rounded-full p-4">
@@ -181,7 +181,7 @@ export default function OrderConfirmation() {
           </p>
         </div>
 
-        {/* Order Details Card */}
+
         <div className="bg-white rounded-lg border shadow-sm p-6 mb-6">
           <div className="flex justify-between items-start mb-6 pb-6 border-b">
             <div>
@@ -195,7 +195,7 @@ export default function OrderConfirmation() {
             </Badge>
           </div>
 
-          {/* Status Summary */}
+
           <div className="grid grid-cols-1 gap-4 mb-6 pb-6 border-b">
             <div className="flex items-center gap-3">
               <Package className="w-5 h-5 text-gray-400" />
@@ -206,7 +206,7 @@ export default function OrderConfirmation() {
             </div>
           </div>
 
-          {/* Order Items */}
+
           <div className="mb-6">
             <h3 className="font-semibold mb-4">{t('order_items_details', 'order-confirmation')}</h3>
             <div className="space-y-3">
@@ -228,7 +228,7 @@ export default function OrderConfirmation() {
             </div>
           </div>
 
-          {/* Price Summary */}
+
           <div className="bg-white rounded-lg p-4 space-y-2">
             <div className="flex justify-between text-lg font-bold text-red-600">
               <span>{t('total_amount')}:</span>
@@ -237,7 +237,7 @@ export default function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Next Steps */}
+
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
           <h3 className="font-semibold text-blue-900 mb-3">{t('next_steps_title')}</h3>
           <ul className="space-y-2 text-blue-800 text-sm">
@@ -260,7 +260,7 @@ export default function OrderConfirmation() {
           </ul>
         </div>
 
-        {/* Redirect Countdown or VNPAY Info */}
+
         {order.paymentMethod === 'vnpay' ? (
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
             <h3 className="font-semibold text-blue-900 mb-2">{t('vnpay_waiting_title')}</h3>
@@ -281,7 +281,7 @@ export default function OrderConfirmation() {
           </div>
         )}
 
-        {/* Action Buttons */}
+
         <div className="flex gap-3 flex-col sm:flex-row">
           {order.paymentMethod === 'vnpay' ? (
             <>

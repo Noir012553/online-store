@@ -40,8 +40,7 @@ export const getLocalUiFallback = (locale: Locale, keyPath: string): string =>
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 function getNestedValue(obj: unknown, path: string): string {
-  // Database stores flat keys like "footer.description" since seeder uses flattenObject()
-  // So we only need direct flat key lookup - no nested traversal needed
+  // Cơ sở dữ liệu lưu khóa dạng phẳng như "footer.description", nên chỉ cần tra cứu trực tiếp thay vì duyệt từng cấp.
   if (typeof obj === 'object' && obj !== null) {
     const value = (obj as Record<string, unknown>)[path];
     if (typeof value === 'string') {
@@ -49,7 +48,7 @@ function getNestedValue(obj: unknown, path: string): string {
     }
   }
 
-  // Return original path as fallback if key not found
+
   return path;
 }
 
@@ -86,7 +85,7 @@ function setStoredLocale(locale: Locale): void {
   try {
     localStorage.setItem('laptopstore_lang', locale);
   } catch {
-    // localStorage not available
+
   }
 }
 
@@ -185,7 +184,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
         return;
       }
 
-      // Check if already loading to prevent duplicate requests
+
       if (loadingRef.current[cacheKey]) {
         return;
       }
@@ -194,7 +193,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
       setLoadingNamespaces((prev) => ({ ...prev, [cacheKey]: true }));
 
       try {
-        // Create new AbortController for this language's requests
+
         const controller = new AbortController();
         abortControllerRef.current = controller;
         fallbackKeysByNamespaceRef.current[cacheKey] = new Set();
@@ -210,7 +209,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
           },
         );
 
-        // Only update if request wasn't aborted
+
         if (!controller.signal.aborted) {
           setLoadedTranslations((prev) => ({
             ...prev,
@@ -218,7 +217,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
           }));
         }
       } catch (error) {
-        // Don't log abort errors
+
         if (error instanceof Error && error.name !== 'AbortError') {
           if (process.env.NODE_ENV === 'development') {
             console.error(`Failed to load translation namespace: ${ns}`, error);
@@ -242,18 +241,19 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
 
   useEffect(() => {
     if (isHydrated) {
-      // Load 'common' which contains merged sections:
-      // footer, profile, pagination, breadcrumbs, components
-      // (via seeder's flattenObject - all keys stored under namespace 'common')
+
+
+
+      // Seeder gộp các khóa dùng chung vào namespace common bằng flattenObject.
       loadNamespace('common');
 
-      // Eagerly load shared interface namespaces to avoid visible fallback keys.
+
       loadNamespace('products');
       loadNamespace('components');
       loadNamespace('pagination');
 
-      // Rule #1: Load fallback translations asynchronously for offline support
-      // This ensures translations are available even if namespace is not loaded yet
+
+
       (async () => {
         try {
           const fallbacks = await translationService.getFallbackTranslations(locale, fallbackControllerRef.current?.signal);
@@ -261,7 +261,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
             setFallbackTranslations(fallbacks);
           }
         } catch (error) {
-          // Silently fail - not critical for UI
+
           if (error instanceof Error && error.name !== 'AbortError') {
             console.debug('[LanguageContext] Fallback translations load skipped:', error.message);
           }
@@ -291,16 +291,17 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
 
       setIsChangingLocale(true);
 
-      // Save previous locale for SWR fallback
+
       prevLocaleRef.current = locale;
 
       try {
-        // Update locale immediately (SWR: keep old data, show loading indicator)
+
         setLocaleState(newLocale);
         setStoredLocale(newLocale);
         document.documentElement.lang = newLocale;
 
-        // Cancel any in-flight requests from previous language
+
+        // Hủy request của locale cũ để không áp dụng bản dịch lỗi thời sau khi đổi ngôn ngữ.
         if (abortControllerRef.current) {
           abortControllerRef.current.abort();
         }
@@ -308,14 +309,15 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
           fallbackControllerRef.current.abort();
         }
 
-        // Clear namespace loading states (but KEEP translations from old locale as fallback)
+
+        // Giữ bản dịch cũ làm fallback cho tới khi bản dịch locale mới tải xong.
         setLoadingNamespaces({});
         loadingRef.current = {};
         namespacesToLoadRef.current.clear();
         pendingLoadRef.current = false;
 
-        // Load translations for new locale asynchronously
-        // 'common' is the main namespace loaded on mount
+
+
         const controller = new AbortController();
         abortControllerRef.current = controller;
 
@@ -338,7 +340,8 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
             [cacheKey]: translations,
           }));
 
-          // Also load 'products' namespace immediately to avoid spec fallback
+
+          // Tải sớm namespace products để tránh nháy khóa dự phòng trong thông số sản phẩm.
           const productsController = new AbortController();
           abortControllerRef.current = productsController;
           const productsCacheKey = `${newLocale}_products`;
@@ -361,9 +364,10 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
           }
         }
 
-        // Fetch fallback translations asynchronously (Rule #1: Offline support)
-        const fallbackController = new AbortController();
-        fallbackControllerRef.current = fallbackController;
+
+        // Tải bản dịch dự phòng để giao diện vẫn có nội dung khi namespace chưa tải hoặc API ngoại tuyến.
+      const fallbackController = new AbortController();
+      fallbackControllerRef.current = fallbackController;
 
         translationService.getFallbackTranslations(newLocale, fallbackController.signal)
           .then((fallbacks) => {
@@ -403,13 +407,13 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
       let namespaceData = loadedTranslations[cacheKey];
       const commonData = loadedTranslations[commonCacheKey];
 
-      // Queue namespace for loading if not already loaded and not loading
+
       if (!namespaceData && namespace !== 'common' && !loadingNamespaces[cacheKey]) {
         namespacesToLoadRef.current.add(namespace);
         pendingLoadRef.current = true;
       }
 
-      // Try to get translation from specific namespace first
+
       if (namespaceData) {
         const result = getNestedValue(namespaceData, keyPath);
         if (result !== keyPath) {
@@ -421,7 +425,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
         }
       }
 
-      // Fallback to common namespace if not found in specific namespace
+
       if (commonData) {
         const result = getNestedValue(commonData, keyPath);
         if (result !== keyPath) {
@@ -433,9 +437,9 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
         }
       }
 
-      // If still not found, search through all loaded namespaces
+
       for (const [cKey, nsData] of Object.entries(loadedTranslations)) {
-        // Skip the namespaces we already checked
+
         if (cKey === cacheKey || cKey === commonCacheKey || !cKey.startsWith(`${locale}_`)) {
           continue;
         }
@@ -449,7 +453,7 @@ export function LanguageProvider({ children, initialLocale }: LanguageProviderPr
         }
       }
 
-      // Try fallback translations if not found in loaded namespaces (Rule #1: Offline support)
+
       if (fallbackTranslations && typeof fallbackTranslations === 'object') {
         for (const nsData of Object.values(fallbackTranslations)) {
           if (nsData && typeof nsData === 'object') {

@@ -1,4 +1,4 @@
-// Backup catalog cache collection to JSON before hash refresh (write-phase safety)
+// Sao lưu cache catalog trước khi làm mới hash để có thể khôi phục nếu pha ghi gặp sự cố.
 const path = require("path");
 try {
   require("dotenv").config({

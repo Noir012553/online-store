@@ -109,13 +109,13 @@ export function NotificationBell() {
     setPrevDeliveryStatus(status);
   };
 
-  // Helper: Check if status has changed
+
   const hasStatusChanged = deliveryStatus !== prevDeliveryStatus;
 
   const handleSaveOrder = async () => {
     if (!selectedOrder) return;
 
-    // Early return if no changes made
+
     if (!hasStatusChanged) {
       toast.info(t('no_changes', 'notifications'));
       setSelectedOrder(null);
@@ -125,12 +125,12 @@ export function NotificationBell() {
     try {
       setIsSaving(true);
 
-      // Build status update payload
+
       const statusUpdate: { isDelivered: boolean } = {
         isDelivered: deliveryStatus === 'delivered',
       };
 
-      // Send API request with updated status
+
       await orderAPI.updateOrderStatus(selectedOrder._id, statusUpdate);
 
       toast.success(t('toast_update_success', 'notifications'));
@@ -141,7 +141,7 @@ export function NotificationBell() {
       const errorStatus = error?.status;
       const errorMessage = getUserFriendlyErrorMessage(error, t);
 
-      // Handle specific error cases
+
       if (errorCode === 'order_not_found' || errorStatus === 404) {
         setPendingOrders(prev => prev.filter(o => o._id !== selectedOrder._id));
         toast.error(t('error_order_not_found', 'notifications'));
@@ -152,7 +152,7 @@ export function NotificationBell() {
         toast.error(errorMessage);
       }
 
-      // Reset to previous status on error
+
       setDeliveryStatus(prevDeliveryStatus);
     } finally {
       setIsSaving(false);
@@ -295,7 +295,7 @@ export function NotificationBell() {
         open={!!selectedOrder}
         onOpenChange={(open: boolean) => {
           if (!open) {
-            // Reset state when closing dialog
+
             setDeliveryStatus('pending');
             setPrevDeliveryStatus('pending');
             setSelectedOrder(null);

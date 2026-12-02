@@ -56,7 +56,7 @@ const AuditLogViewerContent = () => {
     text: string;
   } | null>(null);
 
-  // Filter states
+
   const [filters, setFilters] = useState({
     searchText: '',
     selectedLang: '',

@@ -87,8 +87,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   useEffect(() => {
-    // Load all admin translations when user enters admin section
-    // Reset adminNamespaceLoaded when locale changes so we reload translations
+
+
     setAdminNamespaceLoaded(false);
     Promise.all([
       loadNamespace('admin'),
@@ -117,8 +117,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     void router.replace(`/login?from=${encodeURIComponent(router.asPath)}`);
   }, [router, isInitialized, user]);
 
-  // Last-resort safety net: if auth init never completes, bounce to /login
-  // instead of hanging on the loading shell.
+
+
   useEffect(() => {
     if (!router || isInitialized) return;
     const timer = setTimeout(() => {
@@ -156,8 +156,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   if (!user) {
-    // Redirecting to /login (effect above). Render a minimal shell so the
-    // page never goes fully blank during the client-side navigation.
+
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
         <p className="text-sm text-slate-500 animate-pulse motion-reduce:animate-none">Loading…</p>

@@ -1,18 +1,18 @@
 /**
- * Product Import/Export Controller
- * Xử lý API import/export products từ JSON, CSV, hoặc các format khác
+ * Bộ điều khiển nhập/xuất sản phẩm.
+ * Xử lý API nhập/xuất sản phẩm từ JSON, CSV hoặc định dạng khác.
  *
  * Sử dụng Adapter Pattern:
- * - JSONAdapter: Parse JSON data inside an import ZIP
- * - CSVAdapter: Parse CSV data inside an import ZIP
+ * - JSONAdapter: Phân tích dữ liệu JSON trong tệp ZIP nhập vào.
+ * - CSVAdapter: Phân tích dữ liệu CSV trong tệp ZIP nhập vào.
  *
- * Import Endpoints:
- * - POST /api/admin/products/import-file - Import products from a ZIP
- * - GET /api/admin/products/import-guide - Hướng dẫn import
- * - GET /api/admin/products/import-formats - List supported formats
+ * Endpoint nhập:
+ * - POST /api/admin/products/import-file - Nhập sản phẩm từ tệp ZIP.
+ * - GET /api/admin/products/import-guide - Hướng dẫn nhập.
+ * - GET /api/admin/products/import-formats - Liệt kê định dạng được hỗ trợ.
  *
- * Export Endpoints:
- * - GET /api/admin/products/export?format=json|csv&category=...&brand=... - Export products
+ * Endpoint xuất:
+ * - GET /api/admin/products/export?format=json|csv&category=...&brand=... - Xuất sản phẩm.
  */
 
 const asyncHandler = require('express-async-handler');
@@ -448,10 +448,10 @@ const serializeProductForExport = (product, translations = {}) => {
   };
 };
 
-// Initialize adapter manager
+// Khởi tạo bộ quản lý adapter.
 const adapterManager = new ImportAdapterManager();
 
-// Config: Max new categories per import (to prevent abuse)
+// Giới hạn số danh mục mới trong mỗi lần nhập để tránh bị lạm dụng.
 const MAX_NEW_CATEGORIES_PER_IMPORT = 10;
 const TRANSLATABLE_PRODUCT_FIELDS = [
   'name', 'description', 'brand', 'specs', 'technicalDescription', 'descriptionImages', 'promotions',
@@ -904,13 +904,13 @@ async function invalidateChangedProductTranslations(affectedProducts = []) {
 }
 
 /**
- * Import products từ file upload (FormData)
+ * Nhập sản phẩm từ tệp tải lên (FormData).
  * @route POST /api/admin/products/import-file
  * @access Private/Admin
  * @body { file: File, format: 'json|csv|zip', mode: 'insert|update|upsert', dryRun: boolean }
  *
- * Xử lý: Upload file → parse content → import products
- * Tương tự importProducts nhưng nhận file từ FormData
+ * Xử lý: tải tệp lên → phân tích nội dung → nhập sản phẩm.
+ * Tương tự importProducts nhưng nhận dữ liệu từ FormData.
  */
 const importProductsFromFile = asyncHandler(async (req, res) => {
   const { mode = 'upsert', dryRun = true } = req.body;
@@ -929,7 +929,7 @@ const importProductsFromFile = asyncHandler(async (req, res) => {
   let createdCategoryIds = [];
   let productWriteStarted = false;
 
-  // Validate file
+
   if (!req.file) {
     return res.status(400).json({
       success: false,
@@ -981,7 +981,7 @@ const importProductsFromFile = asyncHandler(async (req, res) => {
       });
     }
 
-    // Validate format
+
     const validation = await adapterManager.validate(parsedProducts, format, { requireComplete: true });
 
     if (!validation.isValid) {
@@ -1047,7 +1047,7 @@ const importProductsFromFile = asyncHandler(async (req, res) => {
 
     await registerUnknownSpecKeys(validProducts);
 
-    // Map category names → IDs (Filter isDeleted = false)
+    // Ánh xạ tên danh mục thành ID (lọc theo isDeleted = false)
     const categoryMap = Object.create(null);
     const categories = await Category.find({ isDeleted: false });
     categories.forEach(cat => addCategoryToMap(categoryMap, cat));
@@ -1073,7 +1073,7 @@ const importProductsFromFile = asyncHandler(async (req, res) => {
 
     const createdCategories = [];
 
-    // Identify missing categories
+
     if (process.env.NODE_ENV === 'development') {
       console.log(`${CLI_SYMBOLS.search} Scanning for missing categories...`);
     }
@@ -1120,7 +1120,7 @@ const importProductsFromFile = asyncHandler(async (req, res) => {
       });
     }
 
-    // Bulk create missing categories
+
     if (process.env.NODE_ENV === 'development') {
       console.log(`${CLI_SYMBOLS.save} Bulk creating categories...`);
     }
@@ -1160,14 +1160,13 @@ const importProductsFromFile = asyncHandler(async (req, res) => {
       console.timeEnd(`${CLI_SYMBOLS.duration} Bulk category creation`);
     }
 
-    // Now enrich all products in a single pass (category already resolved)
     if (process.env.NODE_ENV === 'development') {
       console.log(`${CLI_SYMBOLS.edit} Enriching products with resolved IDs...`);
     }
     const enrichedProducts = validProducts.map((product, idx) => {
       const enriched = { ...product, user: adminUserId };
 
-      // Resolve category
+
       let categoryId = categoryMap[product.category] || categoryMap[String(product.category).toLowerCase()];
       if (!categoryId) {
         const sanitizedName = sanitizeCategoryName(product.category);
@@ -1271,7 +1270,7 @@ const importProducts = asyncHandler(async (req, res) => {
   }
   const adminUserId = req.user._id;
 
-  // Validate input
+
   if (!data && !products) {
     return res.status(400).json({
       success: false,
@@ -1281,7 +1280,7 @@ const importProducts = asyncHandler(async (req, res) => {
     });
   }
 
-  // Check format support
+
   if (!adapterManager.supports(format)) {
     return res.status(400).json({
       success: false,
@@ -1293,13 +1292,13 @@ const importProducts = asyncHandler(async (req, res) => {
 
 
   try {
-    // Parse every raw payload through the adapter so crawler field names are normalized.
+    // Chuẩn hóa mọi payload thô qua adapter để thống nhất tên trường từ crawler.
     const adapter = adapterManager.getAdapter(format);
     const parsedProducts = Array.isArray(products) && !data
       ? products
       : await adapter.parse(data || products);
 
-    // Validate format
+
     const validation = await adapterManager.validate(parsedProducts, format);
     
     if (!validation.isValid) {
@@ -1355,7 +1354,7 @@ const importProducts = asyncHandler(async (req, res) => {
 
     await registerUnknownSpecKeys(validProducts);
 
-    // Map category names → IDs (FIX #1: Filter isDeleted = false)
+    // Ánh xạ tên danh mục thành ID (FIX #1: lọc theo isDeleted = false)
     const categoryMap = Object.create(null);
     const categories = await Category.find({ isDeleted: false });
     categories.forEach(cat => addCategoryToMap(categoryMap, cat));
@@ -1364,7 +1363,7 @@ const importProducts = asyncHandler(async (req, res) => {
     const enrichedProducts = validProducts.map(product => {
       const enriched = { ...product, user: adminUserId };
 
-      // Resolve category
+
       let categoryId = categoryMap[product.category]
         || categoryMap[String(product.category).toLowerCase()];
       if (!categoryId) {
@@ -1431,7 +1430,6 @@ const importProducts = asyncHandler(async (req, res) => {
  * FIX #4: Use bulkWrite instead of loop for better performance
  */
 async function handleInsertMode(products) {
-  // First, find all existing products to skip
   const existingProducts = await Product.find(
     {
       isDeleted: false,
@@ -1447,7 +1445,6 @@ async function handleInsertMode(products) {
     product.sourceUrl ? `sourceUrl:${product.sourceUrl}` : null,
     `name_brand:${product.name}|${product.brand}`,
   ].filter(Boolean)));
-  // Separate products into insert and skip
   const toInsert = [];
   const skipped = [];
 
@@ -1469,7 +1466,6 @@ async function handleInsertMode(products) {
     }
   });
 
-  // Bulk insert
   let insertedCount = 0;
   if (toInsert.length > 0) {
     try {
@@ -1648,7 +1644,7 @@ async function handleUpsertMode(products, preserveExistingStock = false) {
 }
 
 /**
- * Get import template cho format
+ * Lấy mẫu nhập theo định dạng.
  * @route GET /api/admin/products/import-template?format=json|csv
  * @access Private/Admin
  */
@@ -1667,11 +1663,9 @@ const getImportTemplate = asyncHandler(async (req, res) => {
   const template = adapterManager.getTemplate(format);
 
   if (format.toLowerCase() === 'csv') {
-    // Return CSV as plain text
     res.setHeader('Content-Type', 'text/csv');
     res.send(template);
   } else {
-    // Return JSON template
     res.json({
       success: true,
       format,
@@ -1681,7 +1675,7 @@ const getImportTemplate = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get list supported formats
+ * Lấy danh sách định dạng được hỗ trợ.
  * @route GET /api/admin/products/import-formats
  * @access Private/Admin
  */
@@ -1694,7 +1688,7 @@ const getImportFormats = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get import guide
+ * Lấy hướng dẫn nhập dữ liệu.
  * @route GET /api/admin/products/import-guide
  * @access Private/Admin
  */
@@ -1752,7 +1746,7 @@ const getImportGuide = asyncHandler(async (req, res) => {
 });
 
 /**
- * Export products từ database sang JSON/CSV
+ * Xuất sản phẩm từ cơ sở dữ liệu sang JSON/CSV.
  * @route GET /api/admin/products/export
  * @access Private/Admin
  * @query { format: 'json|csv', category?: string, brand?: string, limit?: number }
@@ -2649,8 +2643,8 @@ const exportProducts = asyncHandler(async (req, res) => {
 });
 
 /**
- * Convert products array to CSV format
- * Handles nested objects and special characters
+ * Chuyển mảng sản phẩm sang định dạng CSV.
+ * Xử lý đối tượng lồng nhau và ký tự đặc biệt.
  */
 const STANDARD_CSV_HEADERS = [
   'productId', 'sku', 'name', 'brand', 'sourceProductId', 'sourceUrl', 'price', 'baseCurrencyCode', 'originalPrice',
@@ -2700,7 +2694,7 @@ function convertProductsToCSV(products) {
 }
 
 /**
- * Export products as an importable ZIP bundle.
+ * Xuất sản phẩm thành gói ZIP có thể nhập lại.
  * @route GET /api/admin/products/export-bundle
  * @access Private/Admin
  */
@@ -2732,7 +2726,7 @@ const exportProductsWithTranslations = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get export statistics (count by category, brand, etc.)
+ * Lấy thống kê xuất dữ liệu (số lượng theo danh mục, thương hiệu, v.v.).
  * @route GET /api/admin/products/export-stats
  * @access Private/Admin
  */

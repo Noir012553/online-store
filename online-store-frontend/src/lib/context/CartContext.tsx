@@ -62,7 +62,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [hasLoadedCart, items]);
 
-  // Listen for logout event from AuthContext - auto clear cart on logout
+
   useEffect(() => {
     const handleLogout = () => {
       setItems([]);

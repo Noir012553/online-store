@@ -147,27 +147,27 @@ function StatisticsContent() {
   const detailImageInputRef = useRef<HTMLInputElement>(null);
   const [isSavingDetail, setIsSavingDetail] = useState(false);
 
-  // Negative insights state
+
   const [slowSellingProducts, setSlowSellingProducts] = useState<any[]>([]);
   const [unpaidOrders, setUnpaidOrders] = useState<any[]>([]);
   const [inactiveCustomers, setInactiveCustomers] = useState<any[]>([]);
 
-  // New negative insights - low inventory, low rating, unused coupons
+
   const [lowInventoryProducts, setLowInventoryProducts] = useState<{ data: any[]; pagination: any }>({ data: [], pagination: {} });
   const [lowRatingProducts, setLowRatingProducts] = useState<{ data: any[]; pagination: any }>({ data: [], pagination: {} });
   const [unusedCoupons, setUnusedCoupons] = useState<{ data: any[]; pagination: any }>({ data: [], pagination: {} });
 
-  // Pagination states
+
   const [lowInventoryPage, setLowInventoryPage] = useState(1);
   const [lowRatingPage, setLowRatingPage] = useState(1);
   const [unusedCouponsPage, setUnusedCouponsPage] = useState(1);
 
-  // Sort states
+
   const [lowInventorySortBy, setLowInventorySortBy] = useState('countInStock');
   const [lowRatingSortBy, setLowRatingSortBy] = useState('rating');
   const [unusedCouponsSortBy, setUnusedCouponsSortBy] = useState('currentUses');
 
-  // Date range for negative insights
+
   const [negativeDaysRange, setNegativeDaysRange] = useState(30);
 
   const mountedRef = useRef(true);
@@ -1182,7 +1182,7 @@ function StatisticsContent() {
         )}
       </section>
 
-      {/* ===== NEGATIVE INSIGHTS SECTION ===== */}
+
       <section className="overflow-hidden rounded-3xl border border-amber-100 bg-linear-to-br from-white via-white to-amber-50 shadow-sm">
         <div className="flex flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
@@ -1309,7 +1309,7 @@ function StatisticsContent() {
         )}
       </section>
 
-      {/* Low Inventory, Low Rating, Unused Coupons - với phân trang */}
+
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {sectionCard(
           t('admin_statistics_low_inventory'),

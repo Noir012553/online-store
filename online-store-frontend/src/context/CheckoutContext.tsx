@@ -70,10 +70,10 @@ export interface FormData {
   name: string;
   email: string;
   phone: string;
-  // Shipping Info
+
   shippingAddress?: ShippingAddress;
   selectedShipping?: ShippingOption;
-  // Payment Info
+
   paymentMethod?: PaymentMethod;
 }
 
@@ -166,9 +166,9 @@ export function CheckoutProvider({ children, initialName, initialEmail, initialP
           formData.selectedShipping
         );
       case 3:
-        return true; // Review step - just confirm
+        return true;
       case 4:
-        return !!(formData.paymentMethod); // Payment method must be selected
+        return !!(formData.paymentMethod); // Phải chọn phương thức thanh toán trước khi tiếp tục.
       default:
         return false;
     }
@@ -181,7 +181,7 @@ export function CheckoutProvider({ children, initialName, initialEmail, initialP
     }
     setError(null);
 
-    // Move to next step if not at the last step
+
     if (currentStep < 4) {
       setCurrentStep((currentStep + 1) as CheckoutStep);
       return true;

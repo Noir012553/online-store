@@ -71,13 +71,13 @@ interface Order {
     postalCode?: string;
     country?: string;
   };
-  // PHASE 3: Historical Currency Accuracy
-  currencyCode: string; // Currency code when order was created
+
+  currencyCode: string;
   exchangeRates?: Array<{
     fromCode: string;
     toCode: string;
     rate: number;
-  }>; // Exchange rates snapshot
+  }>;
 }
 
 export default function OrderDetailsPage() {
@@ -222,7 +222,7 @@ export default function OrderDetailsPage() {
         />
 
         <div className="max-w-4xl mx-auto mt-8">
-          {/* Header Section */}
+
           <div className="mb-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
@@ -246,7 +246,7 @@ export default function OrderDetailsPage() {
             </div>
           </div>
 
-          {/* Order Items Section */}
+
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 mb-6">
             <h2 className="font-semibold text-lg text-gray-900 mb-4 flex items-center gap-2">
               <Package className="w-5 h-5 text-red-600" />
@@ -280,7 +280,7 @@ export default function OrderDetailsPage() {
             </div>
           </div>
 
-          {/* Price Details Section */}
+
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 mb-6">
             <h2 className="font-semibold text-lg text-gray-900 mb-4 flex items-center gap-2">
               <Wallet className="w-5 h-5 text-red-600" />
@@ -320,9 +320,9 @@ export default function OrderDetailsPage() {
             </div>
           </div>
 
-          {/* Payment & Shipping Info */}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            {/* Payment Information */}
+
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
               <h2 className="font-semibold text-lg text-gray-900 mb-4 flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-red-600" />
@@ -356,7 +356,7 @@ export default function OrderDetailsPage() {
               </div>
             </div>
 
-            {/* Shipping Information */}
+
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
               <h2 className="font-semibold text-lg text-gray-900 mb-4 flex items-center gap-2">
                 <Package className="w-5 h-5 text-red-600" />
@@ -391,7 +391,7 @@ export default function OrderDetailsPage() {
             </div>
           </div>
 
-          {/* Shipping Address Section */}
+
           {order.shippingAddress && (
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 mb-6">
               <h2 className="font-semibold text-lg text-gray-900 mb-4 flex items-center gap-2">
@@ -438,7 +438,7 @@ export default function OrderDetailsPage() {
             </div>
           )}
 
-          {/* Action Buttons */}
+
           <div className="flex gap-3 flex-col sm:flex-row">
             <Button
               onClick={() => router.push('/my-orders')}

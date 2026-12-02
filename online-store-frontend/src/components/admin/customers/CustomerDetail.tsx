@@ -127,7 +127,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
-        {/* Contact Info */}
+
         <div className="space-y-4 rounded-lg border bg-white p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <MapPin className="w-4 h-4 text-blue-600" />
@@ -170,7 +170,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
           </div>
         </div>
 
-        {/* Customer Stats */}
+
         <div className="space-y-4 rounded-lg border bg-white p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-gray-700">
             {t('order_info', 'admin')}

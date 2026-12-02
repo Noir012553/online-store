@@ -60,7 +60,7 @@ export function WarrantyInfoBanner() {
         if (banner) {
           const currentLang = locale || DEFAULT_LOCALE;
 
-          // First try to fetch warranty translations from API
+          // Ưu tiên lấy bản dịch thông tin bảo hành từ API.
           const warrantyItems: WarrantyInfo[] = [];
 
           try {
@@ -97,7 +97,7 @@ export function WarrantyInfoBanner() {
             }
           } catch {}
 
-          // Keep banner content visible when no translation is available.
+          // Giữ nội dung banner hiển thị khi chưa có bản dịch.
           const getTextByLang = (field: any): string => {
             if (typeof field === 'object') {
               if (field[currentLang]) return String(field[currentLang]).trim();

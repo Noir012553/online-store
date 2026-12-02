@@ -553,13 +553,13 @@ export default function ProductDetail({ initialProduct, routeLocale, canonicalSl
     );
   }
 
-  // Convert backend image URLs using getImageUrl utility
-  // Safe to call here because we've already ensured laptop exists (after early returns)
+
+
   const imagesList = laptop.images && laptop.images.length > 0 ? laptop.images : (laptop.image ? [laptop.image] : []);
   const images = imagesList.map((img: string) => getImageUrl(img)).filter(Boolean);
   const mainImage = images && images.length > 0 ? images[selectedImage] : undefined;
 
-  // Convert backend product to frontend Laptop format for cart
+
   const isSourceLocale = locale === 'vi';
   const localizedName = isSourceLocale
     ? cleanProductDescription(laptop.name)
@@ -719,7 +719,7 @@ export default function ProductDetail({ initialProduct, routeLocale, canonicalSl
         ]}
       />
 
-      {/* Product Top Banner */}
+
       <div className="mb-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <BannerSlot slot="product_top" variant="strip" limit={1} />
       </div>

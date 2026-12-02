@@ -1,10 +1,10 @@
 /**
- * Application Configuration
- * Centralized runtime configuration for backend URLs
+ * Cấu hình ứng dụng.
+ * Tập trung cấu hình runtime cho URL backend.
  */
 
 /**
- * Browser production requests use backend.<storefront-hostname>; SSR and preview may use configured fallbacks.
+ * Request production trên trình duyệt dùng backend.<storefront-hostname>; SSR và preview có thể dùng URL dự phòng đã cấu hình.
  */
 export const PRODUCTION_BACKEND_URL = 'https://backend.manln.online';
 
@@ -34,7 +34,6 @@ export const BACKEND_URL = getBackendOrigin();
 export const getApiBaseUrl = (): string => `${getBackendOrigin()}/api`;
 
 /**
- * Frontend port (Development)
- * Used locally for development server
+ * Cổng frontend trong môi trường phát triển.
  */
 export const FRONTEND_PORT = 3000;

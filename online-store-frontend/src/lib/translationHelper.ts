@@ -1,17 +1,9 @@
 /**
- * Translation Helper - Single Source of Truth for Rule #1 + Rule #2
- * Implements centralized overlay logic to prevent "khung một đằng, ruột một nẻo" state
+ * Tập trung áp dụng bản dịch để tránh trạng thái hiển thị không nhất quán giữa khung và nội dung.
  *
  * QUY TẮC #1: Static UI
- * - Loads from Backend API (/api/translations?lang=X&ns=Y)
- * - Returns flat dot-notation keys (e.g., "button_add_to_cart")
- * - Used with t('key') hook pattern
  *
  * QUY TẮC #2: Dynamic Data
- * - Fetches entity-specific translations from Backend (/api/translations/dynamic)
- * - Overlays translated content onto original Vietnamese data
- * - Requires lang parameter in all API calls
- * - Auto-refetches when locale changes
  */
 
 import { translationService } from './translationService';
@@ -41,14 +33,10 @@ class TranslationHelper {
   private dynamicCache: Map<string, DynamicTranslationResponse> = new Map();
 
   /**
-   * QUY TẮC #1: Get Static UI Translation
-   * Returns a single translation key or entire namespace
+   * QUY TẮC #1: Lấy bản dịch giao diện tĩnh
    *
-   * @param key - Dot-notation key (e.g., "button_add_to_cart", "common.button.add")
-   * @param lang - Language code (en, vi, fr, etc)
-   * @param namespace - Namespace (common, admin, checkout, products)
-   * @param fallback - Fallback text if translation not found
-   * @returns Translated string or fallback
+   * @param key - Khóa dạng dấu chấm (ví dụ: "button_add_to_cart", "common.button.add")
+   * @param fallback - Văn bản dự phòng nếu không tìm thấy bản dịch
    */
   async getStaticTranslation(
     key: string,
@@ -57,7 +45,7 @@ class TranslationHelper {
     fallback?: string
   ): Promise<string> {
     try {
-      // Load namespace translations if not cached
+
       const cacheKey = `${lang}:${namespace}`;
       let translations = this.staticCache.get(cacheKey);
 
@@ -66,7 +54,7 @@ class TranslationHelper {
         this.staticCache.set(cacheKey, translations);
       }
 
-      // Support dot-notation keys
+
       const value = this.getNestedValue(translations, key);
       return value || fallback || key;
     } catch (error) {
@@ -76,14 +64,13 @@ class TranslationHelper {
   }
 
   /**
-   * QUY TẮC #2: Overlay Dynamic Data Translation
-   * Fetches and applies translations to entity content (products, categories, etc.)
+   * QUY TẮC #2: Áp dụng bản dịch cho dữ liệu động
    *
-   * @param entity - Original entity (Vietnamese)
-   * @param fields - Fields to overlay (name, description, title, etc)
-   * @param lang - Target language
-   * @param entityType - Type of entity
-   * @returns Entity with overlaid translations
+   * Áp dụng bản dịch backend lên các trường được yêu cầu; nếu không có bản dịch thì giữ nguyên thực thể.
+   * @param entity - Thực thể gốc (tiếng Việt)
+   * @param fields - Các trường cần áp dụng bản dịch
+   * @param lang - Ngôn ngữ đích
+   * @param entityType - Loại thực thể
    */
   async overlayDynamicTranslation(
     entity: TranslatedEntity,
@@ -95,7 +82,7 @@ class TranslationHelper {
       const entityId = entity.id || entity._id;
       if (!entityId) return entity;
 
-      // Fetch dynamic translation from backend
+
       const cacheKey = `${lang}:${entityType}:${entityId}`;
       let translations = this.dynamicCache.get(cacheKey);
       const params = new URLSearchParams({ lang, entityType });
@@ -124,7 +111,7 @@ class TranslationHelper {
         translations = translations as DynamicTranslationResponse;
       }
 
-      // Apply translations to specified fields
+
       const overlayed = { ...entity };
 
       fields.forEach((field) => {
@@ -141,14 +128,13 @@ class TranslationHelper {
   }
 
   /**
-   * QUY TẮC #2: Batch Overlay - Optimize for multiple entities
-   * Fetches all translations in one API call for better performance
+   * QUY TẮC #2: Áp dụng bản dịch theo lô để giảm số request khi xử lý nhiều thực thể
    *
-   * @param entities - Array of entities to translate
-   * @param fields - Fields to overlay
-   * @param lang - Target language
-   * @param entityType - Type of entities
-   * @returns Array of entities with overlaid translations
+   * Gửi một request cho nhiều thực thể để giảm số lần gọi API.
+   * @param entities - Mảng thực thể cần dịch
+   * @param fields - Các trường cần áp dụng bản dịch
+   * @param lang - Ngôn ngữ đích
+   * @param entityType - Loại các thực thể
    */
   async batchOverlayDynamicTranslations(
     entities: TranslatedEntity[],
@@ -161,14 +147,14 @@ class TranslationHelper {
     }
 
     try {
-      // Prepare batch request
+
       const batchItems = entities.map((entity) => ({
         entityId: entity.id || entity._id,
         entityType,
         originalValue: entity.name || entity.title,
       }));
 
-      // Fetch all translations at once
+
       const params = new URLSearchParams({ lang, entityType });
       const response = await fetch(`${getApiBaseUrl()}/translations/dynamic?${params.toString()}`, {
         method: 'POST',
@@ -183,7 +169,7 @@ class TranslationHelper {
       const data = await response.json();
       const translations = data.data || {};
 
-      // Apply translations to all entities
+
       return entities.map((entity) => {
         const entityId = entity.id || entity._id;
         const overlayed = { ...entity };
@@ -205,10 +191,9 @@ class TranslationHelper {
   }
 
   /**
-   * Interpolate variables in a translated string
-   * @param text - Text with {variable} placeholders
-   * @param variables - Object with variable values
-   * @returns Interpolated text
+   * Nội suy biến trong chuỗi đã dịch.
+   * @param text - Văn bản có placeholder {variable}
+   * @param variables - Đối tượng chứa giá trị các biến
    */
   interpolate(
     text: string,
@@ -218,8 +203,8 @@ class TranslationHelper {
   }
 
   /**
-   * Clear caches when language changes
-   * Used in LanguageContext to force fresh fetches
+   * Xóa cache khi thay đổi ngôn ngữ.
+   * Được LanguageContext dùng để buộc tải dữ liệu mới.
    */
   clearCaches(): void {
     this.staticCache.clear();
@@ -227,11 +212,10 @@ class TranslationHelper {
   }
 
   /**
-   * Verify consistency between UI (Rule #1) and Data (Rule #2)
-   * Checks if an entity has complete translation coverage
-   * @param entityId - Entity ID
-   * @param lang - Language
-   * @returns True if both UI and data translations exist
+   * Kiểm tra tính nhất quán giữa giao diện (quy tắc 1) và dữ liệu (quy tắc 2).
+   * @param entityId - ID thực thể cần kiểm tra
+   * @param lang - Ngôn ngữ cần kiểm tra
+   * @returns true nếu cả giao diện và dữ liệu đều có bản dịch
    */
   async verifyTranslationConsistency(entityId: string, lang: string): Promise<boolean> {
     try {
@@ -252,10 +236,7 @@ class TranslationHelper {
     }
   }
 
-  /**
-   * Helper: Get nested value from object using dot notation
-   * @private
-   */
+
   private getNestedValue(obj: Record<string, any>, path: string): string | undefined {
     if (!obj || !path) return undefined;
 
@@ -274,10 +255,8 @@ class TranslationHelper {
   }
 
   /**
-   * Get all fallback translations for offline support
-   * Useful for progressive enhancement when API is unavailable
-   * @param lang - Language code
-   * @returns All translations for language or empty object
+   * Lấy các bản dịch dự phòng để hỗ trợ khi ngoại tuyến.
+   * Dùng làm phương án dự phòng khi API không khả dụng.
    */
   async getFallbackTranslations(lang: string): Promise<Record<string, Record<string, string>>> {
     try {
@@ -289,7 +268,7 @@ class TranslationHelper {
   }
 }
 
-// Singleton instance
+
 export const translationHelper = new TranslationHelper();
 
 export default translationHelper;

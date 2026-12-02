@@ -47,7 +47,7 @@ const checkProducts = async () => {
     errorsByStatus: {},
   };
 
-  // Check each language
+
   for (const lang of LANGUAGES) {
     const cached = await ProductCatalogTranslationCache.countDocuments({
       targetLang: lang,
@@ -66,7 +66,7 @@ const checkProducts = async () => {
     stats.totalCached += cached;
   }
 
-  // Get error details
+
   const errors = await ProductCatalogTranslationCache.find(
     { status: { $ne: 'success' } },
     { entityId: 1, targetLang: 1, status: 1, lastErrorMessage: 1 }
@@ -74,7 +74,7 @@ const checkProducts = async () => {
     .limit(5)
     .lean();
 
-  // Display results
+
   console.log(`\n${CLI_SYMBOLS.chartUp} Coverage per language:`);
   LANGUAGES.forEach(lang => {
     const stat = stats.byLanguage[lang];
@@ -124,7 +124,7 @@ const checkCategories = async () => {
     errorsByStatus: {},
   };
 
-  // Check each language
+
   for (const lang of LANGUAGES) {
     const cached = await CategoryCatalogTranslationCache.countDocuments({
       targetLang: lang,
@@ -143,7 +143,7 @@ const checkCategories = async () => {
     stats.totalCached += cached;
   }
 
-  // Get error details
+
   const errors = await CategoryCatalogTranslationCache.find(
     { status: { $ne: 'success' } },
     { entityId: 1, targetLang: 1, status: 1, lastErrorMessage: 1 }
@@ -151,7 +151,7 @@ const checkCategories = async () => {
     .limit(5)
     .lean();
 
-  // Display results
+
   console.log(`\n${CLI_SYMBOLS.chartUp} Coverage per language:`);
   LANGUAGES.forEach(lang => {
     const stat = stats.byLanguage[lang];

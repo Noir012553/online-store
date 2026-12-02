@@ -18,7 +18,7 @@ export function useDraggable(elementId: string, options: DraggableOptions = {}) 
   const elementStartPos = useRef<DragPosition>({ x: 0, y: 0 });
   const positionRef = useRef<DragPosition>({ x: 0, y: 0 });
 
-  // Load initial position from localStorage
+
   useEffect(() => {
     if (!elementRef.current) return;
 
@@ -32,12 +32,12 @@ export function useDraggable(elementId: string, options: DraggableOptions = {}) 
         elementRef.current.style.left = `${pos.x}px`;
         elementRef.current.style.top = `${pos.y}px`;
       } catch (error) {
-        // Silently continue on parse error
+
       }
     }
   }, [elementId]);
 
-  // Handle mouse down
+
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!elementRef.current) return;
 
@@ -53,7 +53,7 @@ export function useDraggable(elementId: string, options: DraggableOptions = {}) 
     }
   };
 
-  // Handle mouse move
+
   useEffect(() => {
     if (!isDragging || !elementRef.current) return;
 
@@ -64,7 +64,7 @@ export function useDraggable(elementId: string, options: DraggableOptions = {}) 
       let newX = elementStartPos.current.x + deltaX;
       let newY = elementStartPos.current.y + deltaY;
 
-      // Constrain to viewport
+
       const maxX = window.innerWidth - (elementRef.current?.offsetWidth || 0);
       const maxY = window.innerHeight - (elementRef.current?.offsetHeight || 0);
 
@@ -85,7 +85,7 @@ export function useDraggable(elementId: string, options: DraggableOptions = {}) 
       if (elementRef.current) {
         elementRef.current.style.cursor = "grab";
       }
-      // Save position to localStorage
+
       localStorage.setItem(
         `dragPos_${elementId}`,
         JSON.stringify(positionRef.current)
@@ -101,7 +101,7 @@ export function useDraggable(elementId: string, options: DraggableOptions = {}) 
     };
   }, [isDragging, elementId]);
 
-  // Apply cursor style
+
   useEffect(() => {
     if (elementRef.current) {
       elementRef.current.style.cursor = isDragging ? "grabbing" : "grab";

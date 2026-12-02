@@ -212,7 +212,7 @@ export default function Profile() {
           )}
 
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            {/* Header */}
+
             <div className={`bg-gradient-to-r ${isAdmin ? 'from-red-600 to-red-700' : 'from-gray-900 to-gray-800'} px-4 sm:px-6 md:px-8 py-8 sm:py-10 md:py-12`}>
               <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4 sm:gap-6">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
@@ -270,7 +270,7 @@ export default function Profile() {
               </div>
             </div>
 
-            {/* Content */}
+
             <div className="p-4 sm:p-6 md:p-8">
               {isEditing ? (
                 <div>
@@ -470,7 +470,7 @@ export default function Profile() {
         />
       )}
 
-      {/* Change Password Modal */}
+
       {showChangePasswordModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[2147483647] p-4 sm:p-6">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-100">

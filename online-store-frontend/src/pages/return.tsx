@@ -56,7 +56,7 @@ export default function PaymentResultPage() {
           return;
         }
 
-        // Extract parameters from URL query string
+
         const {
           method: queryMethod,
           orderId: queryOrderId,
@@ -77,11 +77,11 @@ export default function PaymentResultPage() {
         let orderId = '';
         let transactionId = '';
 
-        // ===== Parse Order ID from URL params =====
+
         if (method === 'cod' || method === 'paypal') {
           orderId = (Array.isArray(queryOrderId) ? queryOrderId[0] : queryOrderId) as string;
         } else {
-          // VNPAY: Parse orderId from vnp_TxnRef (format: orderId-timestamp)
+
           const txnRef = vnp_TxnRef as string;
           orderId = txnRef?.split('-')[0] || (queryOrderId as string);
           transactionId = vnp_TransactionNo as string;
@@ -99,9 +99,10 @@ export default function PaymentResultPage() {
           return;
         }
 
-        // ==================== CONDITIONAL PAYMENT CONFIRMATION ====================
-        // PayPal query values are not proof of payment; only the authenticated capture
-        // endpoint can confirm a successful payment.
+
+
+
+        // Tham số query từ PayPal không chứng minh giao dịch đã thanh toán; chỉ endpoint capture đã xác thực mới xác nhận được thành công.
         let isSuccess = false;
         let isPending = false;
         let verificationError: string | null = null;
@@ -158,8 +159,8 @@ export default function PaymentResultPage() {
             return;
           }
         } else if (method === 'cod') {
-          // COD flow: Order created = payment is pending (cash on delivery)
-          // No need to call confirmPayment API
+
+
           isSuccess = true;
         } else if (vnpayResponseCode && vnpayResponseCode !== '00') {
           isSuccess = false;
@@ -168,12 +169,12 @@ export default function PaymentResultPage() {
           try {
             await (orderAPI as any).verifyVnpayReturn(router.query);
           } catch {
-            // The IPN may have already processed the payment.
+
           }
 
-          // VNPAY flow: Verify payment status with backend.
-          // IPN (webhook) may arrive slightly after user redirect, so poll
-          // up to 10 times (3s apart) before showing the verification state.
+
+
+
           const MAX_POLL = 10;
           const POLL_INTERVAL_MS = 3000;
 
@@ -182,12 +183,12 @@ export default function PaymentResultPage() {
               const confirmResponse = await (orderAPI as any).confirmPayment(orderId);
 
               if (confirmResponse.success && confirmResponse.data?.isPending) {
-                // IPN not yet processed — wait and retry
+
                 if (attempt < MAX_POLL - 1) {
                   await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
                   continue;
                 }
-                // Max retries reached: show optimistic pending message, not failure
+
                 isSuccess = false;
                 isPending = true;
                 verificationError = t('payment_pending_verification', 'payment');
@@ -250,7 +251,7 @@ export default function PaymentResultPage() {
     processPaymentReturn();
   }, [router.isReady, router.asPath, router.query, user, isInitialized, locale]);
 
-  // Clear cart and payment flag when payment is successful (only once)
+
   useEffect(() => {
     if (paymentResult?.success && !hasCleared.current) {
       clearCart();
@@ -349,13 +350,13 @@ export default function PaymentResultPage() {
         <Breadcrumbs links={[{ label: t('payment_result_breadcrumb', 'payment') }]} />
 
         <div className="max-w-2xl mx-auto">
-          {/* Success State */}
+
           {success ? (
             <div className="space-y-6">
-              {/* Success Icon - Different for COD vs VNPAY */}
+
               <div className="flex justify-center">
                 {method === 'cod' ? (
-                  // COD Icon - Truck
+
                   <div className="flex items-center justify-center w-24 h-24 rounded-none bg-yellow-100 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in motion-safe:duration-500">
                     <Truck className="w-12 h-12 text-yellow-600" />
                   </div>
@@ -374,7 +375,7 @@ export default function PaymentResultPage() {
                 )}
               </div>
 
-              {/* Success Message */}
+
               <div className="text-center">
                 <h1 className="text-3xl font-bold text-gray-900 mb-2">
                   {method === 'cod'
@@ -384,7 +385,7 @@ export default function PaymentResultPage() {
                 <p className="text-lg text-gray-600">{message}</p>
               </div>
 
-              {/* Order Summary Card */}
+
               <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8 space-y-4">
                 <h2 className="text-xl font-bold text-gray-900 mb-6">{t('order_summary', 'payment')}</h2>
 
@@ -424,7 +425,7 @@ export default function PaymentResultPage() {
                 </div>
               </div>
 
-              {/* Tracking Code Card (if available) */}
+
               {orderDetails?.ghnOrderCode && (
                 <div className="bg-green-50 border border-green-200 rounded-lg p-6">
                   <h2 className="text-lg font-bold text-gray-900 mb-4">{t('tracking_code_label', 'payment')}</h2>
@@ -437,7 +438,7 @@ export default function PaymentResultPage() {
                 </div>
               )}
 
-              {/* Order Details Card (if available) */}
+
               {orderDetails && (
                 <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
                   <h2 className="text-xl font-bold text-gray-900 mb-6">{t('order_details', 'payment')}</h2>
@@ -486,7 +487,7 @@ export default function PaymentResultPage() {
                 </div>
               )}
 
-              {/* Info Box - Different for COD vs VNPAY */}
+
               {method === 'cod' ? (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                   <div className="flex gap-3">
@@ -543,7 +544,7 @@ export default function PaymentResultPage() {
                 </div>
               )}
 
-              {/* Action Buttons */}
+
               <div className="flex gap-4">
                 <Button
                   onClick={() => router.push(`/orders/${orderId}`)}
@@ -561,16 +562,16 @@ export default function PaymentResultPage() {
               </div>
             </div>
           ) : (
-            /* Failed State */
+
             <div className="space-y-6">
-              {/* Result Icon */}
+
               <div className="flex justify-center">
                 <div className={`flex items-center justify-center w-24 h-24 rounded-full motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in motion-safe:duration-500 ${isPending ? 'bg-yellow-100' : 'bg-red-100'}`}>
                   <AlertCircle className={`w-12 h-12 ${isPending ? 'text-yellow-600' : 'text-red-600'}`} />
                 </div>
               </div>
 
-              {/* Error Message */}
+
               <div className="text-center">
                 <h1 className="text-3xl font-bold text-gray-900 mb-2">
                   {isPending ? t('payment_pending_verification', 'payment') : t('payment_failed_title', 'payment')}
@@ -580,7 +581,7 @@ export default function PaymentResultPage() {
                 </p>
               </div>
 
-              {/* Result Details Card */}
+
               <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
                 <h2 className="text-lg font-bold text-gray-900 mb-4">{isPending ? t('order_summary', 'payment') : t('store_info', 'payment')}</h2>
 
@@ -599,7 +600,7 @@ export default function PaymentResultPage() {
                 </div>
               </div>
 
-              {/* Troubleshooting Info */}
+
               {!isPending && <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <div className="flex gap-3">
                   <svg
@@ -633,7 +634,7 @@ export default function PaymentResultPage() {
                 </div>
               </div>}
 
-              {/* Action Buttons */}
+
               <div className="flex gap-4 flex-col sm:flex-row">
                 <Button
                   onClick={() => router.push(`/orders/${orderId}`)}

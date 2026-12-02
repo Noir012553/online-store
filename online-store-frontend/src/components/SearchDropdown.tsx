@@ -45,7 +45,7 @@ function SearchResultItem({
         isSelected ? "bg-gray-100" : ""
       }`}
     >
-      {/* Product Image */}
+
       <div className="w-12 h-12 shrink-0 rounded-md bg-gray-100 overflow-hidden">
         <img
           src={product.image || "/placeholder.png"}
@@ -60,7 +60,7 @@ function SearchResultItem({
         />
       </div>
 
-      {/* Product Info */}
+
       <div className="flex-1 min-w-0">
         <p className="font-medium text-sm text-gray-900 truncate">
           {displayName}
@@ -201,7 +201,7 @@ export function SearchDropdown({
     setSearchQuery(e.target.value);
   };
 
-  // Handle keyboard navigation
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!isOpen || suggestions.length === 0) {
       if (e.key === "Enter" && searchQuery.trim()) {
@@ -239,7 +239,7 @@ export function SearchDropdown({
     }
   };
 
-  // Navigate to search results page
+
   const handleSearch = useCallback(() => {
     if (searchQuery.trim() && router.isReady) {
       router.push(`/products?search=${encodeURIComponent(searchQuery)}`);
@@ -249,7 +249,7 @@ export function SearchDropdown({
     }
   }, [searchQuery, router]);
 
-  // Navigate to product detail page
+
   const handleSelectProduct = useCallback((product: BackendProduct) => {
     const productPath = getProductPath(product, locale);
     if (router.isReady && productPath) {
@@ -260,7 +260,7 @@ export function SearchDropdown({
     }
   }, [locale, router]);
 
-  // Close dropdown when clicking outside
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -277,7 +277,7 @@ export function SearchDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Clear search query
+
   const handleClear = () => {
     setSearchQuery("");
     setSuggestions([]);
@@ -288,7 +288,7 @@ export function SearchDropdown({
 
   return (
     <div className={className}>
-      {/* Search Input */}
+
       <div className="relative">
         <Input
           ref={searchInputRef}
@@ -306,7 +306,7 @@ export function SearchDropdown({
         />
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
 
-        {/* Clear button */}
+
         {searchQuery && (
           <button
             onClick={handleClear}
@@ -318,7 +318,7 @@ export function SearchDropdown({
         )}
       </div>
 
-      {/* Dropdown Suggestions */}
+
       {isOpen && (
         <div
           ref={dropdownRef}
@@ -349,7 +349,7 @@ export function SearchDropdown({
                 </li>
               ))}
 
-              {/* View all results button */}
+
               {searchQuery.trim() && (
                 <li className="border-t border-gray-100">
                   <button

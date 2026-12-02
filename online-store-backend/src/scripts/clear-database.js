@@ -1,7 +1,7 @@
 /**
  * Script xóa tất cả dữ liệu từ database
  * Sử dụng: npm run clear
- * Optimized: Uses streaming cursor instead of loading all collections into array
+ * Dùng cursor để duyệt tuần tự, tránh tải toàn bộ collection vào bộ nhớ.
  */
 
 require('dotenv').config();
@@ -34,8 +34,7 @@ const clearDatabase = async () => {
 
     const db = mongoose.connection.db;
 
-    // Drop all indexes (except _id) using streaming cursor
-    // Reduces memory usage: no need to load all collections into array first
+    // Duyệt bằng cursor để giảm bộ nhớ, không tải toàn bộ collection vào mảng.
     let indexDropCount = 0;
     const collectionsCursor = await db.listCollections();
 
@@ -44,11 +43,10 @@ const clearDatabase = async () => {
         await db.collection(collectionInfo.name).dropIndexes();
         indexDropCount++;
       } catch (err) {
-        // Ignore errors if no indexes exist
+        // Bỏ qua lỗi khi collection không có index nào để xóa.
       }
     }
 
-    // Clear all data using streaming cursor
     let deletedCollections = 0;
     const collectionsCursor2 = await db.listCollections();
 

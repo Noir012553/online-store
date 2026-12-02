@@ -6,10 +6,8 @@ const LOCALES_DIR = path.join(__dirname, '../locales');
 const defaultLang = getDefaultLanguage().code;
 const DEFAULT_DIR = path.join(LOCALES_DIR, defaultLang);
 
-// Translation mappings - simple but comprehensive
 const TRANSLATIONS = {
   it: {
-    // Common UI elements
     'Home': 'Home',
     'Products': 'Prodotti',
     'All Products': 'Tutti i Prodotti',
@@ -182,13 +180,13 @@ function getFilesToTranslate() {
 }
 
 function copyWithTranslationMarkers(obj, langCode) {
-  // For development - copy structure and mark for translation
+  // Trong môi trường phát triển, giữ nguyên cấu trúc để đánh dấu nội dung cần dịch.
   const marker = langCode.toUpperCase();
   const result = {};
   
   for (const [key, value] of Object.entries(obj)) {
     if (typeof value === 'string') {
-      result[key] = value; // Keep original for now
+      result[key] = value; // Giữ nguyên nội dung nguồn trong lúc chờ bản dịch.
     } else if (typeof value === 'object' && value !== null) {
       result[key] = copyWithTranslationMarkers(value, langCode);
     } else {

@@ -10,7 +10,7 @@ interface TranslationResponse {
   data: {
     code: string;
     namespace: string;
-    translations: Record<string, string>; // Flat dot-notation keys (e.g., 'ui.commandPalette')
+    translations: Record<string, string>;
     fallbackKeys?: string[];
   };
 }
@@ -50,7 +50,7 @@ class TranslationService {
     };
 
     try {
-      // Ensure namespace is never empty - fallback to 'common'
+
       const validNamespace = !namespace || namespace.trim() === '' ? 'common' : namespace;
       const url = `${getApiBaseUrl()}/translations?lang=${lang}&ns=${validNamespace}`;
 
@@ -63,7 +63,7 @@ class TranslationService {
 
       if (!response.ok) {
         if (response.status === 404 || response.status === 500) {
-          // Try IndexedDB fallback before returning empty
+
           const cached = await readCachedTranslations();
           if (cached) {
             return cached;
@@ -76,7 +76,7 @@ class TranslationService {
       const data: TranslationResponse = await response.json();
 
       if (!data.success) {
-        // Try IndexedDB fallback
+
         const cached = await readCachedTranslations();
         if (cached) {
           return cached;
@@ -88,12 +88,12 @@ class TranslationService {
       const fallbackKeys = data.data.fallbackKeys || [];
       onFallbackKeys?.(fallbackKeys);
 
-      // Cache to IndexedDB for offline support
+
       indexedDbService.save(lang, namespace, translations, fallbackKeys).catch(() => {});
 
       return translations;
     } catch (error) {
-      // Network error - try IndexedDB
+
       if (error instanceof Error) {
         const cached = await readCachedTranslations();
         if (cached) {
@@ -111,7 +111,7 @@ class TranslationService {
     useCache: boolean = true,
     signal?: AbortSignal
   ): Promise<string> {
-    // Validate required parameters
+
     if (!targetLang) {
       throw new TranslationServiceError('TRANSLATION_TARGET_LANGUAGE_REQUIRED');
     }
@@ -148,7 +148,7 @@ class TranslationService {
 
       return data.data.translatedText;
     } catch (error) {
-      // Return original text on abort (signal aborted)
+
       if (error instanceof Error && error.name === 'AbortError') {
         throw error;
       }
@@ -176,8 +176,8 @@ class TranslationService {
     }
   }
 
-  // QUY TẮC #1: Get fallback translations for offline support
-  // Returns all static translations for a language from Backend
+  // QUY TẮC #1: Lấy bản dịch dự phòng để hỗ trợ khi ngoại tuyến.
+
   async getFallbackTranslations(lang: string, signal?: AbortSignal): Promise<Record<string, Record<string, string>>> {
     const cacheKey = lang.toLowerCase();
     const cached = fallbackCache.get(cacheKey);

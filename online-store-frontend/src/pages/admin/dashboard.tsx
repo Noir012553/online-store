@@ -14,13 +14,13 @@ import { HamsterLoader } from "../../components/HamsterLoader";
 import { useCurrencyContext } from "../../lib/context/CurrencyContext";
 import styles from "../../css/pages/admin/dashboard.module.css";
 
-// In-memory cache manager (safe, TTL-based, no localStorage)
+// Bộ quản lý cache trong bộ nhớ với TTL, không dùng localStorage.
 interface CacheEntry {
   data: any;
   expiresAt: number;
 }
 
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL = 5 * 60 * 1000;
 
 const createCacheManager = () => {
   const cacheRef = { current: new Map<string, CacheEntry>() };
@@ -30,7 +30,7 @@ const createCacheManager = () => {
       const entry = cacheRef.current.get(key);
       if (!entry) return null;
 
-      // Check if expired
+
       if (Date.now() > entry.expiresAt) {
         cacheRef.current.delete(key);
         return null;
@@ -46,7 +46,7 @@ const createCacheManager = () => {
     clear: () => {
       cacheRef.current.clear();
     },
-    getRef: () => cacheRef.current, // For cleanup
+    getRef: () => cacheRef.current,
   };
 };
 
@@ -57,7 +57,7 @@ const calculateDaysDifference = (startDate: Date, endDate: Date): number => {
   return Math.round((endDate.getTime() - startDate.getTime()) / oneDay) + 1;
 };
 
-// Convert local date to ISO string for API (YYYY-MM-DD format)
+// Chuyển ngày local thành chuỗi ISO YYYY-MM-DD để gửi API.
 const dateToISOString = (date: Date): string => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -65,7 +65,7 @@ const dateToISOString = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
-// Convert ISO date string (YYYY-MM-DD) to input value for date picker
+// Chuyển ngày ISO YYYY-MM-DD thành giá trị input của date picker.
 const getInputDateValue = (date: Date): string => {
   return dateToISOString(date);
 };
@@ -120,7 +120,7 @@ function DashboardContent() {
   const [ordersTimelineData, setOrdersTimelineData] = useState<any[]>([]);
   const [timeFrame, setTimeFrame] = useState<TimeFrame>('month');
 
-  // Search & Filter states
+
   const [recentOrdersSearch, setRecentOrdersSearch] = useState("");
   const [recentOrdersStatus, setRecentOrdersStatus] = useState<'all' | 'pending' | 'paid' | 'delivered'>('all');
   const [topProductsSearch, setTopProductsSearch] = useState("");
@@ -128,7 +128,7 @@ function DashboardContent() {
   const [paidOrdersSearch, setPaidOrdersSearch] = useState("");
   const [paidOrdersStatus, setPaidOrdersStatus] = useState<'all' | 'pending' | 'paid' | 'delivered'>('all');
 
-  // Helper function to get default date ranges
+
   const getDefaultDateRanges = () => {
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -221,10 +221,10 @@ function DashboardContent() {
   const fetchDashboardDataCallback = useCallback(async () => {
     try {
       setIsLoading(true);
-      const cacheKey = `dashboard_${30}_${locale}_${targetCurrency}`; // Include locale and currency in cache key
+      const cacheKey = `dashboard_${30}_${locale}_${targetCurrency}`; // Locale và tiền tệ phải nằm trong khóa cache để tránh dùng nhầm dữ liệu.
       let dashboardData = cacheManagerRef.current.get(cacheKey);
 
-      // Keep the dashboard summary cache separate from its supporting lists.
+      // Tách cache phần tổng quan khỏi các danh sách bổ trợ để có thể hiển thị độc lập.
       if (!dashboardData) {
         dashboardData = await analyticsAPI.getDashboardData(
           30,
@@ -235,7 +235,7 @@ function DashboardContent() {
         cacheManagerRef.current.set(cacheKey, dashboardData);
       }
 
-      // Render the summary as soon as the primary dashboard request completes.
+      // Hiển thị phần tổng quan ngay khi request dashboard chính hoàn tất, không chờ các danh sách bổ trợ.
       setStats({
         totalProducts: dashboardData.stats.totalProducts,
         inStockProducts: dashboardData.stats.inStockProducts,
@@ -272,19 +272,19 @@ function DashboardContent() {
     ]);
     void fetchDashboardDataCallback();
 
-    // Listen to order deleted event and refetch dashboard data
+
     const handleOrderDeleted = () => {
-      // Clear cache when data changes
+
       cacheManagerRef.current.clear();
       fetchDashboardDataCallback();
     };
 
     onOrderDeleted(handleOrderDeleted);
 
-    // Cleanup listener & cache on unmount
+
     return () => {
       offEvent('order-deleted', handleOrderDeleted);
-      cacheManagerRef.current.clear(); // Prevent memory leak
+      cacheManagerRef.current.clear();
     };
   }, [loadNamespace, fetchDashboardDataCallback]);
 
@@ -296,14 +296,14 @@ function DashboardContent() {
 
 
 
-  // Get order status
+
   const getOrderStatus = (order: any): 'pending' | 'paid' | 'delivered' => {
     if (order.isDelivered) return 'delivered';
     if (order.isPaid) return 'paid';
     return 'pending';
   };
 
-  // Filter Recent Orders
+
   const filteredRecentOrders = recentOrders.filter((order) => {
     const matchesSearch =
       order._id?.toLowerCase().includes(recentOrdersSearch.toLowerCase()) ||
@@ -313,13 +313,13 @@ function DashboardContent() {
     return matchesSearch && getOrderStatus(order) === recentOrdersStatus;
   });
 
-  // Filter Top Products
+
   const filteredTopProducts = topProducts.filter((product) => {
     const productName = getProductName(product.name, locale);
     return productName.toLowerCase().includes(topProductsSearch.toLowerCase());
   });
 
-  // Filter Top Customers
+
   const filteredTopCustomers = topCustomers.filter((customer) => {
     return (
       customer.name?.toLowerCase().includes(topCustomersSearch.toLowerCase()) ||
@@ -327,7 +327,7 @@ function DashboardContent() {
     );
   });
 
-  // Filter Paid Orders
+
   const filteredPaidOrders = paidOrders.filter((order) => {
     const matchesSearch =
       order._id?.toLowerCase().includes(paidOrdersSearch.toLowerCase()) ||

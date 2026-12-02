@@ -1,5 +1,5 @@
 /**
- * BasePaymentGateway - Abstract class for all payment gateways
+ * BasePaymentGateway - Lớp trừu tượng cho mọi cổng thanh toán
  * 
  * Tất cả cổng thanh toán (VNPAY, MoMo, Stripe...) phải implement các method này.
  * Mục đích: Chuẩn hóa interface, đảm bảo mỗi gateway đều có đầy đủ chức năng.
@@ -10,8 +10,8 @@ class BasePaymentGateway {
     /**
      * config: {
      *   partnerId: String,      // ID nhà cung cấp (từ gateway)
-     *   partnerKey: String,     // Secret key (từ gateway)
-     *   endpoint: String,       // API endpoint của gateway
+     *   partnerKey: String,     // Khóa bí mật (từ gateway)
+     *   endpoint: String,       // điểm cuối API của gateway
      *   webhookSecret: String,  // Secret để verify webhook signature
      *   redirectUrl: String,    // URL redirect sau khi thanh toán
      *   callbackUrl: String,    // URL để gateway gọi webhook
@@ -44,7 +44,7 @@ class BasePaymentGateway {
    *   {
    *     success: Boolean,
    *     data: {
-   *       redirectUrl: String,        // URL để redirect user
+   *       redirectUrl: String,        // URL để chuyển hướng người dùng
    *       transactionId: String,      // ID tạm thời từ gateway (nếu có)
    *       requestData: Object,        // Dữ liệu gửi đi
    *     },
@@ -140,7 +140,7 @@ class BasePaymentGateway {
   }
 
   /**
-   * Helper: Validate config
+   * Hàm hỗ trợ: Kiểm tra cấu hình
    * Mỗi gateway kiểm tra config của mình có đầy đủ không
    */
   validateConfig() {
@@ -148,7 +148,7 @@ class BasePaymentGateway {
   }
 
   /**
-   * Helper: Parse and normalize amount
+   * Hàm hỗ trợ: Phân tích và chuẩn hóa số tiền
    * Chuyển đổi amount sang định dạng của gateway
    * 
    * @param {Number} amount
@@ -164,13 +164,13 @@ class BasePaymentGateway {
   }
 
   /**
-   * Helper: Create HMAC signature
+   * Hàm hỗ trợ: Tạo chữ ký HMAC
    *
-   * ⚠️ VNPAY REQUIREMENT: Signature PHẢI viết HOA (toUpperCase)
+   * ⚠️ YÊU CẦU VNPAY: Chữ ký PHẢI viết HOA (toUpperCase)
    * Ví dụ: 8FE821BF9A6B26B1... (KHÔNG phải 8fe821bf9a6b26b1...)
    *
    * @param {String} data      - Dữ liệu cần sign
-   * @param {String} key       - Secret key
+   * @param {String} key       - Khóa bí mật
    * @param {String} algorithm - 'sha256', 'sha512' (mặc định sha256)
    * @returns {String}         - Hex string (UPPERCASE)
    */
@@ -180,11 +180,11 @@ class BasePaymentGateway {
   }
 
   /**
-   * Helper: Verify HMAC signature
+   * Hàm hỗ trợ: Xác minh chữ ký HMAC
    * 
    * @param {String} data      - Dữ liệu đã được sign
    * @param {String} signature - Chữ ký nhận được
-   * @param {String} key       - Secret key
+   * @param {String} key       - Khóa bí mật
    * @param {String} algorithm - 'sha256', 'sha512'
    * @returns {Boolean}
    */
@@ -200,14 +200,14 @@ class BasePaymentGateway {
   }
 
   /**
-   * Helper: Format dữ liệu request thành chuỗi (để sign)
-   * Gateway khác nhau có cách format khác nhau
+   * Hàm hỗ trợ: Định dạng dữ liệu request thành chuỗi (để ký)
+   * Mỗi cổng thanh toán có cách định dạng riêng.
    * Ví dụ VNPAY: key1=value1&key2=value2&... (KHÔNG ENCODE khi hash!)
    *
    * ⚠️ QUAN TRỌNG: Chuỗi này được dùng để HASH, không phải để tạo URL
    * URL encoding xảy ra ở bước sau (khi tạo final URL)
    *
-   * ⚠️ VNPAY 2026 Requirement: Tất cả values PHẢI là STRING
+   * ⚠️ Yêu cầu VNPAY 2026: Mọi giá trị PHẢI có kiểu STRING
    * Không được để number type vào chuỗi hash
    *
    * @param {Object} data

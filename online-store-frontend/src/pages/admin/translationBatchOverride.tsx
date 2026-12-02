@@ -99,7 +99,7 @@ const TranslationBatchOverride = () => {
         const lines = content.trim().split('\n');
         const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
 
-        // Validate headers
+
         const requiredHeaders = ['entityid', 'entitytype', 'targetlang', 'newvalue', 'reason'];
         const hasRequiredHeaders = requiredHeaders.every(h => headers.includes(h));
 
@@ -265,14 +265,14 @@ const TranslationBatchOverride = () => {
       const data = await response.json();
       setBatchResult(data.result);
 
-      // Update row statuses
+
       const newRows = [...rows];
       data.result.failures.forEach((failure: any) => {
         newRows[failure.rowIndex].status = 'error';
         newRows[failure.rowIndex].error = failure.error;
       });
 
-      // Mark successful rows
+
       for (let i = 0; i < newRows.length; i++) {
         if (!data.result.failures.some((f: any) => f.rowIndex === i) && selectedRows.has(i)) {
           newRows[i].status = 'success';
@@ -390,7 +390,7 @@ const TranslationBatchOverride = () => {
       )}
 
       <div className={styles['batch-content']}>
-        {/* Upload Section */}
+
         <div>
           <div className={styles['batch-card']}>
             <h2>{t('admin_batch_upload_title', 'admin-translation-batch')}</h2>
@@ -429,7 +429,7 @@ const TranslationBatchOverride = () => {
           </div>
         </div>
 
-        {/* Data Preview Section */}
+
         {rows.length > 0 && (
           <div>
             <div className={styles['batch-card']}>
@@ -555,7 +555,7 @@ const TranslationBatchOverride = () => {
           </div>
         )}
 
-        {/* Results Section */}
+
         {batchResult && (
           <div>
             <div className={styles['batch-card']}>
@@ -605,7 +605,7 @@ const TranslationBatchOverride = () => {
         )}
       </div>
 
-      {/* Action Buttons */}
+
       {rows.length > 0 && (
         <div className={styles['batch-actions']}>
           <button

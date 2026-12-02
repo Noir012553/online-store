@@ -117,7 +117,7 @@ function CreateUserContent() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Header */}
+
       <div className="flex items-center gap-4">
         <button
           onClick={() => router.back()}
@@ -131,10 +131,10 @@ function CreateUserContent() {
         </h1>
       </div>
 
-      {/* Form Card */}
+
       <div className="bg-white rounded-lg border p-8 max-w-2xl">
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Email */}
+
           <div>
             <Label htmlFor="email" className="text-gray-700 font-medium">
               {t('email_label')} <span className="text-red-600">*</span>
@@ -155,7 +155,7 @@ function CreateUserContent() {
             )}
           </div>
 
-          {/* Username */}
+
           <div>
             <Label htmlFor="username" className="text-gray-700 font-medium">
               {t('username_label')} <span className="text-red-600">*</span>
@@ -176,7 +176,7 @@ function CreateUserContent() {
             )}
           </div>
 
-          {/* Password */}
+
           <div>
             <Label htmlFor="password" className="text-gray-700 font-medium">
               {t('password_label')} <span className="text-red-600">*</span>
@@ -197,7 +197,7 @@ function CreateUserContent() {
             )}
           </div>
 
-          {/* Confirm Password */}
+
           <div>
             <Label htmlFor="confirmPassword" className="text-gray-700 font-medium">
               {t('confirm_password_label')} <span className="text-red-600">*</span>
@@ -218,7 +218,7 @@ function CreateUserContent() {
             )}
           </div>
 
-          {/* Role */}
+
           <div>
             <Label htmlFor="role" className="text-gray-700 font-medium">
               {t('role_label')} <span className="text-red-600">*</span>
@@ -237,7 +237,7 @@ function CreateUserContent() {
             )}
           </div>
 
-          {/* Submit Buttons */}
+
           <div className="flex gap-4 pt-4">
             <Button
               type="button"
@@ -258,7 +258,7 @@ function CreateUserContent() {
         </form>
       </div>
 
-      {/* Success Dialog */}
+
       <Dialog open={successDialog} onOpenChange={setSuccessDialog}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

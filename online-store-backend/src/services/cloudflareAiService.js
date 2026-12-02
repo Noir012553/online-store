@@ -135,9 +135,7 @@ class CloudflareAiService {
     this.lastConfigIndex = null;
     this.rateLimitCooldownMs = parsePositiveInteger('CLOUDFLARE_RATE_LIMIT_COOLDOWN_MS', 30000);
     this.maxRateLimitCooldownMs = parsePositiveInteger('CLOUDFLARE_MAX_RATE_LIMIT_COOLDOWN_MS', 900000);
-    // How long acquireConfig may wait for cooling-down keys to recover before
-    // giving up and reporting the pool as exhausted. Default: a bit more than
-    // the max single-key cooldown so normal rotation never bails early.
+    // Giới hạn thời gian chờ khóa đang cooldown hồi phục trước khi báo cạn pool; giá trị mặc định lớn hơn cooldown tối đa của một khóa để vòng xoay không dừng sớm.
     this.cooldownWaitBudgetMs = parsePositiveInteger(
       'CLOUDFLARE_COOLDOWN_WAIT_BUDGET_MS',
       this.maxRateLimitCooldownMs + 60000,
@@ -153,10 +151,8 @@ class CloudflareAiService {
     this.usageRequests = 0;
     this.usageInputChars = 0;
 
-    // Idempotency cache (in-memory, prevents duplicate requests)
     this.pendingRequests = new Map();
 
-    // Periodic health check logging (every 30 minutes)
     this.setupPeriodicLogging();
   }
 
@@ -316,11 +312,7 @@ class CloudflareAiService {
         !excludedIndexes.has(entry.index) && (entry.cooldownUntil || 0) <= now
       ));
       if (untriedConfigs.length === 0) {
-        // Every non-excluded key is cooling down. Returning null here made
-        // callers report the whole key pool as exhausted (and stop whole
-        // retranslation runs) even while keys were only waiting out short
-        // rate-limit cooldowns. Wait — bounded by cooldownWaitBudgetMs — for
-        // the nearest cooldown to expire instead of failing immediately.
+        // Nếu trả về null khi mọi khóa chưa loại trừ đều đang cooldown, caller sẽ báo cạn pool và dừng dịch lại dù các khóa chỉ đang chờ hết giới hạn tốc độ ngắn. Chờ có giới hạn bởi cooldownWaitBudgetMs cho đến khi khóa gần nhất sẵn sàng thay vì thất bại ngay.
         const coolingConfigs = this.configs.filter((entry) => (
           !excludedIndexes.has(entry.index) && (entry.cooldownUntil || 0) > now
         ));
@@ -423,7 +415,7 @@ class CloudflareAiService {
   }
 
   async translate(text, sourceLang, targetLang, signal = null, retries = 3, baseDelay = 2000, additionalInstructions = '') {
-    // Validate required parameters
+
     if (typeof text !== 'string' || text.trim() === '') {
       throw new Error('Translation text must be a non-empty string');
     }
@@ -467,7 +459,7 @@ class CloudflareAiService {
     useExplicitOutputPrompt = false,
     additionalInstructions = '',
   ) {
-    // Validate required parameters
+
     if (!sourceLang) {
       throw new Error('Source language (sourceLang) is required');
     }
@@ -592,7 +584,7 @@ class CloudflareAiService {
 
       return normalizedTranslation;
     } catch (error) {
-      // Detect DNS and network failures for retry classification
+      // Nhận diện lỗi DNS và mạng để phân loại lỗi cần thử lại.
       const isDnsError =
         error.code === 'ENOTFOUND' ||
         error.code === 'EAI_AGAIN' ||
@@ -667,7 +659,6 @@ class CloudflareAiService {
         throw error;
       }
 
-      // Retry transient network, timeout, and server errors
       const statusCode = error.response?.status;
       const isServerError = statusCode >= 500 && statusCode < 600;
       const isRetryable = (
@@ -691,7 +682,7 @@ class CloudflareAiService {
           halfOpenProbe = false;
         }
         const retriesUsed = 3 - retries;
-        // For server errors (5xx), use longer exponential backoff
+        // Chờ lâu hơn theo cấp số nhân với lỗi máy chủ (5xx) để giảm tải khi dịch vụ gặp sự cố.
         const serverErrorMultiplier = isServerError ? 2 : 1;
         const exponentialDelay = error.retryAfterMs
           ?? baseDelay * Math.pow(2, retriesUsed) * serverErrorMultiplier;

@@ -55,7 +55,7 @@ export default function Cart() {
     loadNamespace('payment');
   }, [loadNamespace]);
 
-  // Cleanup throttle timers on unmount
+
   useEffect(() => {
     return () => {
       throttleTimers.current.forEach((timer) => clearTimeout(timer));
@@ -64,14 +64,14 @@ export default function Cart() {
   }, []);
 
   const handleUpdateQuantity = (laptopId: string, newQuantity: number) => {
-    // Prevent rapid updates (throttle to 300ms)
+
     if (throttleTimers.current.has(laptopId)) {
       return;
     }
 
     updateQuantity(laptopId, newQuantity);
 
-    // Set throttle timer for this product
+
     const timer = setTimeout(() => {
       throttleTimers.current.delete(laptopId);
     }, 300);

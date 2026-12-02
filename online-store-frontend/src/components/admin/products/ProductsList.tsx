@@ -109,7 +109,7 @@ export function ProductsList({ discountMode = false }: ProductsListProps) {
     latestRequestRef.current += 1;
   }, []);
 
-  // Socket.io real-time updates
+
   useEffect(() => {
     if (user) {
       joinAdminRoom({

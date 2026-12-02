@@ -101,7 +101,7 @@ function TranslateEditContent() {
     const description = translation.description.trim();
     const ctaText = translation.ctaText.trim();
 
-    // Only title is required; others are optional
+    // Chỉ bắt buộc tiêu đề; các trường còn lại là tùy chọn.
     if (!title) {
       toast.error(t('error_title_required', 'admin-banners') || 'Title is required');
       return;

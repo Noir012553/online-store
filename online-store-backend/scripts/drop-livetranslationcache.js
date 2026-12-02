@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /**
- * Phase 4 Task #11b: Drop old LiveTranslationCache table
- * 
- * PROCEDURE:
- * 1. Verify backup exists
- * 2. Check error rates in new schemas (< 1%)
- * 3. Drop old table
- * 4. Verify indexes in new tables
- * 5. Document completion
- * 
- * Usage: node scripts/drop-livetranslationcache.js
- * 
- * ⚠️  CONDITIONS MUST BE MET:
- *   - Error rate in new schemas < 1%
- *   - 2+ weeks production monitoring
- *   - Backup file exists
+ * Phase 4 Task #11b: Xóa LiveTranslationCache cũ.
+ *
+ * QUY TRÌNH:
+ * 1. Xác nhận bản sao lưu tồn tại
+ * 2. Kiểm tra tỷ lệ lỗi trong schema mới (< 1%)
+ * 3. Xóa bảng cũ
+ * 4. Xác nhận index trong các bảng mới
+ * 5. Ghi nhận hoàn tất
+ *
+ * Cách chạy: node scripts/drop-livetranslationcache.js
+ *
+ * ⚠️  PHẢI ĐÁP ỨNG CÁC ĐIỀU KIỆN:
+ *   - Tỷ lệ lỗi trong schema mới < 1%
+ *   - Đã theo dõi production ít nhất 2 tuần
+ *   - Tệp sao lưu tồn tại
  */
 
 const fs = require('fs');
@@ -45,28 +45,22 @@ class DropProcedure {
     console.log('╚════════════════════════════════════════════════════════════════╝\n');
 
     try {
-      // Step 1: Verify backup
       console.log('📦 STEP 1: Verify Backup Exists');
       await this.verifyBackup();
 
-      // Step 2: Connect to DB
       console.log('\n🔌 STEP 2: Connect to MongoDB');
       await mongoose.connect(process.env.MONGO_URI);
       console.log('✅ Connected\n');
 
-      // Step 3: Check error rates
       console.log('📊 STEP 3: Check Error Rates');
       await this.checkErrorRates();
 
-      // Step 4: Verify new schemas are healthy
       console.log('\n🏥 STEP 4: Verify New Schemas Health');
       await this.verifyNewSchemas();
 
-      // Step 5: Check conditions
       console.log('\n✋ STEP 5: Verify Conditions');
       this.verifyConditions();
 
-      // Step 6: Proceed with drop
       if (this.checks.canProceed) {
         console.log('\n⚠️  DROPPING OLD TABLE...');
         await this.dropOldTable();
@@ -75,11 +69,9 @@ class DropProcedure {
         process.exit(1);
       }
 
-      // Step 7: Verify drop
       console.log('\n🔍 STEP 7: Verify Drop Completed');
       await this.verifyDrop();
 
-      // Step 8: Document completion
       console.log('\n📝 STEP 8: Document Completion');
       this.documentCompletion();
 
@@ -152,7 +144,7 @@ class DropProcedure {
     console.log(`    - Errors: ${newUserErrors}`);
     console.log(`    - Error rate: ${newUserErrorRate.toFixed(2)}%`);
 
-    const threshold = 1; // 1% error rate threshold
+    const threshold = 1;
     if (newProdErrorRate <= threshold && newUserErrorRate <= threshold) {
       console.log(`\n  ✅ Error rates acceptable (< ${threshold}%)\n`);
       this.checks.errorRateOk = true;
@@ -162,7 +154,6 @@ class DropProcedure {
   }
 
   async verifyNewSchemas() {
-    // Check indexes exist
     const prodIndexes = await ProductCatalogTranslationCache.collection.getIndexes();
     const userIndexes = await UserContentTranslationCache.collection.getIndexes();
 
@@ -176,7 +167,6 @@ class DropProcedure {
       console.log(`    - ${idx}`);
     });
 
-    // Check TTL indexes exist
     const hasProdTTL = Object.keys(prodIndexes).some(idx => prodIndexes[idx].expireAfterSeconds);
     const hasUserTTL = Object.keys(userIndexes).some(idx => userIndexes[idx].expireAfterSeconds);
 
@@ -280,6 +270,5 @@ Status: ✅ PRODUCTION READY
   }
 }
 
-// Execute
 const procedure = new DropProcedure();
 procedure.run();

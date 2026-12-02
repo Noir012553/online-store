@@ -66,7 +66,7 @@ export function ShippingProviderSelector({
         const response = await shippingAPI.getProviders();
         if (response.providers && response.providers.length > 0) {
           setProviders(response.providers);
-          // Only set default provider on initial load (when activeProvider is empty)
+          // Chỉ chọn nhà vận chuyển mặc định khi khởi tạo và chưa có lựa chọn hiện tại, tránh ghi đè lựa chọn của người dùng.
           setActiveProvider((current) => {
             if (!current && response.providers[0]) {
               return response.providers[0].code;
@@ -87,7 +87,7 @@ export function ShippingProviderSelector({
     };
 
     loadProviders();
-    // Only load providers once on component mount
+
   }, [t]);
 
   useEffect(() => {

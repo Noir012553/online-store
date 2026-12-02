@@ -23,7 +23,7 @@ function DebugPage() {
         };
         setHeaderInfo(headers);
       } catch (error) {
-        // Silent fail
+
       } finally {
         setLoading(false);
       }
@@ -40,7 +40,7 @@ function DebugPage() {
     <div className="max-w-4xl mx-auto p-8">
       <h1 className="text-3xl font-bold mb-6">{t('debug_title', 'pages')}</h1>
 
-      {/* Environment Info */}
+
       <div className="mb-8 p-6 bg-blue-50 border border-blue-200 rounded-lg">
         <h2 className="text-xl font-semibold mb-4">{t('debug_environment', 'pages')}</h2>
         <table className="w-full text-sm">
@@ -69,7 +69,7 @@ function DebugPage() {
         </table>
       </div>
 
-      {/* Server Response Headers */}
+
       <div className="mb-8 p-6 bg-purple-50 border border-purple-200 rounded-lg">
         <h2 className="text-xl font-semibold mb-4">{t('debug_headers', 'pages')}</h2>
         {loading ? (
@@ -90,7 +90,7 @@ function DebugPage() {
         )}
       </div>
 
-      {/* Backend API Config */}
+
       <div className="mb-8 p-6 bg-yellow-50 border border-yellow-200 rounded-lg">
         <h2 className="text-xl font-semibold mb-4">{t('debug_backend_config', 'pages')}</h2>
         <table className="w-full text-sm">
@@ -103,7 +103,7 @@ function DebugPage() {
         </table>
       </div>
 
-      {/* Troubleshooting */}
+
       <div className="p-6 bg-red-50 border border-red-200 rounded-lg">
         <h2 className="text-xl font-semibold mb-4">{t('debug_troubleshooting', 'pages')}</h2>
         <ol className="list-decimal ml-6 space-y-2 text-sm">

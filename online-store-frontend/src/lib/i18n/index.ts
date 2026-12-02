@@ -1,4 +1,4 @@
-// Re-export i18n types and providers
+
 export {
   type Locale,
   type Namespace,

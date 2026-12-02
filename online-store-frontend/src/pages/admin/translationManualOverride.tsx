@@ -125,14 +125,14 @@ const TranslationManualOverride = () => {
         text: t('admin_override_success', 'admin-translation-override'),
       });
 
-      // Save to recent overrides
+
       const newRecent = [form, ...recentOverrides].slice(0, 5);
       setRecentOverrides(newRecent);
       try {
         localStorage.setItem('recentTranslationOverrides', JSON.stringify(newRecent));
       } catch {}
 
-      // Reset form
+
       setForm({
         entityId: '',
         entityType: 'product',

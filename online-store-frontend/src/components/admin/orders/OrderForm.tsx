@@ -57,7 +57,7 @@ export function OrderForm({ mode, orderId, onSuccess, onCancel }: OrderFormProps
   const [selectedProductId, setSelectedProductId] = useState('');
   const [selectedProductQty, setSelectedProductQty] = useState<number | string>(1);
 
-  // Fetch products for selection
+
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -76,7 +76,7 @@ export function OrderForm({ mode, orderId, onSuccess, onCancel }: OrderFormProps
     fetchProducts();
   }, [currency.code, locale, t]);
 
-  // Fetch order data for edit mode
+
   useEffect(() => {
     if (mode === 'edit' && orderId) {
       const fetchOrder = async () => {
@@ -301,7 +301,7 @@ export function OrderForm({ mode, orderId, onSuccess, onCancel }: OrderFormProps
       </div>
 
       <div className="space-y-6 rounded-lg border bg-white p-4 sm:p-6">
-        {/* Customer Info Section */}
+
         <div className="space-y-4">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <MapPin className="w-4 h-4 text-blue-600" />
@@ -364,7 +364,7 @@ export function OrderForm({ mode, orderId, onSuccess, onCancel }: OrderFormProps
           </div>
         </div>
 
-        {/* Products Section */}
+
         <div className="space-y-4">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <Package className="w-4 h-4 text-blue-600" />
@@ -578,7 +578,7 @@ export function OrderForm({ mode, orderId, onSuccess, onCancel }: OrderFormProps
           </div>
         )}
 
-        {/* Action Buttons */}
+
         <div className="flex flex-col gap-3 pt-6 sm:flex-row border-t">
           <Button
             onClick={handleSubmit}

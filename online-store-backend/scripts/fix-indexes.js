@@ -1,5 +1,5 @@
 /**
- * Fix MongoDB indexes - Drop all indexes and rebuild
+ * Sửa index MongoDB bằng cách xóa rồi tạo lại tất cả index.
  * Dùng để khắc phục E11000 duplicate key errors
  * 
  * Sử dụng: node scripts/fix-indexes.js
@@ -14,13 +14,10 @@ async function fixIndexes() {
     try {
         await mongoose.connect(MONGO_URI);
 
-        // Get User model
         const User = require('../src/models/User');
 
-        // Drop all indexes on User collection
         await User.collection.dropIndexes();
 
-        // Recreate indexes (Mongoose will create them automatically on next operation)
         await User.syncIndexes();
 
         process.exit(0);

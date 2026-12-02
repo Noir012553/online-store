@@ -38,7 +38,7 @@ export default function TermsOfService() {
 
   return (
     <div>
-      {/* Hero Section */}
+
       <section className="bg-gradient-to-r from-red-600 to-red-800 py-16">
         <div className="container mx-auto px-4">
           <div className="flex items-center gap-4 mb-4">
@@ -51,7 +51,7 @@ export default function TermsOfService() {
         </div>
       </section>
 
-      {/* Content Section */}
+
       <section className="container mx-auto px-4 py-16">
         <div className="max-w-4xl mx-auto">
           <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-8 rounded">
@@ -82,7 +82,7 @@ export default function TermsOfService() {
             </div>
           ))}
 
-          {/* Contact Section */}
+
           <div className="mt-16 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg p-8">
             <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <AlertCircle className="w-6 h-6 text-red-500" />

@@ -1,14 +1,3 @@
-/**
- * Step 2: Shipping Options - Checkout Flow
- * 
- * Quy trình:
- * 1. Khách hàng nhập địa chỉ (Tỉnh -> Quận -> Phường)
- * 2. Hệ thống gửi thông tin tới GHN API (không validate)
- * 3. GHN trả về danh sách nhà vận chuyển và dịch vụ
- * 4. Khách hàng chọn nhà vận chuyển + dịch vụ
- * 5. Lưu lựa chọn vào context
- */
-
 import { useState, useEffect, useMemo } from 'react';
 import { useCheckout } from '../../context/CheckoutContext';
 import { useCart } from '../../lib/context/CartContext';
@@ -73,7 +62,7 @@ export function Step2ShippingOptions() {
     formData.selectedShipping || null
   );
 
-  // Load provinces on mount
+
   useEffect(() => {
     const loadProvinces = async () => {
       try {
@@ -90,7 +79,7 @@ export function Step2ShippingOptions() {
     loadProvinces();
   }, [t]);
 
-  // Load districts when province changes
+
   useEffect(() => {
     if (!selectedProvinceId) {
       setDistricts([]);
@@ -112,7 +101,7 @@ export function Step2ShippingOptions() {
     loadDistricts();
   }, [selectedProvinceId, t]);
 
-  // Load wards when district changes
+
   useEffect(() => {
     if (!selectedDistrictId) {
       setWards([]);
@@ -173,7 +162,7 @@ export function Step2ShippingOptions() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate address
+
     if (!localShippingAddress.address) {
       setError(t('error_validate_address', 'checkout'));
       return;
@@ -184,32 +173,32 @@ export function Step2ShippingOptions() {
       return;
     }
 
-    // Validate shipping service selection
+
     if (!selectedService) {
       setError(t('error_validate_shipping', 'checkout'));
       return;
     }
 
-    // All validations passed, save to context and move to next step
+
     setFormData({
       shippingAddress: localShippingAddress,
       selectedShipping: selectedService,
     });
 
     setError(null);
-    // Move to next step directly since we've already validated locally
+
     setCurrentStepDirect(3);
     toast.success(t('shipping_info_saved', 'checkout'));
   };
 
   return (
     <div className="space-y-6 py-8">
-      {/* Step 1: Địa chỉ giao hàng */}
+
       <div className="rounded-lg border border-gray-200 bg-white shadow-sm p-8">
         <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('shipping_address_title', 'checkout')}</h2>
 
         <form className="space-y-6">
-          {/* Họ tên, SĐT, Địa chỉ chi tiết */}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <Label htmlFor="address-name" className="text-base font-medium mb-2 block">
@@ -270,9 +259,9 @@ export function Step2ShippingOptions() {
             </div>
           </div>
 
-          {/* Tỉnh/Thành, Quận/Huyện, Phường/Xã */}
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Province */}
+
             <div>
               <Label htmlFor="province" className="text-base font-medium mb-2 block">
                 {t('province_label')} <span className="text-red-500">*</span>
@@ -296,7 +285,7 @@ export function Step2ShippingOptions() {
               </select>
             </div>
 
-            {/* District */}
+
             <div>
               <Label htmlFor="district" className="text-base font-medium mb-2 block">
                 {t('district_label')} <span className="text-red-500">*</span>
@@ -320,7 +309,7 @@ export function Step2ShippingOptions() {
               </select>
             </div>
 
-            {/* Ward */}
+
             <div>
               <Label htmlFor="ward" className="text-base font-medium mb-2 block">
                 {t('ward_label')} <span className="text-red-500">*</span>
@@ -347,7 +336,7 @@ export function Step2ShippingOptions() {
         </form>
       </div>
 
-      {/* Step 2: Nhà vận chuyển & Dịch vụ */}
+
       {selectedDistrictId && localShippingAddress.wardCode && (
         <div className="rounded-lg border border-gray-200 bg-white shadow-sm p-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">
@@ -369,14 +358,14 @@ export function Step2ShippingOptions() {
         </div>
       )}
 
-      {/* Error Message */}
+
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
           <p className="text-red-700 text-sm font-medium">{error}</p>
         </div>
       )}
 
-      {/* Navigation Buttons */}
+
       <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-between">
         <Button type="button" onClick={goBack} variant="outline" className="min-h-11 w-full whitespace-normal px-4 py-3 text-center leading-tight sm:w-auto sm:px-8">
           {t('back')}

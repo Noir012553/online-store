@@ -38,7 +38,7 @@ export function ProductCard({ laptop, eagerImage = false, onQuickViewToggle }: P
   const [showQuickView, setShowQuickView] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
 
-  // Convert backend product to frontend Laptop format
+
   const convertedLaptop: Laptop = useMemo(() => {
     const categoryObj = laptop.category && typeof laptop.category === 'object' ? laptop.category : null;
     const categoryId = categoryObj ? (categoryObj._id ?? categoryObj.id) : (typeof laptop.category === 'string' ? laptop.category : undefined);
@@ -85,7 +85,7 @@ export function ProductCard({ laptop, eagerImage = false, onQuickViewToggle }: P
     e.preventDefault();
     e.stopPropagation();
 
-    // Prevent multiple rapid clicks
+    // Ngăn thao tác trùng lặp do nhấn liên tiếp.
     if (isAddingToCart || !convertedLaptop.inStock) return;
 
     setIsAddingToCart(true);

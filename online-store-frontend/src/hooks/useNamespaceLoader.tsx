@@ -2,12 +2,8 @@ import { useEffect } from 'react';
 import { useLanguage, type Namespace } from '../lib/i18n';
 
 /**
- * Auto-load specific namespace when component mounts
- * Implements Phase 3 Task #9: Namespace fragmentation (route-based)
+ * Tự tải namespace được chỉ định khi component được gắn vào cây giao diện.
  *
- * Example usage:
- *   useNamespaceLoader('admin');  // Load admin namespace
- *   useNamespaceLoader(['checkout', 'products']);  // Load multiple
  */
 export function useNamespaceLoader(namespaces: Namespace | Namespace[]) {
   const { loadNamespace } = useLanguage();
@@ -15,7 +11,7 @@ export function useNamespaceLoader(namespaces: Namespace | Namespace[]) {
   useEffect(() => {
     const namespacesToLoad = Array.isArray(namespaces) ? namespaces : [namespaces];
 
-    // Load each namespace in parallel
+
     namespacesToLoad.forEach((ns) => {
       loadNamespace(ns);
     });

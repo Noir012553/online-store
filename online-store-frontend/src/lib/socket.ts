@@ -4,11 +4,12 @@ import { getBackendOrigin } from '../config';
 let socket: Socket | null = null;
 let isConnecting = false;
 
-// Store callbacks for each event - Map<eventName, Set<callback>>
-// This allows us to manage listeners and prevent duplicates
+
+// Lưu callback theo sự kiện để quản lý listener và tránh đăng ký trùng.
 const eventCallbacks = new Map<string, Set<Function>>();
 
-// Events that have been attached to socket (to prevent re-attaching)
+
+// Ghi lại event đã gắn listener để không đăng ký listener socket trùng lặp.
 const attachedEvents = new Set<string>();
 
 const getSocketURL = (): string => {
@@ -27,11 +28,8 @@ const getSocketURL = (): string => {
   return getBackendOrigin();
 };
 
-/**
- * Initialize Socket.io connection
- */
 export const initSocket = (): Socket => {
-  // If socket exists and is connected or currently connecting, return it
+  // Dùng lại socket hiện tại nếu đã kết nối hoặc đang kết nối.
   if (socket && (socket.connected || isConnecting)) {
     return socket;
   }
@@ -41,47 +39,39 @@ export const initSocket = (): Socket => {
   isConnecting = true;
 
   socket = io(socketURL, {
-    // Socket.io configuration for cross-origin connection to backend
-    // Use both websocket and polling for better compatibility with Cloudflare Tunnel
+    // Dùng cả websocket và polling để tăng khả năng tương thích với Cloudflare Tunnel.
     transports: ['websocket', 'polling'],
 
-    // Reconnection settings
     reconnection: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
     reconnectionAttempts: 5,
 
-    // Default path for Socket.io
     path: '/socket.io/',
-
-    // Additional options for reliability
     autoConnect: true,
     forceNew: false,
   });
 
   socket.on('connect', () => {
     isConnecting = false;
-    // Connection successful - Socket.io auto-reconnects on failures
+
   });
 
   socket.on('disconnect', (reason) => {
-    // Auto reconnect is handled by socket.io
+
   });
 
   socket.on('connect_error', (error: any) => {
-    // Connection error - socket.io handles auto-reconnect
+
   });
 
   socket.on('error', (error: any) => {
-    // Socket error - socket.io handles auto-reconnect
+
   });
 
   return socket;
 };
 
-/**
- * Get current socket instance
- */
 export const getSocket = (): Socket | null => {
   if (!socket) {
     return initSocket();
@@ -90,13 +80,11 @@ export const getSocket = (): Socket | null => {
 };
 
 /**
- * Attach socket listener for an event
- * This is called ONCE per event to set up the socket.on() handler
- * The handler will then call all registered callbacks for that event
+ * Mỗi event chỉ có một listener socket; listener này phân phối dữ liệu cho các callback đã đăng ký.
  */
 const attachSocketListener = (eventName: string) => {
   if (attachedEvents.has(eventName)) {
-    return; // Already attached
+    return;
   }
 
   const s = getSocket();
@@ -104,9 +92,9 @@ const attachSocketListener = (eventName: string) => {
     return;
   }
 
-  // Attach ONCE to socket
+
   s.on(eventName, (data) => {
-    // Call all registered callbacks for this event
+
     const callbacks = eventCallbacks.get(eventName);
     if (callbacks) {
       callbacks.forEach(callback => {
@@ -124,11 +112,6 @@ const attachSocketListener = (eventName: string) => {
   attachedEvents.add(eventName);
 };
 
-/**
- * Register a callback for an event
- * @param eventName Event name
- * @param callback Callback function
- */
 const addEventCallback = (eventName: string, callback: Function) => {
   if (!eventCallbacks.has(eventName)) {
     eventCallbacks.set(eventName, new Set());
@@ -146,9 +129,9 @@ const addEventCallback = (eventName: string, callback: Function) => {
 };
 
 /**
- * Remove a callback for an event
- * @param eventName Event name
- * @param callback Callback function (if null, removes all)
+ * Gỡ callback khỏi một sự kiện.
+ * @param eventName - Tên sự kiện
+ * @param callback - Hàm callback; nếu bỏ trống thì xóa tất cả
  */
 const removeEventCallback = (eventName: string, callback?: Function) => {
   if (!eventCallbacks.has(eventName)) {
@@ -163,23 +146,20 @@ const removeEventCallback = (eventName: string, callback?: Function) => {
     callbacks.clear();
   }
 
-  // If no more callbacks for this event, detach socket listener and mark as unattached
+  // Khi sự kiện không còn callback, gỡ listener khỏi socket để có thể đăng ký lại sau này.
   if (callbacks.size === 0 && socket && attachedEvents.has(eventName)) {
     socket.off(eventName);
     attachedEvents.delete(eventName);
   }
 };
 
-/**
- * Join admin room
- */
 export const joinAdminRoom = (userData?: { userId: string; role?: string }) => {
   const s = getSocket();
   if (s) {
     if (s.connected) {
       s.emit('join-admin', userData || {});
     } else {
-      // Wait for connection before joining
+      // Chờ kết nối hoàn tất trước khi tham gia room.
       s.once('connect', () => {
         s.emit('join-admin', userData || {});
       });
@@ -187,9 +167,6 @@ export const joinAdminRoom = (userData?: { userId: string; role?: string }) => {
   }
 };
 
-/**
- * Leave admin room
- */
 export const leaveAdminRoom = () => {
   const s = getSocket();
   if (s && s.connected) {
@@ -207,161 +184,119 @@ export interface PaymentSuccessEvent {
   timestamp: string;
 }
 
-/**
- * Subscribe to payment success events
- */
+
 export const onPaymentSuccess = (callback: (data: PaymentSuccessEvent) => void) =>
   addEventCallback('payment-success', callback);
 
-/**
- * Subscribe to order updated events
- */
+
 export const onOrderUpdated = (callback: (data: any) => void) =>
   addEventCallback('order-updated', callback);
 
-/**
- * Subscribe to order created events
- */
+
 export const onOrderCreated = (callback: (data: any) => void) => {
   addEventCallback('order-created', callback);
 };
 
-/**
- * Subscribe to customer created events
- */
+
 export const onCustomerCreated = (callback: (data: any) => void) => {
   addEventCallback('customer-created', callback);
 };
 
-/**
- * Subscribe to customer updated events
- */
+
 export const onCustomerUpdated = (callback: (data: any) => void) => {
   addEventCallback('customer-updated', callback);
 };
 
-/**
- * Subscribe to product created events
- */
+
 export const onProductCreated = (callback: (data: any) => void) => {
   addEventCallback('product-created', callback);
 };
 
-/**
- * Subscribe to product updated events
- */
+
 export const onProductUpdated = (callback: (data: any) => void) => {
   addEventCallback('product-updated', callback);
 };
 
-/**
- * Subscribe to customer deleted events
- */
+
 export const onCustomerDeleted = (callback: (data: any) => void) => {
   addEventCallback('customer-deleted', callback);
 };
 
-/**
- * Subscribe to customer restored events
- */
+
 export const onCustomerRestored = (callback: (data: any) => void) => {
   addEventCallback('customer-restored', callback);
 };
 
-/**
- * Subscribe to product deleted events
- */
+
 export const onProductDeleted = (callback: (data: any) => void) => {
   addEventCallback('product-deleted', callback);
 };
 
-/**
- * Subscribe to product restored events
- */
+
 export const onProductRestored = (callback: (data: any) => void) => {
   addEventCallback('product-restored', callback);
 };
 
-/**
- * Subscribe to order deleted events
- */
+
 export const onOrderDeleted = (callback: (data: any) => void) => {
   addEventCallback('order-deleted', callback);
 };
 
-/**
- * Subscribe to order restored events
- */
+
 export const onOrderRestored = (callback: (data: any) => void) => {
   addEventCallback('order-restored', callback);
 };
 
-/**
- * Subscribe to coupon created events
- */
+
 export const onCouponCreated = (callback: (data: any) => void) => {
   addEventCallback('coupon-created', callback);
 };
 
-/**
- * Subscribe to banner created events
- */
+
 export const onBannerCreated = (callback: (data: any) => void) => {
   addEventCallback('banner-created', callback);
 };
 
-/**
- * Subscribe to coupon updated events
- */
+
 export const onCouponUpdated = (callback: (data: any) => void) => {
   addEventCallback('coupon-updated', callback);
 };
 
-/**
- * Subscribe to banner updated events
- */
+
 export const onBannerUpdated = (callback: (data: any) => void) => {
   addEventCallback('banner-updated', callback);
 };
 
-/**
- * Subscribe to coupon deleted events
- */
+
 export const onCouponDeleted = (callback: (data: any) => void) => {
   addEventCallback('coupon-deleted', callback);
 };
 
-/**
- * Subscribe to banner deleted events
- */
+
 export const onBannerDeleted = (callback: (data: any) => void) => {
   addEventCallback('banner-deleted', callback);
 };
 
-/**
- * Subscribe to coupon restored events
- */
+
 export const onCouponRestored = (callback: (data: any) => void) => {
   addEventCallback('coupon-restored', callback);
 };
 
-/**
- * Subscribe to banner restored events
- */
+
 export const onBannerRestored = (callback: (data: any) => void) => {
   addEventCallback('banner-restored', callback);
 };
 
 /**
- * Unsubscribe from an event
- * Removes ALL callbacks for that event
+ * Hủy đăng ký sự kiện.
+ * Xóa tất cả callback của sự kiện đó.
  */
 export const offEvent = (eventName: string, callback?: Function) => {
   removeEventCallback(eventName, callback);
 };
 
 /**
- * Disconnect socket
+ * Ngắt kết nối socket.
  */
 export const disconnectSocket = () => {
   if (socket?.connected) {

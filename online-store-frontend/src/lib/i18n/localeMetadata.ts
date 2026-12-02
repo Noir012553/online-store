@@ -1,6 +1,6 @@
 /**
- * Single Source of Truth (SSOT) for locale configuration
- * All language-related configs derived from this metadata
+ * Nguồn dữ liệu chuẩn duy nhất (SSOT) cho cấu hình locale.
+ * Mọi cấu hình ngôn ngữ đều được suy ra từ metadata này.
  */
 
 export type Locale = 'vi' | 'en' | 'pt' | 'fr' | 'de' | 'it' | 'es' | 'nl' | 'sv';
@@ -49,7 +49,7 @@ export const LOCALE_METADATA: Record<Locale, LocaleMetadata> = {
   },
 };
 
-// Derive all configs from base metadata
+
 export const SUPPORTED_LOCALES: Locale[] = Object.keys(LOCALE_METADATA) as Locale[];
 
 export const AVAILABLE_LOCALES: Record<Locale, { labelKey: string }> = Object.fromEntries(

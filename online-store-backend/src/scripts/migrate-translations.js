@@ -1,19 +1,19 @@
 /**
- * Phase 2: Data Migration Script
- * 
- * Mục đích: Gom dữ liệu từ bảng cũ (LiveTranslationCache - 1 dòng/spec)
- *          sang bảng mới (ProductCatalogTranslationCache - gom tất cả specs thành 1 dòng)
- * 
- * Logic:
- * 1. Tìm tất cả entries từ LiveTranslationCache
- * 2. Group by entityId + targetLang + entityType
- * 3. Aggregate specs
- * 4. Ghi vào ProductCatalogTranslationCache & UserContentTranslationCache
- * 
- * Safety:
- * - Không xóa dữ liệu cũ (Phase 4 mới xóa)
- * - Upsert (không overwrite nếu đã có)
- * - Log từng batch để track progress
+ * Phase 2: Di chuyển dữ liệu.
+ *
+ * Mục đích: Gom dữ liệu từ LiveTranslationCache (mỗi spec một dòng)
+ *          sang ProductCatalogTranslationCache (tất cả spec trong một dòng).
+ *
+ * Quy trình:
+ * 1. Tìm các bản ghi trong LiveTranslationCache
+ * 2. Nhóm theo entityId + targetLang + entityType
+ * 3. Tổng hợp các spec
+ * 4. Ghi vào ProductCatalogTranslationCache và UserContentTranslationCache
+ *
+ * An toàn:
+ * - Không xóa dữ liệu cũ (chỉ xóa ở Phase 4)
+ * - Dùng upsert để không ghi đè bản ghi đã có
+ * - Ghi log theo từng lô để theo dõi tiến độ
  */
 
 require('dotenv').config();
@@ -58,7 +58,6 @@ const getSnapshotHash = (snapshot) => crypto
   .update(JSON.stringify(snapshot))
   .digest('hex');
 
-// Load specKeyTranslations
 let specKeyTranslations = {};
 const specKeyPath = path.join(__dirname, '../data/specKeyTranslations.json');
 if (fs.existsSync(specKeyPath)) {
@@ -80,12 +79,12 @@ class MigrationService {
   }
 
   /**
-   * Aggregate product specs từ multiple rows thành 1 document
-   * OLD: [
+   * Gom spec sản phẩm từ nhiều dòng thành một tài liệu.
+   * Cũ: [
    *   { entityId: "prod_123", entityType: "product_spec", specKey: "RAM", translatedText: "16GB" },
    *   { entityId: "prod_123", entityType: "product_spec", specKey: "Storage", translatedText: "512GB" }
    * ]
-   * NEW: {
+   * Mới: {
    *   entityId: "prod_123",
    *   specs: { "RAM": "16GB", "Storage": "512GB" }
    * }
@@ -216,7 +215,7 @@ class MigrationService {
   }
 
   /**
-   * Migrate user content (reviews, comments)
+   * Di chuyển bản dịch nội dung người dùng (đánh giá, bình luận).
    */
   async migrateUserContentTranslations() {
     console.log(`\n${CLI_SYMBOLS.speech} Migrating User Content Translations...`);
@@ -234,20 +233,20 @@ class MigrationService {
         const batch = userContentDocs.slice(i, i + BATCH_SIZE);
         
         const operations = batch.map(doc => {
-          // Map old entityType to new schema
+          // Ánh xạ entityType cũ sang schema mới.
           let newEntityType = doc.entityType;
           if (doc.entityType === 'review_name' || doc.entityType === 'review_comment') {
             newEntityType = 'review';
           } else if (doc.entityType === 'comment') {
             newEntityType = 'comment';
           } else if (doc.entityType === 'generic') {
-            newEntityType = 'generic';  // Keep as-is
+            newEntityType = 'generic';  // Giữ nguyên giá trị.
           }
 
           return {
             updateOne: {
               filter: {
-                entityId: doc.entityId || 'generic_' + doc.hashKey,  // Use hashKey as fallback for generic
+                entityId: doc.entityId || 'generic_' + doc.hashKey,  // Dùng hashKey làm giá trị dự phòng cho generic.
                 entityType: newEntityType,
                 targetLang: doc.targetLang,
               },
@@ -287,29 +286,25 @@ class MigrationService {
   }
 
   /**
-   * Verify migration integrity
+   * Xác minh tính toàn vẹn sau khi di chuyển dữ liệu.
    */
   async verifyMigration(productEntries) {
     console.log(`\n${CLI_SYMBOLS.search} Verifying Migration...`);
 
     try {
-      // Count old schema
       const oldCount = await LiveTranslationCache.countDocuments();
       console.log(`  OLD schema count: ${oldCount}`);
 
-      // Count new schema
       const productCount = await ProductCatalogTranslationCache.countDocuments();
       const userContentCount = await UserContentTranslationCache.countDocuments();
       console.log(`  NEW schema count: ${productCount + userContentCount} (products: ${productCount}, user-content: ${userContentCount})`);
 
-      // Sample verification: check if aggregation worked
       const sampleProduct = await ProductCatalogTranslationCache.findOne().lean();
       if (sampleProduct) {
         const specsCount = Object.keys(sampleProduct.specs || {}).length;
         console.log(`  ${CLI_SYMBOLS.success} Sample product aggregation: specs=${specsCount}`);
       }
 
-      // Check for any failed records
       const failedRecords = await ProductCatalogTranslationCache.countDocuments({
         status: { $ne: 'success' }
       });
@@ -378,7 +373,7 @@ class MigrationService {
   }
 
   /**
-   * Run full migration
+   * Thực hiện toàn bộ quy trình di chuyển dữ liệu.
    */
   async run({ verifyOnly = false } = {}) {
     this.stats.startTime = new Date();
@@ -430,7 +425,6 @@ class MigrationService {
   }
 }
 
-// Main
 async function main() {
   try {
     console.log(`${CLI_SYMBOLS.antenna} Connecting to MongoDB...`);

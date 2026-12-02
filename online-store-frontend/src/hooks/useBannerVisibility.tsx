@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 interface UseBannerVisibilityProps {
   heroSelector: string;
   footerSelector: string;
-  triggerThreshold?: number; // percentage of element that needs to be visible to hide banners (0-1)
+  triggerThreshold?: number; // Tỷ lệ phần tử cần xuất hiện trong vùng nhìn thấy để ẩn banner (từ 0 đến 1).
 }
 
 export function useBannerVisibility({
   heroSelector,
   footerSelector,
-  triggerThreshold = 0.3, // Default: 30% of element visible
+  triggerThreshold = 0.3,
 }: UseBannerVisibilityProps) {
   const [isBannerVisible, setIsBannerVisible] = useState(true);
 

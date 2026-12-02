@@ -150,7 +150,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
   const [brands, setBrands] = useState<string[]>([]);
   const [hasRestoredFilters, setHasRestoredFilters] = useState(false);
 
-  // Restore filters from localStorage so F5 keeps the selected state
+  // Khôi phục bộ lọc từ localStorage để giữ lựa chọn sau khi tải lại trang.
   useEffect(() => {
     if (!categoryId || typeof window === 'undefined') return;
 
@@ -169,7 +169,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
         }
       }
     } catch (err) {
-      // Ignore invalid saved state and fall back to defaults
+      // Bỏ qua trạng thái đã lưu không hợp lệ để dùng giá trị mặc định.
     }
 
     setFilters(getDefaultFilters());
@@ -228,7 +228,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
     };
   }, [categoryId, currencyCode, hasRestoredFilters, loadedListingKey, locale]);
 
-  // Extract stats and brands from products
+
   useEffect(() => {
     if (allProducts.length === 0) return;
 
@@ -418,10 +418,10 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
-      {/* Left sidebar: Filters */}
+
       <aside className="w-full lg:w-64 shrink-0">
         <div className="bg-card border rounded-lg overflow-hidden">
-          {/* Filter header with clear button */}
+
           <div className="px-4 py-3 border-b bg-card flex items-center justify-between">
             <h3 className="text-sm font-semibold text-gray-900">{t('filter_title', 'products')}</h3>
             {hasActiveFilters && (
@@ -437,7 +437,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
           </div>
 
           <Accordion type="multiple" defaultValue={[]} className="w-full">
-            {/* Price Range Filter */}
+
             {sliderMax > sliderMin && (
               <AccordionItem value="price">
                 <AccordionTrigger className="px-4 text-sm font-semibold">
@@ -468,7 +468,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
               </AccordionItem>
             )}
 
-            {/* Product Discount Filter */}
+
             {discountStats.maxDiscount > discountStats.minDiscount && (
               <AccordionItem value="discount">
                 <AccordionTrigger className="px-4 text-sm font-semibold">
@@ -499,7 +499,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
               </AccordionItem>
             )}
 
-            {/* Highlight Filters */}
+
             <AccordionItem value="highlights">
               <AccordionTrigger className="px-4 text-sm font-semibold">
                 {t('filter_highlights_title', 'products')}
@@ -549,7 +549,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
               </AccordionContent>
             </AccordionItem>
 
-            {/* Rating Range Filter */}
+
             <AccordionItem value="rating">
               <AccordionTrigger className="px-4 text-sm font-semibold">
                 {t('filter_rating_range', 'products')}
@@ -579,7 +579,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
             </AccordionItem>
 
 
-            {/* Brand Filter */}
+
             {Array.isArray(brands) && brands.length > 0 && (
               <AccordionItem value="brands">
                 <AccordionTrigger className="px-4 text-sm font-semibold">
@@ -610,7 +610,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
               </AccordionItem>
             )}
 
-            {/* Stock Status Filter */}
+
             <AccordionItem value="stock">
               <AccordionTrigger className="px-4 text-sm font-semibold">
                 {t('filter_status_title', 'products')}
@@ -650,9 +650,9 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
         </div>
       </aside>
 
-      {/* Right content: Products */}
+
       <div className="flex-1 min-w-0">
-        {/* Top bar: Sort and info */}
+
         <div className="flex items-center justify-between mb-4">
           <p className="text-sm text-gray-600">
             {isLoading ? t('filter_loading_wait', 'products') : `${sortedProducts.length} ${t('filter_items_count', 'products')}`}
@@ -666,7 +666,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
           </select>
         </div>
 
-        {/* Active filters badges */}
+
         {hasActiveFilters && (
           <div className="flex flex-wrap gap-2 mb-4">
             {filters.brands.map((brand) => (
@@ -736,7 +736,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
           </div>
         )}
 
-        {/* Products grid */}
+
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -765,7 +765,7 @@ export function CategoryProductsList({ categoryId, categoryName }: CategoryProdu
               )}
             </div>
 
-            {/* Pagination */}
+
             {totalPages > 1 && (
               <div className="mt-8 flex flex-wrap items-center justify-center gap-1">
                 <Button

@@ -29,8 +29,8 @@ export const ProtectedAdminPage: React.FC<ProtectedAdminPageProps> = ({
   const { isAdmin, isSuperAdmin, can, isInitialized, user } = useAuth();
   const router = useRouter();
 
-  // Signed-out visitors are redirected by the admin layout. Access Denied is
-  // only for users who are signed in but lack the required role.
+
+
   useEffect(() => {
     if (!isInitialized || user) return;
     if (router.pathname.startsWith('/login')) return;
@@ -66,13 +66,13 @@ export const ProtectedAdminPage: React.FC<ProtectedAdminPageProps> = ({
 
 
   if (!isInitialized || !user) {
-    // Signed-out: redirect effect above sends the user to /login. Render
-    // nothing meanwhile to avoid flashing Access Denied during logout.
+
+
     return null;
   }
 
   if (!hasPermission) {
-    // Signed-in but lacking the role: explain instead of silently redirecting.
+    // Người đã đăng nhập nhưng thiếu vai trò cần thiết sẽ nhận thông báo rõ ràng thay vì bị chuyển hướng im lặng.
     return <PermissionDenied feature={featureName} />;
   }
 

@@ -106,7 +106,7 @@ const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, l
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-      {/* Order Header */}
+
       <div
         role="button"
         tabIndex={0}
@@ -165,10 +165,10 @@ const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, l
         </div>
       </div>
 
-      {/* Order Details (Expanded) - Only rendered when expanded */}
+
       {isExpanded && (
         <div className="border-t border-gray-200 p-4 sm:p-6 bg-white space-y-6">
-          {/* Order Items */}
+
           <div>
             <h4 className="font-semibold text-gray-900 mb-3">{t('products_title', 'orders')}</h4>
             <div className="space-y-2">
@@ -178,7 +178,7 @@ const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, l
             </div>
           </div>
 
-          {/* Pricing Details */}
+
           <div>
             <h4 className="font-semibold text-gray-900 mb-3">{t('price_details_title', 'orders')}</h4>
             <div className="bg-white rounded border border-gray-200 overflow-hidden">
@@ -207,9 +207,9 @@ const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, l
             </div>
           </div>
 
-          {/* Payment & Shipping Info */}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Payment Info */}
+
             <div>
               <h4 className="font-semibold text-gray-900 mb-2 text-sm">{t('payment_info_title', 'orders')}</h4>
               <div className="bg-white rounded border border-gray-200 p-3 space-y-2 text-sm">
@@ -232,7 +232,7 @@ const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, l
               </div>
             </div>
 
-            {/* Shipping Info */}
+
             <div>
               <h4 className="font-semibold text-gray-900 mb-2 text-sm">{t('shipping_info_title', 'orders')}</h4>
               <div className="bg-white rounded border border-gray-200 p-3 space-y-2 text-sm">
@@ -256,11 +256,11 @@ const OrderCard = ({ order, currencyCode, isExpanded, onToggle, onViewDetails, l
             </div>
           </div>
 
-          {/* Actions */}
+
           <div className="flex gap-3 pt-4 border-t border-gray-200">
             <Button
               onClick={(e) => {
-                e.stopPropagation(); // Prevent toggle when clicking button
+                e.stopPropagation();
                 onViewDetails(order._id);
               }}
               className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2 h-10"
@@ -286,7 +286,7 @@ export default function MyOrders() {
   const [error, setError] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(newOrder as string || null);
 
-  // Helper functions with translations
+
   const getDeliveryStatusBadgeColor = (isDelivered: boolean) => {
     if (isDelivered) return 'bg-green-100 text-green-800';
     return 'bg-blue-100 text-blue-800';
@@ -325,7 +325,7 @@ export default function MyOrders() {
     loadNamespace('orders');
   }, [loadNamespace, locale]);
 
-  // Memoized fetchOrders with useCallback - include locale in dependency
+
   const fetchOrders = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -344,7 +344,7 @@ export default function MyOrders() {
     }
   }, [locale, currencyCode, t]);
 
-  // Initial load
+
   useEffect(() => {
     if (!isInitialized) return;
     if (!user) {
@@ -355,33 +355,33 @@ export default function MyOrders() {
     fetchOrders();
   }, [isInitialized, user, router, fetchOrders, locale]);
 
-  // Socket.io realtime updates - optimized with useCallback
+
   useEffect(() => {
-    if (!isInitialized || !user) return; // Don't set up socket listeners if not authenticated
+    if (!isInitialized || !user) return;
 
     const handlePaymentSuccess = () => {
-      // Auto-refresh orders when payment succeeds
+
       fetchOrders();
       toast.success(t('toast_order_paid', 'orders'));
     };
 
     const handleOrderUpdated = () => {
-      // Auto-refresh orders when order is updated
+
       fetchOrders();
     };
 
-    // Register listeners
+
     onPaymentSuccess(handlePaymentSuccess);
     onOrderUpdated(handleOrderUpdated);
 
-    // Cleanup on unmount or user change
+
     return () => {
       offEvent('payment-success', handlePaymentSuccess);
       offEvent('order-updated', handleOrderUpdated);
     };
   }, [user, fetchOrders, locale, t]);
 
-  // Auto-refresh when page regains focus - optimized
+
   useEffect(() => {
     const handleFocus = () => {
       fetchOrders();

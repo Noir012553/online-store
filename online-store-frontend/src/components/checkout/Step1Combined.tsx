@@ -1,7 +1,4 @@
-/**
- * Step 1: Combined Address & Shipping Options
- * Combines customer info + address + shipping provider selection into one step
- */
+
 
 import { useState, useEffect, useMemo } from 'react';
 import { useCheckout } from '../../context/CheckoutContext';
@@ -75,7 +72,7 @@ export function Step1Combined() {
     formData.selectedShipping || null
   );
 
-  // Load provinces on mount
+
   useEffect(() => {
     const loadProvinces = async () => {
       try {
@@ -92,7 +89,7 @@ export function Step1Combined() {
     loadProvinces();
   }, [t]);
 
-  // Load districts when province changes
+
   useEffect(() => {
     if (!selectedProvinceId) {
       setDistricts([]);
@@ -114,7 +111,7 @@ export function Step1Combined() {
     loadDistricts();
   }, [selectedProvinceId, t]);
 
-  // Load wards when district changes
+
   useEffect(() => {
     if (!selectedDistrictId) {
       setWards([]);
@@ -175,13 +172,13 @@ export function Step1Combined() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate customer info
+
     if (!formData.name || !formData.phone) {
       setError(t('validation_name_phone_required'));
       return;
     }
 
-    // Validate address
+
     if (!localShippingAddress.address) {
       setError(t('validation_address_required'));
       return;
@@ -192,13 +189,13 @@ export function Step1Combined() {
       return;
     }
 
-    // Validate shipping service selection
+
     if (!selectedService) {
       setError(t('validation_shipping_service_required'));
       return;
     }
 
-    // All validations passed, save to context and move to next step
+
     setFormData({
       shippingAddress: {
         ...localShippingAddress,
@@ -215,7 +212,7 @@ export function Step1Combined() {
 
   return (
     <div className="space-y-6 py-8">
-      {/* Step 1.1: Customer Info */}
+
       <div className="rounded-lg border border-gray-200 bg-white shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <User className="w-6 h-6 text-blue-600" />
@@ -285,7 +282,7 @@ export function Step1Combined() {
         </form>
       </div>
 
-      {/* Step 1.2: Shipping Address */}
+
       <div className="rounded-lg border border-gray-200 bg-white shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <MapPin className="w-6 h-6 text-green-600" />
@@ -293,7 +290,7 @@ export function Step1Combined() {
         </div>
 
         <form className="space-y-6">
-          {/* Địa chỉ chi tiết */}
+
           <div className="grid grid-cols-1 gap-6">
             <div>
               <Label htmlFor="address-full" className="text-base font-medium mb-2 block">
@@ -315,9 +312,9 @@ export function Step1Combined() {
             </div>
           </div>
 
-          {/* Tỉnh/Thành, Quận/Huyện, Phường/Xã */}
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Province */}
+
             <div>
               <Label htmlFor="province" className="text-base font-medium mb-2 block">
                 {t('province_label')} <span className="text-red-500">*</span>
@@ -341,7 +338,7 @@ export function Step1Combined() {
               </select>
             </div>
 
-            {/* District */}
+
             <div>
               <Label htmlFor="district" className="text-base font-medium mb-2 block">
                 {t('district_label')} <span className="text-red-500">*</span>
@@ -365,7 +362,7 @@ export function Step1Combined() {
               </select>
             </div>
 
-            {/* Ward */}
+
             <div>
               <Label htmlFor="ward" className="text-base font-medium mb-2 block">
                 {t('ward_label')} <span className="text-red-500">*</span>
@@ -392,7 +389,7 @@ export function Step1Combined() {
         </form>
       </div>
 
-      {/* Step 1.3: Nhà vận chuyển & Dịch vụ */}
+
       {selectedDistrictId && localShippingAddress.wardCode && (
         <div className="rounded-lg border border-gray-200 bg-white shadow-sm p-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('shipping_service_title')}</h2>
@@ -412,14 +409,14 @@ export function Step1Combined() {
         </div>
       )}
 
-      {/* Error Message */}
+
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
           <p className="text-red-700 text-sm font-medium">{error}</p>
         </div>
       )}
 
-      {/* Navigation Buttons */}
+
       <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-between">
         <Button type="button" onClick={goBack} variant="outline" className="min-h-11 w-full whitespace-normal px-4 py-3 text-center leading-tight sm:w-auto sm:px-8">
           {t('back_button')}

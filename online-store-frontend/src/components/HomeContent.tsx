@@ -306,19 +306,19 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
   const categoryNavigationMobileCarouselRef = useRef<HTMLDivElement>(null);
   const categoryCount = Array.isArray(categories) ? categories.length : 0;
 
-  // Detect if hero carousel or footer is visible - hide banners when they are
+  // Ẩn banner bên khi carousel hero hoặc footer xuất hiện trong vùng nhìn thấy.
   const { isBannerVisible } = useBannerVisibility({
     heroSelector: '#homepage-hero',
     footerSelector: 'footer',
-    triggerThreshold: 0.3, // Hide banners when 30% of hero/footer is visible
+    triggerThreshold: 0.3,
   });
 
-  // Sticky banner scroll with constraints - confined within content wrapper
-  // minBannerTopDocument = banner won't go above this distance from page top (px)
-  // Adjust this value based on your hero section height
+  // Giới hạn vị trí cuộn của banner trong khung nội dung.
+  // Giới hạn vị trí trên cùng của banner so với đầu trang, tính bằng pixel.
+
   const { bannerRef } = useStickyBannerScroll({
     containerSelector: '#homepage-content-wrapper',
-    minBannerTopDocument: 700, // Adjust this number to control minimum position
+    minBannerTopDocument: 700,
     headerHeight: 80,
     maxBottomOffset: 20,
     isVisible: isBannerVisible,
@@ -384,7 +384,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
     });
   }, [brands.length]);
 
-  // Fetch products from backend
+
   useEffect(() => {
     if (!isHydrated || isLoadingCategories) {
       setIsLoading(true);
@@ -511,7 +511,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
     };
   }, [categories, currencyCode, isHydrated, isLoadingCategories, locale, productRetryKey]);
 
-  // Fetch homepage hero banners and refresh them when admin changes are broadcast.
+  // Làm mới banner hero trang chủ khi nhận được thông báo thay đổi từ trang quản trị.
   useEffect(() => {
     if (!isHydrated) return;
 
@@ -607,7 +607,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
     });
   }, [categoryCount]);
 
-  // Auto-rotate deal carousel slides (paused when quick view is open)
+  // Tạm dừng tự chuyển slide ưu đãi khi cửa sổ xem nhanh đang mở.
   useEffect(() => {
     if (dealProducts.length > 1 && !isDealQuickViewOpen && !prefersReducedMotion) {
       const timer = setInterval(() => {
@@ -841,9 +841,9 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
       </section>
 
       <div className="relative bg-white">
-        {/* MAIN CONTENT WRAPPER with side banners */}
+
         <div id="homepage-content-wrapper" className="relative overflow-x-hidden bg-white">
-          {/* LEFT BANNER - sticky with scroll constraints, confined to container, hidden when hero/footer visible */}
+
           <div
             ref={bannerRef}
             aria-hidden={!isBannerVisible}
@@ -853,7 +853,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
             {isDesktopViewport && <BannerSlot slot="homepage_left" variant="image-only" className="w-full" limit={3} />}
           </div>
 
-          {/* RIGHT BANNER - sticky with scroll constraints, confined to container, hidden when hero/footer visible */}
+
           <div
             aria-hidden={!isBannerVisible}
             inert={!isBannerVisible}

@@ -1,40 +1,33 @@
 /**
- * Idempotency Key Management
- * Prevents duplicate API requests and duplicate order creation
+ * Quản lý khóa idempotency.
+ * Ngăn gửi request API trùng lặp và tạo đơn hàng trùng.
  *
- * Usage:
- * const key = generateIdempotencyKey();
- * await apiCall('/orders', {
- *   method: 'POST',
- *   body: JSON.stringify({ ...data, idempotencyKey: key })
- * });
  */
 
 /**
- * Generate a unique idempotency key
- * Format: uuid4-like string
+ * Tạo khóa idempotency duy nhất.
+ * Định dạng chuỗi tương tự UUID v4.
  */
 export function generateIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${Math.random().toString(36).substr(2, 9)}`;
 }
 
 /**
- * Store idempotency key in sessionStorage to prevent duplicates in case of page reload
- * @param key - The idempotency key
- * @param context - Context name (e.g., 'order_creation', 'payment')
+ * Lưu khóa idempotency trong sessionStorage để tránh gửi trùng khi tải lại trang.
+ * @param key - Khóa idempotency
+ * @param context - Tên ngữ cảnh (ví dụ: 'order_creation', 'payment')
  */
 export function storeIdempotencyKey(key: string, context: string): void {
   try {
     sessionStorage.setItem(`idempotency_${context}`, key);
   } catch (error) {
-    // Silent fail - sessionStorage might not be available
+    // Bỏ qua lỗi vì sessionStorage có thể không khả dụng.
   }
 }
 
 /**
- * Retrieve stored idempotency key (for retry logic)
- * @param context - Context name
- * @returns The stored key or null
+ * Lấy khóa idempotency đã lưu để dùng khi thử lại request.
+ * @param context - Tên ngữ cảnh
  */
 export function getStoredIdempotencyKey(context: string): string | null {
   try {
@@ -45,20 +38,20 @@ export function getStoredIdempotencyKey(context: string): string | null {
 }
 
 /**
- * Clear stored idempotency key after successful operation
- * @param context - Context name
+ * Xóa khóa idempotency sau khi thao tác thành công.
+ * @param context - Tên ngữ cảnh
  */
 export function clearIdempotencyKey(context: string): void {
   try {
     sessionStorage.removeItem(`idempotency_${context}`);
   } catch (error) {
-    // Silent fail - sessionStorage might not be available
+    // Bỏ qua lỗi vì sessionStorage có thể không khả dụng.
   }
 }
 
 /**
- * Check if we already have a pending request with this key
- * (useful for preventing race conditions on page reload)
+ * Kiểm tra đã có request đang chờ với khóa này hay chưa.
+ * (hữu ích để tránh race condition khi tải lại trang)
  */
 export function hasPendingIdempotencyKey(context: string): boolean {
   return !!getStoredIdempotencyKey(context);
