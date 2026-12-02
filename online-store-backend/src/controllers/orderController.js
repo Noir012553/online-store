@@ -85,9 +85,10 @@ const getPagination = (query, defaultPageSize = 10) => {
   return { page, pageSize };
 };
 
-const createOrderError = (lang, errorCode, messageKey, values = {}) => {
+const createOrderError = (lang, errorCode, messageKey, values = {}, params = {}) => {
   const error = new Error(getMessage(lang, messageKey, values));
   error.errorCode = errorCode;
+  error.params = params;
   return error;
 };
 
@@ -493,7 +494,10 @@ const addOrderItems = asyncHandler(async (req, res) => {
     // Stock check
     if (product.countInStock < item.quantity) {
       res.status(400);
-      throw createOrderError(lang, 'ORDER_INSUFFICIENT_STOCK', 'errors.insufficient_stock');
+      throw createOrderError(lang, 'ORDER_INSUFFICIENT_STOCK', 'errors.insufficient_stock', {}, {
+        productId,
+        availableStock: product.countInStock,
+      });
     }
 
     productMap.set(productId, {

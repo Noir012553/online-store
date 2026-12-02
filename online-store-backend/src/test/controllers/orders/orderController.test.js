@@ -109,6 +109,38 @@ describe('Order Controller', () => {
       expect(Order.create.firstCall.args[0][0].inventoryStatus).to.equal('committed');
     });
 
+    it('returns available stock details when a summary exceeds inventory', async () => {
+      const productId = new mongoose.Types.ObjectId();
+      sandbox.stub(Product, 'find').resolves([{
+        _id: productId,
+        countInStock: 2,
+        price: 100,
+        baseCurrencyCode: 'USD',
+        name: 'Laptop',
+      }]);
+      const req = {
+        isSummaryRequest: true,
+        user: { _id: new mongoose.Types.ObjectId() },
+        body: {
+          cartItems: [{ productId: productId.toString(), quantity: 3 }],
+          currencyCode: 'USD',
+        },
+        lang: 'en',
+      };
+      const res = { status: sandbox.stub().returnsThis() };
+      const next = sandbox.stub();
+
+      await addOrderItems(req, res, next);
+
+      expect(res.status.calledWith(400)).to.be.true;
+      expect(next.calledOnce).to.be.true;
+      expect(next.firstCall.args[0].errorCode).to.equal('ORDER_INSUFFICIENT_STOCK');
+      expect(next.firstCall.args[0].params).to.deep.equal({
+        productId: productId.toString(),
+        availableStock: 2,
+      });
+    });
+
     it('should return 400 if cartItems is empty', async () => {
       const req = {
         user: { _id: new mongoose.Types.ObjectId() },

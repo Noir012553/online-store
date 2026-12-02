@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useCallback, useContext, useState, useEffect } from "react";
 import { Laptop } from "../data";
 
 export interface CartItem {
@@ -102,13 +102,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   };
 
-  const removeFromCart = (laptopId: string) => {
+  const removeFromCart = useCallback((laptopId: string) => {
     setItems((prevItems) => prevItems.filter((item) => (item.laptop.id || item.laptop._id) !== laptopId));
-  };
+  }, []);
 
-  const updateQuantity = (laptopId: string, quantity: number) => {
+  const updateQuantity = useCallback((laptopId: string, quantity: number) => {
     if (quantity <= 0) {
-      removeFromCart(laptopId);
+      setItems((prevItems) => prevItems.filter((item) => (item.laptop.id || item.laptop._id) !== laptopId));
       return;
     }
     if (!Number.isInteger(quantity)) return;
@@ -119,7 +119,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
           : item
       )
     );
-  };
+  }, []);
 
   const clearCart = () => {
     setItems([]);
