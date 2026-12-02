@@ -50,7 +50,7 @@ const BRAND_LOGO_ASSETS: Record<string, string> = {
   razer: '/assets/brands/Razer.png',
 };
 
-const iconMap = {
+const ICON_MAP = {
   Gamepad2,
   LaptopMinimal,
   Briefcase,
@@ -198,7 +198,7 @@ const getPriceReductionPercentage = (product: BackendProduct): number => {
   return Math.round(((originalPrice - price) / originalPrice) * 100);
 };
 
-const getCategoryIconKey = (category: HomeCategory): keyof typeof iconMap => {
+const getCategoryIconKey = (category: HomeCategory): keyof typeof ICON_MAP => {
   const categoryText = [category.name, ...(category.sourceNames || [])]
     .map(normalizeCategoryKey)
     .join(' ');
@@ -212,7 +212,7 @@ const getCategoryIconKey = (category: HomeCategory): keyof typeof iconMap => {
   if (/gaming monitor|màn hình gaming/.test(categoryText)) return 'MonitorPlay';
   if (/monitor|màn hình/.test(categoryText)) return 'Monitor';
 
-  return (category.icon || 'Laptop') as keyof typeof iconMap;
+  return (category.icon || 'Laptop') as keyof typeof ICON_MAP;
 };
 
 const getDealCardsPerView = (): number => {
@@ -877,7 +877,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
               >
                 {(categoryCount > 3 ? getRepeatedItems(categories) : categories).map((category, index) => {
                   const iconKey = getCategoryIconKey(category);
-                  const Icon = iconMap[iconKey] || LaptopIcon;
+                  const Icon = ICON_MAP[iconKey] || LaptopIcon;
                   const displayName = getCategoryName(category, locale);
                   const slug = category.slug || category._id;
 
@@ -915,7 +915,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
                     {getCircularItems(categories, currentCategoryCardSlide, CATEGORY_CARDS_PER_VIEW)
                       .map((category, index) => {
                         const iconKey = getCategoryIconKey(category);
-                        const Icon = iconMap[iconKey] || LaptopIcon;
+                        const Icon = ICON_MAP[iconKey] || LaptopIcon;
                         const displayName = getCategoryName(category, locale);
                         const slug = category.slug || category._id;
 
@@ -1129,7 +1129,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
             <div className="container mx-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                 {features.map((feature, index) => {
-                  const Icon = iconMap[feature.icon as keyof typeof iconMap];
+                  const Icon = ICON_MAP[feature.icon as keyof typeof ICON_MAP];
                   return (
                     <div
                       key={index}

@@ -150,8 +150,7 @@ const createShipment = asyncHandler(async (req, res) => {
     throw createShipmentError(req.lang, 'SHIPMENT_RECIPIENT_INFO_INVALID', 'shipment.missingInfo');
   }
 
-  // Calculate total weight (grams) from order items
-  // Tạm thời set weight = 1000g per item, có thể update khi có thông tin chi tiết
+  // Temporary estimate: 1 kg per item until product weights are available.
   const weight = order.orderItems.length * 1000;
 
   // Prepare items for shipment
@@ -160,8 +159,7 @@ const createShipment = asyncHandler(async (req, res) => {
     quantity: item.qty,
   }));
 
-  // Get available services from GHN for the specific route
-  // This ensures we only use service_id that GHN actually supports for this route
+  // Fetch services supported for this route.
   const FROM_WAREHOUSE_DISTRICT_ID = Number(getProviderRuntimeValue('ghn', 'GHN_WAREHOUSE_DISTRICT_ID') || process.env.GHN_WAREHOUSE_DISTRICT_ID) || 1458;
   const FROM_WAREHOUSE_WARD_CODE = getProviderRuntimeValue('ghn', 'GHN_WAREHOUSE_WARD_CODE') || process.env.GHN_WAREHOUSE_WARD_CODE || '21905';
 
@@ -184,33 +182,14 @@ const createShipment = asyncHandler(async (req, res) => {
     throw createShipmentError(req.lang, 'SHIPMENT_SERVICE_UNAVAILABLE', 'shipment.noServiceAvailable', { shippingProvider });
   }
 
-  // Smart Service Selection Logic (3-tier strategy)
+  const preferredService = availableServices.find((service) =>
+    service.short_name?.toLowerCase().includes(shippingService?.toLowerCase())
+  );
+  const standardService = availableServices.find((service) => service.service_type_id === 2);
 
-  let selectedServiceId = null;
-
-  if (availableServices && availableServices.length > 0) {
-    // 1️⃣ Tier 1: Tìm service khớp với yêu cầu người dùng (match by short_name)
-    const preferredService = availableServices.find((s) =>
-      s.short_name?.toLowerCase().includes(shippingService?.toLowerCase())
-    );
-
-    // 2️⃣ Tier 2: Nếu không có, ưu tiên loại dịch vụ "Chuẩn" (service_type_id = 2)
-    // Vì tính ổn định cao, được hỗ trợ rộng rãi
-    const standardService = availableServices.find((s) => s.service_type_id === 2);
-
-    // Chọn theo thứ tự ưu tiên
-    selectedServiceId =
-      preferredService?.service_id || standardService?.service_id || availableServices[0].service_id;
-
-  } else {
-    // 3️⃣ Tier 3: Fallback nếu availableServices mảy rỗng
-    // Lấy service ID đầu tiên từ hardcoded fallback list (từ line 109-112)
-    selectedServiceId = availableServices[0]?.service_id;
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(`${CLI_SYMBOLS.warning} Using fallback service from empty availableServices: ${selectedServiceId}`);
-    }
-  }
-
+  // Prefer the requested service, then standard, then the first available.
+  const selectedServiceId =
+    preferredService?.service_id || standardService?.service_id || availableServices[0].service_id;
 
   if (shippingProvider !== 'ghn') {
     res.status(400);

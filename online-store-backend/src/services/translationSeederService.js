@@ -59,17 +59,15 @@ class TranslationSeederService {
         return 0;
       }
 
-      // Clone translations: replace language code and remove MongoDB IDs
       const clonedTranslations = sourceTranslations.map(trans => ({
         code: targetCode,
         namespace: trans.namespace,
-        translations: trans.translations, // Keep original translations as fallback
+        translations: trans.translations,
         isDeleted: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       }));
 
-      // Batch insert cloned translations
       const result = await StaticTranslation.insertMany(clonedTranslations, {
         ordered: false,
       });
