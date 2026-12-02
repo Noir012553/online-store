@@ -71,10 +71,7 @@ export function Step3Payment() {
 
   const createOrder = async (idempotencyKey: string) => {
     try {
-      // ==================== SECURITY FIX ====================
-      // Only send cartItems (productId + quantity) + couponCode
-      // Backend will recalculate prices from DB, we don't send totalPrice anymore
-      // PHASE 3: Include currencyCode for historical accuracy
+      // Send product IDs and quantities; the backend recalculates prices.
       const orderPayload = {
         cartItems: items.map((item) => {
           const productId = item.laptop.id || item.laptop._id;
@@ -95,7 +92,7 @@ export function Step3Payment() {
         shippingService: formData.selectedShipping?.serviceType,
         paymentMethod: formData.paymentMethod,
         idempotencyKey,
-        currencyCode, // PHASE 3: For historical accuracy
+        currencyCode,
       };
 
       const orderParams = new URLSearchParams({

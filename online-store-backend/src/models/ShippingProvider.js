@@ -5,7 +5,6 @@
  */
 
 const mongoose = require('mongoose');
-const crypto = require('crypto');
 
 /**
  * Schema cho nhà vận chuyển
@@ -20,9 +19,8 @@ const crypto = require('crypto');
  *   - {String} name - Tên dịch vụ
  *   - {Number} estimatedDays - Số ngày giao hàng dự kiến (e.g., 2-3 ngày)
  * @field {String} apiUrl - URL base API của nhà vận chuyển
- * @field {String} apiKey - API Key (mã hóa trước khi lưu)
- * @field {String} apiKeyEncrypted - API Key encrypted (private)
- * @field {String} token - Token API (nếu cần)
+ * @field {String} apiKey - API key excluded from default query projections
+ * @field {String} token - Provider token excluded from default query projections
  * @field {Boolean} isActive - Kích hoạt/vô hiệu hóa nhà vận chuyển
  * @field {Date} lastSyncProvince - Thời điểm sync lần cuối từ GHN
  * @field {Boolean} isDeleted - Cờ xóa mềm
@@ -121,25 +119,16 @@ const ShippingProviderSchema = new mongoose.Schema(
 // Indexes
 ShippingProviderSchema.index({ code: 1, isDeleted: 1 });
 
-// Pre-save: Kiểm tra xem apiKey có thay đổi, không cần mã hóa vì MongoDB đã secure
-// Trong production, cân nhắc sử dụng field-level encryption
 ShippingProviderSchema.pre('save', async function() {
-  // Validate required fields khi create
   if (this.isNew && (!this.apiUrl || !this.apiKey)) {
     throw new Error('shippingProvider.api.required_fields');
   }
 });
 
-/**
- * Instance method: Lấy API Key (decrypt nếu cần)
- */
 ShippingProviderSchema.methods.getApiKey = function() {
   return this.apiKey;
 };
 
-/**
- * Static method: Lấy provider by code
- */
 ShippingProviderSchema.statics.getByCode = function(code) {
   return this.findOne({ code: code.toLowerCase(), isDeleted: false, isActive: true }).select('+apiKey');
 };
