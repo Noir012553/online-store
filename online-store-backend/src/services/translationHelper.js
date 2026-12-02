@@ -1,13 +1,11 @@
 /**
- * Translation Helper - Single Source of Truth (SSOT)
- * 
- * 🎯 Mục đích: Overlay translation từ cache table lên original data
- * Áp dụng QUY TẮC #2 (Dynamic Data) - Dữ liệu từ DB phải được dịch trước khi return Client
- * 
- * ✅ Cách dùng:
- * 1. Batch overlay: overlayTranslationBatch(entities, 'product', lang)
- * 2. Single overlay: overlayTranslation(entity, 'brand', lang)
- * 3. Advanced: applyTranslationCache({ data, type, lang, cacheFields })
+ * Translation Helper - Nguồn dữ liệu chuẩn duy nhất (SSOT)
+ * Mục đích: áp dụng bản dịch từ bảng cache lên dữ liệu gốc.
+ * Theo QUY TẮC #2 (dữ liệu động), dữ liệu từ DB phải được dịch trước khi trả về Client.
+ * Cách dùng:
+ * 1. Áp dụng hàng loạt: overlayTranslationBatch(entities, 'product', lang)
+ * 2. Áp dụng cho một mục: overlayTranslation(entity, 'brand', lang)
+ * 3. Tùy chỉnh: applyTranslationCache({ data, type, lang, cacheFields })
  */
 
 const Product = require('../models/Product');
@@ -32,7 +30,7 @@ const {
 } = require('../utils/translationResponseGuard');
 
 /**
- * Map entity type → Cache model (8+ entity types supported)
+ * Ánh xạ loại entity sang model cache (hỗ trợ từ 8 loại entity trở lên).
  */
 const CACHE_MODELS = {
   product: ProductCatalogTranslationCache,
@@ -271,12 +269,12 @@ const refreshTranslationReadiness = async (productIds, options = {}) => {
 };
 
 /**
- * Overlay translation cho single entity
- * @param {Object} entity - Original entity từ DB
+ * Áp dụng bản dịch cho một entity.
+ * @param {Object} entity - Entity gốc từ DB
  * @param {String} entityType - 'product' | 'brand' | 'userContent'
- * @param {String} targetLang - Target language (ví dụ 'en', 'fr')
- * @param {Object} translation - Translation cache object từ DB
- * @returns {Object} Entity với translation overlay
+ * @param {String} targetLang - Ngôn ngữ đích (ví dụ: 'en', 'fr')
+ * @param {Object} translation - Đối tượng bản dịch trong cache từ DB
+ * @returns {Object} Entity đã được áp dụng bản dịch
  */
 function buildLegacyProductTranslation(translations, sourceProduct) {
   if (translations.length === 0) return null;
@@ -386,7 +384,6 @@ const getLegacyProductTranslationMap = async (products, targetLang) => {
 };
 
 function applyTranslationOverlay(entity, entityType, translation) {
-  // If no translation found, return entity as-is
   if (!translation) return entity;
   if (!entity) return entity;
 
@@ -413,18 +410,18 @@ function applyTranslationOverlay(entity, entityType, translation) {
 }
 
 /**
- * Overlay nested brand translations in a product while preserving its category master data.
- * @param {Object} product - Product object (có thể chứa nested category/brand)
- * @param {String} targetLang - Target language
- * @param {Object} brandTranslationMap - Pre-fetched brand translations
- * @returns {Object} Product with translated brand name
+ * Áp dụng bản dịch cho thương hiệu lồng trong sản phẩm nhưng giữ nguyên dữ liệu danh mục gốc.
+ * @param {Object} product - Đối tượng sản phẩm (có thể chứa category/brand lồng bên trong)
+ * @param {String} targetLang - Ngôn ngữ đích
+ * @param {Object} brandTranslationMap - Bản dịch thương hiệu đã được tải trước
+ * @returns {Object} Sản phẩm có tên thương hiệu đã dịch
  */
 function applyNestedTranslations(product, targetLang, brandTranslationMap = {}) {
   if (!product) return product;
 
   const result = { ...product };
 
-  // Translate nested brand if exists (though usually brand is a string)
+  // Một số dữ liệu cũ lưu brand dưới dạng object, dù thông thường brand là chuỗi.
   if (result.brand && typeof result.brand === 'object' && result.brand._id) {
     const brandId = result.brand._id?.toString() || result.brand.id;
 
@@ -434,18 +431,18 @@ function applyNestedTranslations(product, targetLang, brandTranslationMap = {}) 
         name: brandTranslationMap[brandId].name || result.brand.name,
       };
     }
-    // If still no translation, keep the original brand.name (usually Vietnamese)
+    // Giữ nguyên brand.name khi chưa có bản dịch; dữ liệu gốc thường là tiếng Việt.
   }
 
   return result;
 }
 
 /**
- * Overlay translation cho array entities (BATCH MODE)
- * @param {Array} entities - Array of entities
+ * Áp dụng bản dịch cho danh sách entity (BATCH MODE).
+ * @param {Array} entities - Danh sách entity
  * @param {String} entityType - 'product' | 'brand' | 'userContent'
- * @param {String} targetLang - Target language
- * @returns {Promise<Array>} Entities with translation overlay
+ * @param {String} targetLang - Ngôn ngữ đích
+ * @returns {Promise<Array>} Danh sách entity đã được áp dụng bản dịch
  */
 async function overlayTranslationBatch(entities, entityType, targetLang) {
   if (!entities || entities.length === 0) {
@@ -468,12 +465,10 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
       ...(entityType === 'product' ? { qualityStatus: 'approved', ...NO_VALIDATION_ERRORS } : {}),
     }).lean();
 
-    // Debug logging
     if (entityType === 'product') {
       console.log(`[translationHelper] Query ${entityType} cache for lang=${targetLang}: found ${translations.length} of ${entityIds.length} entities`);
     }
 
-    // Map translations by entityId để quick lookup
     const translationMap = {};
     translations.forEach(t => {
       translationMap[t.entityId] = t;
@@ -482,11 +477,11 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
       ? await getLegacyProductTranslationMap(entities, targetLang)
       : new Map();
 
-    // For products: pre-fetch nested brand translations.
+
     let brandTranslationMap = {};
 
     if (entityType === 'product') {
-      // Collect all nested brand IDs
+
       const brandIds = entities
         .filter(e => e.brand && typeof e.brand === 'object' && e.brand._id)
         .map(e => e.brand._id?.toString() || e.brand.id);
@@ -516,13 +511,12 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
       const translation = translationMap[entityId] || legacyTranslationMap.get(String(entityId));
       let overlayed = applyTranslationOverlay(entity, entityType, translation);
 
-      // Apply nested translations for products
+  
       if (entityType === 'product') {
         overlayed = applyNestedTranslations(overlayed, targetLang, brandTranslationMap);
         overlayed = await localizeProductSpecFields(overlayed, targetLang, batchSpecLabels);
       }
 
-      // Debug: Log first entity to see structure
       if (idx === 0 && entityType === 'product') {
         console.log(`[translationHelper][${entityType}][${targetLang}] First entity keys:`, Object.keys(overlayed));
       }
@@ -539,11 +533,11 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
 }
 
 /**
- * Overlay translation cho single entity
- * @param {Object} entity - Single entity
+ * Áp dụng bản dịch cho một entity.
+ * @param {Object} entity - Một entity
  * @param {String} entityType - 'product' | 'brand' | 'userContent'
- * @param {String} targetLang - Target language
- * @returns {Promise<Object>} Entity with translation overlay
+ * @param {String} targetLang - Ngôn ngữ đích
+ * @returns {Promise<Object>} Entity đã được áp dụng bản dịch
  */
 async function overlayTranslation(entity, entityType, targetLang) {
   if (!entity) {
@@ -570,11 +564,11 @@ async function overlayTranslation(entity, entityType, targetLang) {
 
     let overlayed = applyTranslationOverlay(entity, entityType, translation);
 
-    // Apply nested translations for products
+
     if (entityType === 'product') {
       let brandTranslationMap = {};
 
-      // Fetch nested brand translation if exists
+
       if (overlayed.brand && typeof overlayed.brand === 'object' && overlayed.brand._id) {
         const brandId = overlayed.brand._id?.toString() || overlayed.brand.id;
         const brandTranslation = await BrandCatalogTranslationCache.findOne({
@@ -599,11 +593,11 @@ async function overlayTranslation(entity, entityType, targetLang) {
 }
 
 /**
- * Overlay translation cho single entity với fallback chain
- * @param {Object} entity - Single entity
+ * Áp dụng bản dịch cho một entity theo chuỗi dự phòng.
+ * @param {Object} entity - Một entity
  * @param {String} entityType - 'product' | 'brand' | 'userContent'
- * @param {String} targetLang - Target language
- * @returns {Promise<Object>} Entity with translation overlay (fallback applied)
+ * @param {String} targetLang - Ngôn ngữ đích
+ * @returns {Promise<Object>} Entity đã được áp dụng bản dịch dự phòng
  */
 async function overlayTranslationWithFallback(entity, entityType, targetLang) {
   if (!entity) {
@@ -632,11 +626,11 @@ async function overlayTranslationWithFallback(entity, entityType, targetLang) {
 
     let overlayed = applyTranslationOverlay(entity, entityType, translation);
 
-    // Apply nested translations for products
+
     if (entityType === 'product') {
       let brandTranslationMap = {};
 
-      // Fetch nested brand translation if exists
+
       if (overlayed.brand && typeof overlayed.brand === 'object' && overlayed.brand._id) {
         const brandId = overlayed.brand._id?.toString() || overlayed.brand.id;
 
@@ -846,17 +840,17 @@ async function overlayTranslationBatchWithFallback(entities, entityType, targetL
       ? await getLegacyProductTranslationMap(entities, targetLang)
       : new Map();
 
-    // For products: pre-fetch nested brand translations.
+
     let brandTranslationMap = {};
 
     if (entityType === 'product') {
-      // Collect all nested brand IDs
+
       const brandIds = entities
         .filter(e => e.brand && typeof e.brand === 'object' && e.brand._id)
         .map(e => e.brand._id?.toString() || e.brand.id);
 
       if (brandIds.length > 0) {
-        // Only request exact language for brands
+        // Chỉ truy vấn bản dịch đúng ngôn ngữ được yêu cầu cho thương hiệu
         const brandTranslations = await BrandCatalogTranslationCache.find({
           entityId: { $in: brandIds },
           targetLang,
@@ -881,7 +875,7 @@ async function overlayTranslationBatchWithFallback(entities, entityType, targetL
       const translation = translationMap[entityId] || legacyTranslationMap.get(String(entityId));
       let overlayed = translation ? applyTranslationOverlay(entity, entityType, translation) : entity;
 
-      // Apply nested translations for products
+  
       if (entityType === 'product') {
         overlayed = applyNestedTranslations(overlayed, targetLang, brandTranslationMap);
         overlayed = await localizeProductSpecFields(overlayed, targetLang, batchSpecLabels);

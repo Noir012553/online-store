@@ -1,12 +1,9 @@
 /**
  * ProductTranslationSeederService
- * 
- * Dịch tất cả sản phẩm từ tiếng Việt (vi) sang ngôn ngữ mới
- * CHIẾN LƯỢC LAYER 2 (Linh hoạt - chấp nhận dính Rate Limit):
- * - Chunking: Xử lý 10 sản phẩm mỗi lần
- * - Concurrency: Có thể cấu hình, mặc định 1 sản phẩm đồng thời
- * - Throttling: Có thể cấu hình, mặc định 1000ms giữa các chunk
- * - 429 Error Handling: Ghi nhận status='failed_rate_limit' thay vì crash
+ * Dịch tất cả sản phẩm từ tiếng Việt (vi) sang ngôn ngữ mới.
+ * Chiến lược LAYER 2 linh hoạt, chấp nhận giới hạn tốc độ: xử lý theo từng nhóm,
+ * cho phép cấu hình số tác vụ đồng thời và thời gian nghỉ giữa các nhóm.
+ * Khi gặp lỗi 429, ghi nhận status='failed_rate_limit' thay vì làm tiến trình dừng đột ngột.
  */
 
 const Product = require('../models/Product');
@@ -142,17 +139,15 @@ class ProductTranslationSeederService {
    * Dịch tất cả sản phẩm sang ngôn ngữ mới
    * Sử dụng chunking + concurrency + throttling + Rate Limit handling
    *
-   * @param {string} targetLang - Ngôn ngữ đích (e.g., 'pt')
+   * @param {string} targetLang - Ngôn ngữ đích (ví dụ: 'pt')
    * @param {string} sourceLang - Ngôn ngữ nguồn (mặc định từ config)
    * @returns {Promise<{successCount, rateLimitCount, memoryCacheHits, translationMetrics, errorCount, totalProcessed}>}
    */
   static async translateAllProducts(targetLang, sourceLang) {
-    // Validate that sourceLang is provided
     if (!sourceLang) {
       throw new Error('Source language (sourceLang) is required');
     }
 
-    // Use provided sourceLang
     const defaultLang = getDefaultLanguage().code;
 
     if (!targetLang || targetLang === sourceLang) {
@@ -186,7 +181,7 @@ class ProductTranslationSeederService {
       const processedProductIds = [];
       let authenticationError = null;
 
-      // Layer 2 Configuration: Thoải mái hơn Layer 1
+      // Cấu hình LAYER 2 linh hoạt hơn LAYER 1 để chấp nhận giới hạn tốc độ.
       const chunkSize = Number(process.env.PRODUCT_TRANSLATION_CHUNK_SIZE || 10);
       const concurrentProducts = Number(process.env.PRODUCT_TRANSLATION_CONCURRENCY || 1);
       const concurrentFields = Number(process.env.PRODUCT_TRANSLATION_FIELD_CONCURRENCY || 3);
@@ -218,13 +213,11 @@ class ProductTranslationSeederService {
       console.log(`[ProductSeeder] Phạm vi dịch: ${selectedProductCount}/${totalProducts} sản phẩm`);
       const totalChunks = Math.ceil(selectedProductCount / CHUNK_SIZE);
 
-      // Process sản phẩm theo từng chunk
       for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
         const skip = chunkIndex * CHUNK_SIZE;
         
         console.log(`[ProductSeeder] ${CLI_SYMBOLS.package} Chunk ${chunkIndex + 1}/${totalChunks} (skip=${skip}, limit=${CHUNK_SIZE})`);
 
-        // Lấy chunk sản phẩm hiện tại
         const products = await Product.find({ isDeleted: false })
           .sort({ featured: -1, createdAt: -1, _id: 1 })
           .skip(skip)
@@ -245,7 +238,6 @@ class ProductTranslationSeederService {
 
         let chunkRateLimitCount = 0;
 
-        // Process với concurrency limit
         for (let i = 0; i < products.length; i += CONCURRENT_PRODUCTS) {
           if (authenticationError) break;
           const concurrent = products.slice(i, i + CONCURRENT_PRODUCTS).map((product, index) =>
@@ -667,16 +659,15 @@ class ProductTranslationSeederService {
   }
 
   /**
-   * Retry translations bị lỗi Rate Limit
-   * Admin bấn nút "Dịch lại" -> gọi hàm này
+   * Thử dịch lại các bản dịch bị lỗi giới hạn tốc độ.
+   * Hàm này được gọi khi quản trị viên chọn "Dịch lại".
    * 
-   * @param {string} targetLang - Language code
-   * @param {string} sourceLang - Source language
-   * @param {number} maxRetries - Max retry attempts
+   * @param {string} targetLang - Mã ngôn ngữ đích
+   * @param {string} sourceLang - Ngôn ngữ nguồn
+   * @param {number} maxRetries - Số lần thử lại tối đa
    * @returns {Promise<{successCount, stillFailedCount}>}
    */
   static async retryFailedTranslations(targetLang, sourceLang, maxRetries = 3) {
-    // Validate required parameters
     if (!targetLang) {
       throw new Error('Target language (targetLang) is required');
     }
@@ -686,7 +677,7 @@ class ProductTranslationSeederService {
     try {
       console.log(`\n[ProductSeeder] ${CLI_SYMBOLS.progress} RETRY: Đang thử dịch lại các sản phẩm bị lỗi...`);
 
-      // Lấy danh sách translations lỗi
+      // Lấy danh sách các bản dịch bị lỗi.
       const failed = await RateLimitHandler.getFailedTranslations(targetLang, null, 1000);
       console.log(`[ProductSeeder] Tìm thấy ${failed.length} translations cần retry`);
 
@@ -698,10 +689,8 @@ class ProductTranslationSeederService {
       let successCount = 0;
       let stillFailedCount = 0;
 
-      // Dịch lại từng entry
       for (const entry of failed) {
         try {
-          // Check nếu vượt max retries
           if (entry.retryCount >= maxRetries) {
             console.warn(
               `[ProductSeeder] ${CLI_SYMBOLS.skip}  Bỏ qua ${entry.entityType} (đã retry ${entry.retryCount} lần)`
@@ -710,7 +699,6 @@ class ProductTranslationSeederService {
             continue;
           }
 
-          // Thử dịch lại
           const translatedText = await cloudflareAiService.translate(
             entry.originalText,
             sourceLang,
@@ -724,7 +712,6 @@ class ProductTranslationSeederService {
             entry.entityType || 'generic'
           );
 
-          // Cập nhật DB
           await LiveTranslationCache.updateOne(
             { _id: entry._id },
             {
@@ -743,7 +730,6 @@ class ProductTranslationSeederService {
 
           successCount++;
         } catch (err) {
-          // Vẫn lỗi? Cập nhật retry count
           const failedStatus = isRateLimitOrQuotaError(err)
             ? 'failed_rate_limit'
             : 'failed_error';
@@ -814,11 +800,9 @@ class ProductTranslationSeederService {
       let otherErrorCount = 0;
       let authenticationError = null;
 
-      // Array chứa tất cả field cần dịch
       const fieldsToTranslate = [];
       const cacheWrites = [];
 
-      // 1. Dịch tên sản phẩm
       if (product.name?.trim()) {
         fieldsToTranslate.push({
           originalText: product.name,
@@ -826,7 +810,6 @@ class ProductTranslationSeederService {
         });
       }
 
-      // 2. Dịch mô tả sản phẩm
       if (product.description?.trim()) {
         fieldsToTranslate.push({
           originalText: product.description,
@@ -900,7 +883,6 @@ class ProductTranslationSeederService {
             ]))
             .digest('hex');
 
-          // Check cache trước
           const memoryKey = getTranslationMemoryKey(field, sourceLang, targetLang);
           const catalogValue = getCatalogFieldValue(catalogTranslation, field);
           const fieldPath = getCatalogFieldPath(field);
@@ -971,7 +953,6 @@ class ProductTranslationSeederService {
             targetLang,
             field.entityType
           );
-          // Lưu cache
           const translationRecord = {
             hashKey,
             originalText: field.originalText,
@@ -1006,13 +987,12 @@ class ProductTranslationSeederService {
             return;
           }
 
-          // ========== Xử lý 429 Rate Limit ==========
           if (isRateLimitOrQuotaError(err)) {
             console.warn(
               `[ProductSeeder] ${CLI_SYMBOLS.warning}  429 Rate Limit: ${field.entityType} (${productId})`
             );
 
-            // Ghi nhận vào DB thay vì crash
+            // Lưu lại lỗi để tiến trình có thể tiếp tục và quản trị viên thử lại sau.
             try {
               await RateLimitHandler.recordRateLimitError(
                 field.originalText,
@@ -1030,7 +1010,6 @@ class ProductTranslationSeederService {
               otherErrorCount++;
             }
           } else {
-            // ========== Xử lý lỗi khác ==========
             console.error(
               `[ProductSeeder] ${CLI_SYMBOLS.error} Lỗi dịch field '${field.entityType}' của sản phẩm ${productId}: ${err.message}`
             );
@@ -1083,7 +1062,7 @@ class ProductTranslationSeederService {
   }
 
   /**
-   * Sleep utility
+   * Tạm dừng trong khoảng thời gian chỉ định.
    * @private
    */
   static _sleep(ms) {
