@@ -29,11 +29,12 @@ interface PaymentResult {
 
 export default function PaymentResultPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isInitialized } = useAuth();
   const { clearCart } = useCart();
   const { t, locale, loadNamespace } = useLanguage();
   const { currencyCode } = useCurrencyContext();
   const hasCleared = useRef(false);
+  const processedReturnRef = useRef<string | null>(null);
   const [paymentResult, setPaymentResult] = useState<PaymentResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [orderDetails, setOrderDetails] = useState<any>(null);
@@ -44,8 +45,16 @@ export default function PaymentResultPage() {
 
   useEffect(() => {
     const processPaymentReturn = async () => {
+      if (!router.isReady || !isInitialized) return;
+
       try {
-        if (!router.isReady) return;
+        if (processedReturnRef.current === router.asPath) return;
+        processedReturnRef.current = router.asPath;
+
+        if (!user) {
+          await router.replace(`/login?from=${encodeURIComponent(router.asPath)}`);
+          return;
+        }
 
         // Extract parameters from URL query string
         const {
@@ -209,10 +218,6 @@ export default function PaymentResultPage() {
           }
         }
 
-        if (!user) {
-          throw new Error(t('error_no_order_info', 'payment'));
-        }
-
         const response = await orderAPI.getOrder(orderId, locale, getIntlLocale(locale), currencyCode);
         const order = (response as any).order || response;
         if (!order?.currencyCode || !Number.isFinite(order.totalPrice)) {
@@ -243,7 +248,7 @@ export default function PaymentResultPage() {
     };
 
     processPaymentReturn();
-  }, [router.isReady, router.query, user, locale]);
+  }, [router.isReady, router.asPath, router.query, user, isInitialized, locale]);
 
   // Clear cart and payment flag when payment is successful (only once)
   useEffect(() => {

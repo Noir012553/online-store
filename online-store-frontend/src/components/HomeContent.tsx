@@ -766,6 +766,7 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
               <ImageWithFallback
                 src={slide.image}
                 alt={slide.title}
+                unoptimized
                 width={1920}
                 height={1080}
                 sizes="100vw"

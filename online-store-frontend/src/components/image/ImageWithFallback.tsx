@@ -37,6 +37,7 @@ export function ImageWithFallback({
   preload,
   loading,
   quality,
+  unoptimized: forceUnoptimized,
   ...rest
 }: ImageWithFallbackProps) {
   const [didError, setDidError] = useState(false);
@@ -48,7 +49,7 @@ export function ImageWithFallback({
   const showFallback = Boolean(hasValidFallback && (didError || !hasValidSrc) && !didFallbackError);
   const shouldShowError = !showFallback && (didError || !hasValidSrc || didFallbackError);
   const currentSrc = showFallback ? fallbackSrc : src;
-  const unoptimized = shouldUnoptimizeImage(currentSrc);
+  const unoptimized = forceUnoptimized ?? shouldUnoptimizeImage(currentSrc);
   const handleError = () => {
     if (showFallback) {
       setDidFallbackError(true);
