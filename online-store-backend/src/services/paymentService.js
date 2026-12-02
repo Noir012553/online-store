@@ -101,8 +101,8 @@ class PaymentService {
 
   async capturePayPalOrder(orderId, paypalOrderId, io = null, lang) {
     let stage = 'refresh-adapter';
-    const reject = (code, reason) => {
-      console.warn('[PayPal capture rejected]', { code, reason, stage });
+    const reject = (code, reason, details = {}) => {
+      console.warn('[PayPal capture rejected]', { code, reason, stage, ...details });
       return createPaymentFailure(code);
     };
 
@@ -140,7 +140,13 @@ class PaymentService {
         ? providerOrder
         : await adapter.captureOrder(paypalOrderId, `capture-${payment._id}`);
       const captureDetails = this.getPayPalCaptureDetails(capture, payment, orderId);
-      if (!captureDetails.valid) return reject('PAYMENT_RECONCILIATION_FAILED', 'capture-amount-currency-or-status-mismatch');
+      if (!captureDetails.valid) return reject('PAYMENT_RECONCILIATION_FAILED', 'capture-amount-currency-or-status-mismatch', {
+        providerStatus: captureDetails.providerStatus,
+        purchaseUnitMatched: captureDetails.purchaseUnitMatched,
+        completedCaptureFound: captureDetails.completedCaptureFound,
+        amountMatches: captureDetails.amountMatches,
+        currencyMatches: captureDetails.currencyMatches,
+      });
       stage = 'finalize-order';
       return this.finalizePayPalPayment(payment, order, capture, captureDetails.capture, io, lang);
     } catch (error) {
@@ -161,10 +167,24 @@ class PaymentService {
     const capture = unit?.payments?.captures?.find(item => item.status === 'COMPLETED');
     const amount = Number(capture?.amount?.value);
     const currency = String(capture?.amount?.currency_code || '').toUpperCase();
-    const valid = Boolean(response?.status === 'COMPLETED' && capture?.id
-      && currency === payment.providerCurrency
-      && amount === Number(payment.providerAmount));
-    return { valid, capture, amount, currency };
+    const amountMatches = amount === Number(payment.providerAmount);
+    const currencyMatches = currency === payment.providerCurrency;
+    const providerStatus = response?.status || null;
+    const purchaseUnitMatched = Boolean(unit);
+    const completedCaptureFound = Boolean(capture?.id);
+    const valid = Boolean(providerStatus === 'COMPLETED' && completedCaptureFound
+      && currencyMatches && amountMatches);
+    return {
+      valid,
+      capture,
+      amount,
+      currency,
+      providerStatus,
+      purchaseUnitMatched,
+      completedCaptureFound,
+      amountMatches,
+      currencyMatches,
+    };
   }
 
   async finalizePayPalPayment(payment, order, response, capture, io, lang, webhookData = null) {
