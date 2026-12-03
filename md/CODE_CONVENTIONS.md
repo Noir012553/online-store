@@ -255,6 +255,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Registry kiểm thử và gateway thanh toán cơ sở:** `online-store-backend/src/test/test-registry.js`, `online-store-backend/src/adapters/payment/BasePaymentGateway.js`.
 - **Ghi log seed và tạo token đặt lại mật khẩu:** `online-store-backend/src/utils/seedLogger.js`, `online-store-backend/src/utils/resetTokenGenerator.js`.
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
+- **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
