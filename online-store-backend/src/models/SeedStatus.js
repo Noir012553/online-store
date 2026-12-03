@@ -1,14 +1,10 @@
-/**
- * SeedStatus Model
- * Tầng 1: Track seed initialization status
- * Cơ chế bảo vệ: Chạy seed một lần duy nhất (không ghi đè dữ liệu)
- */
+/** Schema lưu trạng thái và tiến độ của từng giai đoạn seed. */
 
 const mongoose = require('mongoose');
 
 const SeedStatusSchema = new mongoose.Schema(
   {
-    // Unique identifier cho seed phase
+    // Mã định danh duy nhất cho từng giai đoạn seed.
     phase: {
       type: String,
       enum: ['INITIAL_SEED', 'TIER1_PRODUCTS', 'PRODUCT_HIGHLIGHTS', 'EXCHANGE_RATE_HISTORY'],
@@ -17,7 +13,7 @@ const SeedStatusSchema = new mongoose.Schema(
       index: true,
     },
 
-    // Status của seed
+    // Trạng thái seed.
     status: {
       type: String,
       enum: ['pending', 'in_progress', 'completed', 'failed'],
@@ -25,7 +21,7 @@ const SeedStatusSchema = new mongoose.Schema(
       index: true,
     },
 
-    // Timestamp
+    // Mốc thời gian.
     startedAt: {
       type: Date,
       default: null,
@@ -36,10 +32,10 @@ const SeedStatusSchema = new mongoose.Schema(
     },
     duration: {
       type: Number,
-      default: 0, // milliseconds
+      default: 0, // mili giây
     },
 
-    // Statistics
+    // Thống kê tiến trình.
     totalItems: {
       type: Number,
       default: 0,
@@ -53,7 +49,7 @@ const SeedStatusSchema = new mongoose.Schema(
       default: 0,
     },
 
-    // Error tracking
+    // Theo dõi lỗi.
     lastError: {
       type: String,
       default: null,
@@ -63,7 +59,7 @@ const SeedStatusSchema = new mongoose.Schema(
       default: 0,
     },
 
-    // Metadata
+    // Thông tin bổ sung.
     version: {
       type: String,
       default: '1.0.0',
@@ -75,7 +71,6 @@ const SeedStatusSchema = new mongoose.Schema(
   }
 );
 
-// Indexes
 SeedStatusSchema.index({ phase: 1, status: 1 });
 SeedStatusSchema.index({ completedAt: -1 });
 
