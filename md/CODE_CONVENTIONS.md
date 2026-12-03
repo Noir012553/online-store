@@ -226,6 +226,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Socket và khởi tạo GHN:** `online-store-backend/src/socket/socketHandler.js`, `online-store-backend/src/seeds/ghnSeeder.js`.
 - **Ngôn ngữ và phân tích:** `online-store-backend/src/controllers/languageController.js`, `online-store-backend/src/controllers/analyticsController.js`.
 - **Blacklist token:** `online-store-backend/src/utils/tokenBlacklist.js`.
+- **Timeout thao tác cơ sở dữ liệu:** `online-store-backend/src/utils/mongooseUtils.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
