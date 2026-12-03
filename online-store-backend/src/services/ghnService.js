@@ -62,7 +62,6 @@ async function getGhnClient(lang) {
 async function validateDistrictIds({ from_district_id, to_district_id }) {
   try {
 
-    // Cache provinces & districts để tránh gọi API nhiều lần
     const provincesData = await getProvinces();
     const allDistricts = [];
 

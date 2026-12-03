@@ -1,6 +1,5 @@
 /**
- * Rate limiting middleware to prevent brute force attacks
- * Limits login and registration attempts per IP address
+ * Giới hạn số lần đăng nhập và đăng ký theo địa chỉ IP để giảm nguy cơ dò mật khẩu.
  */
 
 const rateLimit = require('express-rate-limit');
@@ -46,63 +45,53 @@ const importConcurrencyLimiter = (req, res, next) => {
 };
 
 /**
- * Login rate limiter
- * 5 attempts per 15 minutes per IP
+ * Giới hạn 5 lần đăng nhập trong 15 phút cho mỗi địa chỉ IP.
  */
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 requests
+  windowMs: 15 * 60 * 1000,
+  max: 5,
   handler: rateLimitHandler('RATE_LIMIT_LOGIN'),
-  standardHeaders: true, // Return rate limit info in `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  skip: (req) => {
-    // Skip rate limiting for successful logins (optional)
-    return false;
-  },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
 /**
- * Register rate limiter
- * 3 attempts per hour per IP
+ * Giới hạn 3 lần đăng ký trong một giờ cho mỗi địa chỉ IP.
  */
 const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 3, // 3 requests
+  windowMs: 60 * 60 * 1000,
+  max: 3,
   handler: rateLimitHandler('RATE_LIMIT_REGISTER'),
   standardHeaders: true,
   legacyHeaders: false,
 });
 
 /**
- * Password reset request limiter
- * 3 attempts per hour per IP
+ * Giới hạn 3 yêu cầu đặt lại mật khẩu trong một giờ cho mỗi địa chỉ IP.
  */
 const passwordResetLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 3, // 3 requests
+  windowMs: 60 * 60 * 1000,
+  max: 3,
   handler: rateLimitHandler('RATE_LIMIT_PASSWORD_RESET'),
   standardHeaders: true,
   legacyHeaders: false,
 });
 
 /**
- * Global API rate limiter
- * 2000 requests per 15 minutes per IP
- * Áp dụng cho tất cả /api/* routes để ngăn DoS/scraping
- * Skip ở development mode để tiện testing
+ * Giới hạn 2.000 request API trong 15 phút cho mỗi IP; bỏ qua ở môi trường phát triển.
  */
 const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 2000, // 2000 requests
+  windowMs: 15 * 60 * 1000,
+  max: 2000,
   handler: rateLimitHandler('RATE_LIMIT_GLOBAL'),
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => {
-    // Skip rate limiting ở development mode
+    // Bỏ giới hạn ở môi trường phát triển để thuận tiện kiểm thử.
     if (process.env.NODE_ENV === 'development') {
       return true;
     }
-    // Skip rate limiting cho health check endpoint
+    // Không áp dụng giới hạn cho health check.
     return req.path === '/';
   },
 });
@@ -132,30 +121,26 @@ const dynamicTranslationLimiter = rateLimit({
 });
 
 /**
- * Order creation limiter
- * 5 orders per hour per IP
- * Prevent order bombing attacks
+ * Giới hạn 5 lần tạo đơn mỗi giờ theo tài khoản đã xác thực hoặc địa chỉ IP.
  */
 const createOrderLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5, // 5 orders per hour
+  windowMs: 60 * 60 * 1000,
+  max: 5,
   handler: rateLimitHandler('RATE_LIMIT_ORDER_CREATE'),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    // Use user ID if authenticated, otherwise use IP
+    // Gom hạn mức theo tài khoản để tránh né giới hạn bằng cách đổi IP.
     return req.user?._id ? `user_${req.user._id}` : req.ip;
   },
 });
 
 /**
- * Payment initiation limiter
- * 10 payment attempts per hour per IP
- * Prevent payment spam
+ * Giới hạn 10 lần khởi tạo thanh toán mỗi giờ theo tài khoản hoặc địa chỉ IP.
  */
 const initiatePaymentLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10, // 10 payment attempts per hour
+  windowMs: 60 * 60 * 1000,
+  max: 10,
   handler: rateLimitHandler('RATE_LIMIT_PAYMENT'),
   standardHeaders: true,
   legacyHeaders: false,
@@ -164,10 +149,7 @@ const initiatePaymentLimiter = rateLimit({
   },
 });
 
-/**
- * Add to cart limiter (if cart becomes server-side in future)
- * 50 updates per minute per IP
- */
+/** Giới hạn 30 yêu cầu tải tệp trong 15 phút theo tài khoản hoặc địa chỉ IP. */
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
@@ -178,25 +160,22 @@ const uploadLimiter = rateLimit({
 });
 
 /**
- * Add to cart limiter (if cart becomes server-side in future)
- * 50 updates per minute per IP
+ * Giới hạn 50 lần cập nhật giỏ hàng mỗi phút cho mỗi địa chỉ IP.
  */
 const updateCartLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 50, // 50 updates per minute
+  windowMs: 60 * 1000,
+  max: 50,
   handler: rateLimitHandler('RATE_LIMIT_CART_UPDATE'),
   standardHeaders: true,
   legacyHeaders: false,
 });
 
 /**
- * Token refresh limiter
- * 30 refresh attempts per hour per user/IP
- * Prevent token refresh brute force attacks
+ * Giới hạn 30 lần làm mới token mỗi giờ theo tài khoản hoặc địa chỉ IP.
  */
 const refreshTokenLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 30, // 30 refresh attempts per hour
+  windowMs: 60 * 60 * 1000,
+  max: 30,
   handler: rateLimitHandler('RATE_LIMIT_TOKEN_REFRESH'),
   standardHeaders: true,
   legacyHeaders: false,

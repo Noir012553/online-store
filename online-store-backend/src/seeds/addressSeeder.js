@@ -74,7 +74,7 @@ const seedAddresses = async () => {
       const customer = customers[customerIndex];
       const province = provinces[customerIndex % provinces.length];
 
-      // Use pre-loaded districts (O(1) map lookup instead of DB query)
+      // Tra cứu từ Map đã nạp sẵn để tránh truy vấn cơ sở dữ liệu trong vòng lặp.
       const districts = districtsByProvince.get(String(province.provinceId)) || [];
       if (districts.length === 0) {
         continue;
@@ -82,7 +82,7 @@ const seedAddresses = async () => {
 
       const district = districts[customerIndex % districts.length];
 
-      // Use pre-loaded wards (O(1) map lookup instead of DB query)
+      // Tra cứu từ Map đã nạp sẵn để tránh truy vấn cơ sở dữ liệu trong vòng lặp.
       const wards = wardsByDistrict.get(String(district.districtId)) || [];
       if (wards.length === 0) {
         continue;

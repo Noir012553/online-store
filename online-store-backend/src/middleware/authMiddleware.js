@@ -35,7 +35,7 @@ const protect = asyncHandler(async (req, res, next) => {
       authStage = 'user lookup';
       const user = await User.findById(decoded.id).select('-password +authVersion');
 
-      // Check if user exists and hasn't been soft-deleted
+      // Từ chối tài khoản không tồn tại hoặc đã bị xóa mềm.
       if (!user || user.isDeleted) {
         const error = new Error(getMessage(req.lang, 'auth-messages.userNotFound'));
         error.errorCode = 'USER_NOT_FOUND';
