@@ -1,6 +1,5 @@
 /**
- * Simplified Phase 4 E2E Test
- * Focus on: Migration validation + Health check
+ * Kiểm thử smoke dữ liệu và trạng thái cache sau di trú.
  */
 
 const assert = require('node:assert/strict');
@@ -23,7 +22,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
     if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
   });
 
-  // ============ TEST 1: Migration Data Integrity ============
+  // ============ TEST 1: Độ toàn vẹn dữ liệu sau di trú ============
   describe('Test 1: Migration Data Integrity', () => {
     it(`${CLI_SYMBOLS.success} New schemas have data (migration executed)`, async function() {
       const productCount = await ProductCatalogTranslationCache.countDocuments();
@@ -64,7 +63,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
     });
   });
 
-  // ============ TEST 2: Query Performance ============
+  // ============ TEST 2: Hiệu năng truy vấn ============
   describe('Test 2: Query Performance (O(1) vs O(N))', () => {
     it(`${CLI_SYMBOLS.success} New schema: 1 query for product specs (O(1))`, async function() {
       const startTime = Date.now();
@@ -86,7 +85,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
     it(`${CLI_SYMBOLS.success} Old schema: N queries for product specs (O(N) demo)`, async function() {
       const startTime = Date.now();
       
-      // Simulate N queries for specs
+      // Đọc các bản dịch thông số được lưu thành từng bản ghi ở schema cũ.
       const specs = await LiveTranslationCache.find({
         entityType: 'product_spec',
         targetLang: 'en'
@@ -101,7 +100,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
     });
   });
 
-  // ============ TEST 3: Language Coverage ============
+  // ============ TEST 3: Phạm vi ngôn ngữ ============
   describe('Test 3: Multi-language Support', () => {
     it(`${CLI_SYMBOLS.success} Check language distribution in new schemas`, async function() {
       const langDist = await ProductCatalogTranslationCache.aggregate([
@@ -119,7 +118,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
     });
   });
 
-  // ============ TEST 4: TTL Index Verification ============
+  // ============ TEST 4: Xác minh chỉ mục TTL ============
   describe('Test 4: TTL Indexes (Auto-cleanup)', () => {
     it(`${CLI_SYMBOLS.success} ProductCatalogTranslationCache has TTL (90 days)`, async function() {
       const indexes = await ProductCatalogTranslationCache.collection.listIndexes().toArray();
@@ -148,10 +147,9 @@ describe('PHASE 4: E2E Verification Tests', function() {
     });
   });
 
-  // ============ TEST 5: Fallback Logic ============
-  describe(`Test 5: Query Fallback (NEW ${CLI_SYMBOLS.arrowRight} OLD schema)`, () => {
-    it(`${CLI_SYMBOLS.success} If NEW schema empty, should fallback to OLD`, async function() {
-      // This would be tested in actual API endpoint
+  // ============ TEST 5: Dữ liệu cho kiểm tra phương án dự phòng ============
+  describe('Test 5: Translation data availability', () => {
+    it(`${CLI_SYMBOLS.success} At least one schema contains translation data`, async function() {
       const newCount = await ProductCatalogTranslationCache.countDocuments();
       const oldCount = await LiveTranslationCache.countDocuments();
 
@@ -163,7 +161,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
     });
   });
 
-  // ============ TEST 6: Health Check Status ============
+  // ============ TEST 6: Trạng thái dữ liệu tổng thể ============
   describe('Test 6: Overall System Health', () => {
     it(`${CLI_SYMBOLS.success} Health Check Summary`, async function() {
       const oldTotal = await LiveTranslationCache.countDocuments();
@@ -180,7 +178,7 @@ describe('PHASE 4: E2E Verification Tests', function() {
       assert.ok(newTotal > 0, 'No documents exist in the new translation schemas');
       console.log(`  ${CLI_SYMBOLS.success} New schema contains migrated data (${migrationProgress}% of old-schema volume)`);
 
-      // Error rate
+      // So sánh số bản dịch lỗi giữa hai schema.
       const oldErrors = await LiveTranslationCache.countDocuments({ status: { $nin: ['success', null] } });
       const newErrors = await ProductCatalogTranslationCache.countDocuments({ status: { $ne: 'success' } }) +
                         await UserContentTranslationCache.countDocuments({ status: { $ne: 'success' } });
