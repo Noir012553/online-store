@@ -1,5 +1,5 @@
 /**
- * CurrencyController - Controller quản lý mệnh giá
+ * Bộ điều khiển Controller quản lý mệnh giá
  */
 
 const currencyService = require('../services/currencyService');

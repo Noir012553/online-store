@@ -1,6 +1,5 @@
 /**
- * Routes cho analytics và dashboard
- * Toàn bộ endpoints là public (không yêu cầu authentication)
+ * Các route analytics và dashboard đều dùng middleware `protect` và `admin`.
  */
 const express = require('express');
 const router = express.Router();
@@ -120,8 +119,7 @@ router.get('/unused-coupons', protect, admin, getUnusedCoupons);
 
 /**
  * POST /api/analytics/clear-cache
- * Clear all analytics cache (for development/testing)
- * Clears cache for: dashboardStats, revenueTimeline, orderStatus, topProducts, dashboardData
+ * Xóa cache analytics (chỉ admin).
  */
 router.post('/clear-cache', protect, admin, (req, res) => {
   clearCache('dashboardStats');

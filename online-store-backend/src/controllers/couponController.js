@@ -1,8 +1,3 @@
-/**
- * Controller quản lý mã giảm giá (coupon)
- * Xử lý: CRUD coupon, tính toán giảm giá, soft delete
- * Hỗ trợ discount percentage/fixed, applicable products/categories, date range
- */
 const asyncHandler = require('express-async-handler');
 const { getMessage } = require('../i18n/messages');
 const { getDefaultLanguage, isSupportedLanguage } = require('../config/languageInventory');
@@ -34,11 +29,6 @@ const getActiveCurrencyCode = async (value) => {
 const convertCouponAmount = (amount, fromCode, toCode, exchangeRates) =>
   Math.round(convertOrderAmount(amount, fromCode, toCode, exchangeRates) * 100) / 100;
 
-/**
- * Lấy danh sách mã giảm giá (chỉ còn hạn và đang hoạt động)
- * @route GET /api/coupons
- * @access Public
- */
 const getCoupons = asyncHandler(async (req, res) => {
   const pageSize = Number(req.query.pageSize) || 10;
   const page = Number(req.query.pageNumber) || 1;
@@ -75,11 +65,6 @@ const getCoupons = asyncHandler(async (req, res) => {
   res.json({ coupons: await formatReportingCoupons(coupons, reportingCurrency, req.locale), page, pages: Math.ceil(count / pageSize), total: count });
 });
 
-/**
- * Lấy chi tiết mã giảm giá theo ID
- * @route GET /api/coupons/:id
- * @access Public
- */
 const getCouponById = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
   const requestedLang = req.query.lang || defaultLang;
@@ -97,12 +82,6 @@ const getCouponById = asyncHandler(async (req, res) => {
   }
 });
 
-/**
- * Xác thực và lấy mã giảm giá theo mã code
- * Kiểm tra còn hạn, đang hoạt động, chưa hết lượt sử dụng
- * @route GET /api/coupons/code/:code
- * @access Public
- */
 const getCouponByCode = asyncHandler(async (req, res) => {
   const { code } = req.params;
   const defaultLang = getDefaultLanguage().code;
@@ -161,12 +140,6 @@ const getDeletedCoupons = asyncHandler(async (req, res) => {
   res.json({ coupons: await formatCoupons(coupons, req.locale), page, pages: Math.ceil(count / pageSize), total: count });
 });
 
-/**
- * Tạo mã giảm giá mới (Admin only)
- * Hỗ trợ loại giảm giá theo % hoặc số tiền cố định
- * @route POST /api/coupons
- * @access Private/Admin
- */
 const createCoupon = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
   const requestedLang = req.query.lang || defaultLang;
@@ -286,11 +259,6 @@ const createCoupon = asyncHandler(async (req, res) => {
   res.status(201).json((await formatCoupons([createdCoupon], req.locale))[0]);
 });
 
-/**
- * Cập nhật thông tin mã giảm giá (Admin only)
- * @route PUT /api/coupons/:id
- * @access Private/Admin
- */
 const updateCoupon = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
   const requestedLang = req.query.lang || defaultLang;
@@ -403,11 +371,6 @@ const updateCoupon = asyncHandler(async (req, res) => {
   res.json((await formatCoupons([updatedCoupon], req.locale))[0]);
 });
 
-/**
- * Xóa mềm mã giảm giá (Admin only)
- * @route DELETE /api/coupons/:id
- * @access Private/Admin
- */
 const deleteCoupon = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
   const requestedLang = req.query.lang || defaultLang;
@@ -471,12 +434,6 @@ const restoreCoupon = asyncHandler(async (req, res) => {
   res.json({ message: getMessage(lang, 'admin-controllers-messages.coupon_restored'), coupon: (await formatCoupons([coupon], req.locale))[0] });
 });
 
-/**
- * Xóa cứng mã giảm giá (Admin only)
- * Xóa vĩnh viễn khỏi database
- * @route DELETE /api/coupons/:id/hard
- * @access Private/Admin
- */
 const hardDeleteCoupon = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
   const requestedLang = req.query.lang || defaultLang;
@@ -493,12 +450,6 @@ const hardDeleteCoupon = asyncHandler(async (req, res) => {
   res.json({ message: getMessage(lang, 'admin-controllers-messages.coupon_permanently_deleted') });
 });
 
-/**
- * Tính toán giá trị giảm giá cho đơn hàng
- * Kiểm tra điều kiện áp dụng, tính giá cuối cùng
- * @route POST /api/coupons/calculate
- * @access Public
- */
 const calculateDiscount = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
   const requestedLang = req.lang || defaultLang;

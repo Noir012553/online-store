@@ -3,32 +3,32 @@ const router = express.Router();
 const languageController = require('../controllers/languageController');
 const { protect, admin } = require('../middleware/authMiddleware');
 
-// Public: Get supported AI languages
+// Công khai: Lấy danh sách ngôn ngữ được hỗ trợ.
 router.get('/supported', languageController.getSupportedLanguages);
 router.get('/active-config', languageController.getActiveConfig);
 
-// Admin: Get all languages in system (used in admin UI)
+// Yêu cầu đăng nhập: Lấy danh sách ngôn ngữ trong hệ thống.
 router.get('/', protect, languageController.getAllLanguages);
 
-// Admin: Get language setup status (for monitoring 3-phase setup)
+// Chỉ admin: Xem trạng thái thiết lập ngôn ngữ.
 router.get('/:code/setup-status', protect, admin, languageController.getLanguageSetupStatus);
 
-// Admin: Get translation progress & error statistics
+// Chỉ admin: Xem tiến độ và thống kê lỗi dịch thuật.
 router.get('/:code/translation-progress', protect, admin, languageController.getTranslationProgress);
 
-// Admin: Get failed translations list (for manual override)
+// Chỉ admin: Xem danh sách bản dịch lỗi.
 router.get('/:code/failed-translations', protect, admin, languageController.getFailedTranslations);
 
-// Admin: Retry failed translations (trigger background job)
+// Chỉ admin: Yêu cầu dịch lại các bản dịch lỗi.
 router.post('/:code/retry-failed', protect, admin, languageController.retryFailedTranslations);
 
-// Admin: Create new language
+// Chỉ admin: Tạo ngôn ngữ mới.
 router.post('/', protect, admin, languageController.createLanguage);
 
-// Admin: Update language
+// Chỉ admin: Cập nhật ngôn ngữ.
 router.put('/:id', protect, admin, languageController.updateLanguage);
 
-// Admin: Delete language
+// Chỉ admin: Xóa ngôn ngữ.
 router.delete('/:id', protect, admin, languageController.deleteLanguage);
 
 module.exports = router;

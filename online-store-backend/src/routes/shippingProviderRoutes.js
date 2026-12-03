@@ -1,17 +1,4 @@
-/**
- * Routes quản lý nhà vận chuyển (Shipping Provider Configuration)
- * Base: /api/shipping-providers
- * 
- * Endpoints (Admin only):
- * - GET    /api/shipping-providers                    - Danh sách
- * - POST   /api/shipping-providers                    - Tạo mới
- * - GET    /api/shipping-providers/:id                - Chi tiết
- * - PUT    /api/shipping-providers/:id                - Cập nhật
- * - PUT    /api/shipping-providers/:id/toggle         - Bật/tắt
- * - DELETE /api/shipping-providers/:id                - Xóa mềm
- * - GET    /api/shipping-providers/deleted/list       - Danh sách xóa
- * - PUT    /api/shipping-providers/:id/restore        - Khôi phục
- */
+/** Đường dẫn gốc: /api/shipping-providers. */
 
 const express = require('express');
 const router = express.Router();
@@ -28,14 +15,13 @@ const {
   syncLocationData,
 } = require('../controllers/shippingProviderController');
 
-// All routes require admin access
+// Tất cả route yêu cầu đăng nhập và quyền quản trị.
 router.use(protect, admin);
 
-// Special routes (must be before /:id routes)
+// Đặt route cố định trước /:id để tránh bị khớp như một ID.
 router.post('/admin/sync-locations', syncLocationData);
 router.get('/deleted/list', getDeletedProviders);
 
-// Main routes
 router.get('/', getShippingProviders);
 router.post('/', createShippingProvider);
 router.get('/:id', getShippingProviderById);

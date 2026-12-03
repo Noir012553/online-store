@@ -1,8 +1,3 @@
-/**
- * Controller quản lý sản phẩm
- * Xử lý: CRUD sản phẩm, phân trang, tìm kiếm, lọc theo danh mục/nhãn hiệu
- * Hỗ trợ upload ảnh, soft/hard delete, top-rated products
- */
 const asyncHandler = require('express-async-handler');
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
@@ -249,9 +244,7 @@ const buildRatingFilter = (minRating, maxRating) => {
 };
 
 /**
- * Lấy danh sách sản phẩm tối ưu cho home page
- * Không populate reviews (quá nặng), chỉ populate category
- * @route GET /api/products/featured
+ * @route GET /api/products/featured/list
  * @access Public
  */
 const getFeaturedProducts = asyncHandler(async (req, res) => {
@@ -266,14 +259,13 @@ const getFeaturedProducts = asyncHandler(async (req, res) => {
   });
 
   req.featuredDebugStage = 'parse-pagination-and-currency';
-  const pageSize = Math.min(Number(req.query.pageSize) || 9, 500); // Max 500 products
+  const pageSize = Math.min(Number(req.query.pageSize) || 9, 500);
   const page = Number(req.query.pageNumber) || 1;
   const lang = req.lang;
   const reportingCurrency = req.query.currencyCode
     ? await getReportingCurrency(req.query.currencyCode)
     : null;
 
-  // Build query with filters (tương tự getProducts nhưng nhẹ hơn)
   const keywordFilters = [];
   if (typeof req.query.keyword === 'string') {
     const searchTerm = req.query.keyword.trim();
@@ -477,11 +469,6 @@ const getFeaturedProducts = asyncHandler(async (req, res) => {
   res.json(responsePayload);
 });
 
-/**
- * Lấy danh sách sản phẩm với phân trang, tìm kiếm và lọc
- * @route GET /api/products
- * @access Public
- */
 const getAdminTranslationProducts = asyncHandler(async (req, res) => {
   const pageSize = Math.min(Number(req.query.pageSize) || 10, 500);
   const page = Number(req.query.pageNumber) || 1;
@@ -558,15 +545,18 @@ const getAdminProducts = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @route GET /api/products
+ * @access Public
+ */
 const getProducts = asyncHandler(async (req, res) => {
-  const pageSize = Math.min(Number(req.query.pageSize) || 9, 500); // Max 500 products
+  const pageSize = Math.min(Number(req.query.pageSize) || 9, 500);
   const page = Number(req.query.pageNumber) || 1;
   const lang = req.lang;
   const reportingCurrency = req.query.currencyCode
     ? await getReportingCurrency(req.query.currencyCode)
     : null;
 
-  // Build keyword filter - search by name and price
   const keywordFilters = [];
   if (typeof req.query.keyword === 'string') {
     const searchTerm = req.query.keyword.trim();
@@ -577,19 +567,19 @@ const getProducts = asyncHandler(async (req, res) => {
       name: regex
     });
 
-    // If keyword is numeric, also search by price
+    // Từ khóa dạng số cũng được dùng để tìm theo giá.
     if (!isNaN(searchTerm) && searchTerm !== '') {
       const priceValue = Number(searchTerm);
 
       let lowerBound, upperBound;
 
       if (priceValue < 1000000) {
-        // Prefix search: 85 -> 850000 to 859999, 3 -> 3000000 to 3999999
+        // Tìm theo tiền tố để hỗ trợ nhập nhanh giá theo đơn vị triệu.
         const multiplier = Math.pow(10, 6 - searchTerm.length);
         lowerBound = priceValue * multiplier;
         upperBound = (priceValue + 1) * multiplier - 1;
       } else {
-        // Exact range search: price >= 1 million, search with ±10% range
+        // Nới phạm vi 10% để khớp sai số khi nhập giá từ một triệu trở lên.
         lowerBound = priceValue * 0.9;
         upperBound = priceValue * 1.1;
       }
@@ -642,7 +632,6 @@ const getProducts = asyncHandler(async (req, res) => {
     }
     : null;
 
-  // Price range filter
   const priceFilter = {};
   if (req.query.minPrice || req.query.maxPrice) {
     priceFilter.price = {};
@@ -650,7 +639,6 @@ const getProducts = asyncHandler(async (req, res) => {
     if (req.query.maxPrice) priceFilter.price.$lte = Number(req.query.maxPrice);
   }
 
-  // Stock status filter
   const stockFilter = {};
   if (req.query.inStock !== undefined && req.query.inStock !== '') {
     const inStock = req.query.inStock === 'true';
@@ -678,7 +666,6 @@ const getProducts = asyncHandler(async (req, res) => {
     highlightFilters.push(shockDiscountFilter);
   }
 
-  // Build final query
   const query = { isDeleted: false, isPublished: true, ...category, ...brand, ...priceFilter, ...stockFilter, ...EXCLUDED_BRAND_FILTER };
   if (highlightFilters.length > 0) {
     query.$and = query.$and || [];
@@ -713,12 +700,6 @@ const getProducts = asyncHandler(async (req, res) => {
   res.json({ products: await formatProductsForDisplay(localizedProducts, reportingCurrency, req.locale), page, pages: Math.ceil(count / pageSize), total: count });
 });
 
-/**
- * Lấy chi tiết sản phẩm theo ID
- * Hỗ trợ `lang` query parameter để dịch product name/description
- * @route GET /api/products/:id
- * @access Public
- */
 const loadProductById = async (req, res, includeUnpublished) => {
   const lang = req.lang;
   const reportingCurrency = req.query.currencyCode
@@ -908,7 +889,7 @@ const createProduct = asyncHandler(async (req, res) => {
     throw new Error('isPublished must be a boolean');
   }
 
-  // ==================== VALIDATE PRICE AND STOCK ====================
+
   const numPrice = parseFloat(price);
   const numCountInStock = parseInt(countInStock);
 
@@ -962,7 +943,6 @@ const createProduct = asyncHandler(async (req, res) => {
     throw new Error('A valid active base currency is required');
   }
 
-  // Validate and parse originalPrice if provided
   let numOriginalPrice = originalPrice ? parseFloat(originalPrice) : undefined;
   if (originalPrice && (isNaN(numOriginalPrice) || numOriginalPrice < numPrice)) {
     numOriginalPrice = undefined;
@@ -1025,7 +1005,6 @@ const createProduct = asyncHandler(async (req, res) => {
     console.warn('[PRODUCT_CREATE] Failed to create localized slugs:', error.message);
   });
 
-  // Populate fields để response data consistent với getProductById
   const populatedProduct = await withTimeout(
     Product.findById(createdProduct._id)
       .populate('reviews')
@@ -1033,8 +1012,7 @@ const createProduct = asyncHandler(async (req, res) => {
     8000
   );
 
-  // ==================== REAL-TIME BROADCAST ====================
-  // Emit socket event để admin dashboard cập nhật tự động
+
   try {
     const io = req.app.get('io');
     if (io) {
@@ -1055,7 +1033,7 @@ const createProduct = asyncHandler(async (req, res) => {
       });
     }
   } catch (err) {
-    // Socket broadcast error không nên làm request fail
+    // Lỗi phát sự kiện không làm thất bại thao tác sản phẩm đã lưu.
     console.warn('[WARNING] Failed to broadcast new product:', err.message);
   }
 
@@ -1089,8 +1067,8 @@ const updateProduct = asyncHandler(async (req, res) => {
 
   const previousSourceHash = getProductSourceHash(product);
 
-  // ==================== VALIDATE PRICE AND STOCK ====================
-  // Only validate if they're being updated
+
+  // Chỉ kiểm tra các trường có trong yêu cầu cập nhật.
   if (price !== undefined) {
     const numPrice = parseFloat(price);
     if (isNaN(numPrice) || numPrice <= 0) {
@@ -1309,7 +1287,6 @@ const updateProduct = asyncHandler(async (req, res) => {
     8000
   );
 
-  // ==================== REAL-TIME BROADCAST ====================
   try {
     const io = req.app.get('io');
     if (io) {
@@ -1353,7 +1330,7 @@ const deleteProduct = asyncHandler(async (req, res) => {
     throw new Error(getMessage(String(lang || DEFAULT_LANG).toUpperCase(), 'admin-controllers-messages.product_not_found'));
   }
 
-  // Prevent double soft-delete
+  // Không cho xóa mềm lại sản phẩm đã bị xóa.
   if (product.isDeleted) {
     res.status(400);
     throw new Error(getMessage(String(lang || DEFAULT_LANG).toUpperCase(), 'admin-controllers-messages.product_already_deleted'));
@@ -1371,15 +1348,14 @@ const deleteProduct = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  // ==================== REAL-TIME BROADCAST ====================
-  // Emit socket event để admin dashboard cập nhật tự động
+
   try {
     const io = req.app.get('io');
     if (io) {
       broadcastProductDeleted(io, product._id.toString());
     }
   } catch (err) {
-    // Socket broadcast error không nên làm request fail
+    // Lỗi phát sự kiện không làm thất bại thao tác sản phẩm đã lưu.
     console.warn('[WARNING] Failed to broadcast product delete:', err.message);
   }
 
@@ -1422,8 +1398,7 @@ const restoreProduct = asyncHandler(async (req, res) => {
     8000
   );
 
-  // ==================== REAL-TIME BROADCAST ====================
-  // Emit socket event để admin dashboard cập nhật tự động
+
   try {
     const io = req.app.get('io');
     if (io) {
@@ -1444,7 +1419,7 @@ const restoreProduct = asyncHandler(async (req, res) => {
       });
     }
   } catch (err) {
-    // Socket broadcast error không nên làm request fail
+    // Lỗi phát sự kiện không làm thất bại thao tác sản phẩm đã lưu.
     console.warn('[WARNING] Failed to broadcast product restore:', err.message);
   }
 
@@ -1473,7 +1448,7 @@ const getDeletedProducts = asyncHandler(async (req, res) => {
   const products = await withTimeout(
     Product.find(query)
       .populate('category')
-      .lean() // Use lean() to reduce memory overhead for large product lists
+      .lean() // Giảm bộ nhớ khi tải danh sách sản phẩm lớn.
       .sort({ updatedAt: -1 })
       .limit(pageSize)
       .skip(pageSize * (page - 1)),
@@ -1536,7 +1511,7 @@ const hardDeleteProduct = asyncHandler(async (req, res) => {
 });
 
 /**
- * Lấy sản phẩm được đề xuất (phổ biến nhất)
+ * Lấy sản phẩm có đánh giá cao nhất
  * @route GET /api/products/top/rated
  * @access Public
  */
@@ -1565,15 +1540,12 @@ const getTopRatedProducts = asyncHandler(async (req, res) => {
 });
 
 /**
- * Lấy thống kê chung của cửa hàng (Public) - Optimized with aggregation
- * Sử dụng MongoDB aggregation pipeline để tính tất cả metrics trong 1 query
  * @route GET /api/products/stats/overview
  * @access Public
  */
 const getStatsOverview = asyncHandler(async (req, res) => {
   const reportingCurrency = await getReportingCurrency(req.query.currency);
 
-  // Tính stats sản phẩm với aggregation
   const productStats = await withTimeout(
     Product.aggregate([
       { $match: { isDeleted: false, isPublished: true } },
@@ -1595,7 +1567,6 @@ const getStatsOverview = asyncHandler(async (req, res) => {
     sumOrdersInCurrency({ isDeleted: false }, reportingCurrency),
   ]);
 
-  // Đếm khách hàng
   const totalCustomers = await withTimeout(
     User.countDocuments({ role: 'user', isDeleted: false }),
     5000
@@ -1621,8 +1592,7 @@ const getStatsOverview = asyncHandler(async (req, res) => {
 });
 
 /**
- * Lấy danh sách testimonials từ reviews (Public)
- * @route GET /api/products/testimonials/featured
+ * @route GET /api/products/about/media
  * @access Public
  */
 const getAboutMedia = asyncHandler(async (req, res) => {
@@ -1658,6 +1628,10 @@ const getAboutMedia = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @route GET /api/products/testimonials/featured
+ * @access Public
+ */
 const getTestimonials = asyncHandler(async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 6;
@@ -1665,7 +1639,7 @@ const getTestimonials = asyncHandler(async (req, res) => {
     const lang = (req.query.lang || defaultLang.code).toLowerCase();
     const langUpper = String(lang || DEFAULT_LANG).toUpperCase();
 
-    // Load role labels from StaticTranslation (Rule #1: Static UI via i18n)
+    // Nhãn vai trò giao diện được lấy từ bản dịch tĩnh.
     const StaticTranslation = require('../models/StaticTranslation');
     let roleLabels = {
       customer: 'Customer',
@@ -1673,7 +1647,7 @@ const getTestimonials = asyncHandler(async (req, res) => {
     };
     let fallbackLabels = roleLabels;
     try {
-      // Load target language translations (use lowercase to match seeded data)
+      // Mã ngôn ngữ viết thường để khớp với dữ liệu seed.
       const staticTrans = await StaticTranslation.findOne({
         code: lang,
         namespace: 'testimonial',
@@ -1686,7 +1660,7 @@ const getTestimonials = asyncHandler(async (req, res) => {
         };
       }
 
-      // Load fallback translations for all non-default language requests
+      // Dùng ngôn ngữ mặc định làm phương án dự phòng cho bản dịch còn thiếu.
       if (lang !== DEFAULT_LANG) {
         const fallbackTrans = await StaticTranslation.findOne({
           code: DEFAULT_LANG,
@@ -1698,7 +1672,6 @@ const getTestimonials = asyncHandler(async (req, res) => {
             customer: fallbackTrans.translations.role_customer || roleLabels.customer,
             anonymous: fallbackTrans.translations.anonymous_customer || roleLabels.anonymous,
           };
-          // Use fallback for missing keys in target language
           roleLabels = {
             customer: staticTrans?.translations?.role_customer || fallbackLabels.customer,
             anonymous: staticTrans?.translations?.anonymous_customer || fallbackLabels.anonymous,
@@ -1724,7 +1697,7 @@ const getTestimonials = asyncHandler(async (req, res) => {
       return isCustomerReview && isAboutReviewer && Boolean(review.avatar);
     });
 
-    // Fetch translation cache for review content if needed (only for non-default languages)
+    // Chỉ tải cache nội dung đánh giá khi yêu cầu ngôn ngữ khác mặc định.
     let translationMap = {};
     if (lang !== DEFAULT_LANG) {
       const translations = await UserContentTranslationCache.find({
@@ -1736,10 +1709,9 @@ const getTestimonials = asyncHandler(async (req, res) => {
       );
     }
 
-    // Pick random testimonials to vary the results
+    // Xáo trộn để thay đổi các đánh giá được hiển thị.
     const shuffled = filteredReviews.sort(() => Math.random() - 0.5);
     const testimonials = shuffled.slice(0, limit).map(review => {
-      // Get translated content if available
       let content = review.comment;
       const reviewId = review._id.toString();
       if (translationMap[reviewId] && translationMap[reviewId].content) {

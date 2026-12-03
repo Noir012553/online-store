@@ -1,8 +1,3 @@
-/**
- * Controller quản lý danh mục sản phẩm
- * Xử lý: CRUD danh mục, phân trang, tìm kiếm, soft/hard delete
- * Kiểm tra trùng lặp tên danh mục
- */
 const asyncHandler = require('express-async-handler');
 const crypto = require('crypto');
 const Category = require('../models/Category');
@@ -28,11 +23,6 @@ const createCategorySlug = (value) => value
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-|-$/g, '');
 
-/**
- * Lấy danh sách danh mục sản phẩm với phân trang và tìm kiếm
- * @route GET /api/categories
- * @access Public
- */
 const getCategories = asyncHandler(async (req, res) => {
   try {
     const pageSize = Math.min(parseInt(req.query.pageSize) || 10, 500);
@@ -109,11 +99,6 @@ const getCategories = asyncHandler(async (req, res) => {
   }
 });
 
-/**
- * Lấy chi tiết danh mục theo ID
- * @route GET /api/categories/:id
- * @access Public
- */
 const getCategoryById = asyncHandler(async (req, res) => {
   const lang = req.lang;
   const category = await Category.findOne({ _id: req.params.id, isDeleted: false }).lean();
@@ -126,11 +111,6 @@ const getCategoryById = asyncHandler(async (req, res) => {
   res.json(await localizeCategory(category, req.lang));
 });
 
-/**
- * Tạo danh mục sản phẩm mới (Admin only)
- * @route POST /api/categories
- * @access Private/Admin
- */
 const createCategory = asyncHandler(async (req, res) => {
   const { name, sourceNames, description, translationKey, icon, image, key, slug } = req.body;
   const lang = req.lang;
@@ -143,7 +123,6 @@ const createCategory = asyncHandler(async (req, res) => {
     throw new Error(getMessage(lang, 'admin-controllers-messages.missing_invalid_fields'));
   }
 
-  // Check uniqueness on name
   const categoryExists = await Category.findOne({ name: { $regex: escapeRegex(normalizedName), $options: 'i' }, isDeleted: false });
 
   if (categoryExists) {
@@ -167,11 +146,6 @@ const createCategory = asyncHandler(async (req, res) => {
   res.status(201).json(await localizeCategory(categoryResponse, req.lang));
 });
 
-/**
- * Cập nhật thông tin danh mục (Admin only)
- * @route PUT /api/categories/:id
- * @access Private/Admin
- */
 const updateCategory = asyncHandler(async (req, res) => {
   const { name, sourceNames, description, translationKey, icon, image, key, slug } = req.body;
   const lang = req.lang;
@@ -197,11 +171,6 @@ const updateCategory = asyncHandler(async (req, res) => {
   }
 });
 
-/**
- * Xóa mềm danh mục (Admin only)
- * @route DELETE /api/categories/:id
- * @access Private/Admin
- */
 const deleteCategory = asyncHandler(async (req, res) => {
   const lang = req.lang;
   const category = await Category.findById(req.params.id);
@@ -216,12 +185,6 @@ const deleteCategory = asyncHandler(async (req, res) => {
   }
 });
 
-/**
- * Xóa cứng danh mục (Super Admin only)
- * Xóa vĩnh viễn khỏi database
- * @route DELETE /api/categories/:id/hard
- * @access Private/SuperAdmin
- */
 const hardDeleteCategory = asyncHandler(async (req, res) => {
   const lang = req.lang;
   const category = await Category.findById(req.params.id);

@@ -170,13 +170,13 @@ React/Next.js thường phù hợp với function component, hook và hàm thu�
 
 ## Ghi nhận phạm vi chuẩn hóa comment
 
-Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc trên tại các file sau:
+Comment trong backend và frontend đã được rà soát và chuẩn hóa theo các nguyên tắc trên tại các file sau:
 
 - **Thanh toán:** `online-store-backend/src/services/paymentService.js`, `online-store-backend/src/adapters/payment/VnpayAdapter.js`.
 - **Middleware, khách hàng và địa chỉ:** `online-store-backend/src/middleware/rateLimitMiddleware.js`, `online-store-backend/src/middleware/authMiddleware.js`, `online-store-backend/src/models/Customer.js`, `online-store-backend/src/seeds/addressSeeder.js`.
-- **Giao nhận GHN:** `online-store-backend/src/services/ghnService.js`, `online-store-backend/src/controllers/shipmentController.js`, `online-store-backend/src/controllers/shippingProviderController.js`.
+- **Giao nhận GHN:** `online-store-backend/src/services/ghnService.js`, `online-store-backend/src/controllers/shipmentController.js`, `online-store-backend/src/controllers/shippingProviderController.js`, `online-store-backend/src/routes/shipmentRoutes.js`.
 - **Sản phẩm và dịch thuật:** `online-store-backend/src/utils/translationValidator.js`, `online-store-backend/src/utils/productImportValidator.js`, `online-store-backend/src/utils/specNormalizer.js`, `online-store-backend/src/services/translationSeederService.js`, `online-store-backend/src/services/translationHelper.js`, `online-store-backend/src/services/translationSeederHelper.js`.
-- **Đơn hàng và xác thực:** `online-store-backend/src/controllers/orderController.js`, `online-store-backend/src/controllers/customerController.js`, `online-store-backend/src/services/orderCustomerRepairService.js`, `online-store-backend/src/controllers/userController.js`, `online-store-backend/src/utils/generateToken.js`.
+- **Đơn hàng và xác thực:** `online-store-backend/src/controllers/orderController.js`, `online-store-backend/src/controllers/customerController.js`, `online-store-backend/src/services/orderCustomerRepairService.js`, `online-store-backend/src/controllers/userController.js`, `online-store-backend/src/utils/generateToken.js`, `online-store-backend/src/routes/orderRoutes.js`, `online-store-backend/src/routes/userRoutes.js`.
 - **Email và chỉ mục đa ngôn ngữ:** `online-store-backend/src/services/emailService.js`, `online-store-backend/scripts/setup-i18n-indexes.js`.
 - **Cache, middleware lỗi và blacklist token:** `online-store-backend/src/utils/cacheUtils.js`, `online-store-backend/src/middleware/errorMiddleware.js`, `online-store-backend/src/models/TokenBlacklist.js`.
 - **Ngôn ngữ và validation:** `online-store-backend/src/config/languageInventory.js`, `online-store-backend/src/middleware/languageMiddleware.js`, `online-store-backend/src/middleware/validationMiddleware.js`.
@@ -224,7 +224,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Banner:** `online-store-frontend/src/components/BannerSlot.tsx`.
 - **Quản lý bản dịch:** `online-store-frontend/src/components/admin/TranslationManagementPage.tsx`.
 - **Socket và khởi tạo GHN:** `online-store-backend/src/socket/socketHandler.js`, `online-store-backend/src/seeds/ghnSeeder.js`.
-- **Ngôn ngữ và phân tích:** `online-store-backend/src/controllers/languageController.js`, `online-store-backend/src/controllers/analyticsController.js`.
+- **Ngôn ngữ và phân tích:** `online-store-backend/src/controllers/languageController.js`, `online-store-backend/src/controllers/analyticsController.js`, `online-store-backend/src/routes/languageRoutes.js`, `online-store-backend/src/routes/analyticsRoutes.js`.
 - **Blacklist token:** `online-store-backend/src/utils/tokenBlacklist.js`.
 - **Timeout thao tác cơ sở dữ liệu:** `online-store-backend/src/utils/mongooseUtils.js`.
 - **Schema danh mục:** `online-store-backend/src/models/Category.js`.
@@ -239,7 +239,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Trạng thái seed:** `online-store-backend/src/models/SeedStatus.js`.
 - **Cache dịch danh mục:** `online-store-backend/src/models/CategoryCatalogTranslationCache.js`.
 - **Bản dịch banner:** `online-store-backend/src/models/BannerTranslation.js`.
-- **Banner backend:** `online-store-backend/src/controllers/bannerController.js`.
+- **Banner backend:** `online-store-backend/src/controllers/bannerController.js`, `online-store-backend/src/routes/bannerRoutes.js`.
 - **Registry seed:** `online-store-backend/src/seeds/seedRegistry.js`.
 - **Seed bản dịch thông số:** `online-store-backend/src/seeds/specTranslationSeeder.js`.
 - **Seed lịch sử tỷ giá:** `online-store-backend/src/seeds/exchangeRateHistorySeeder.js`.
@@ -251,15 +251,20 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Seed người dùng và đánh giá:** `online-store-backend/src/seeds/userSeeder.js`, `online-store-backend/src/seeds/reviewSeeder.js`.
 - **Xử lý seed dịch lại:** `online-store-backend/src/seeds/retranslateSeeder.js`.
 - **Điều phối các module seed:** `online-store-backend/src/seeds/index.js`.
-- **IP client và controller dịch thuật:** `online-store-backend/src/utils/getClientIp.js`, `online-store-backend/src/controllers/translationController.js`.
+- **IP client và API dịch thuật:** `online-store-backend/src/utils/getClientIp.js`, `online-store-backend/src/controllers/translationController.js`, `online-store-backend/src/routes/translationRoutes.js`.
 - **Registry kiểm thử và gateway thanh toán cơ sở:** `online-store-backend/src/test/test-registry.js`, `online-store-backend/src/adapters/payment/BasePaymentGateway.js`.
+- **Kiểm thử dữ liệu di trú bản dịch:** `online-store-backend/src/test/translation-migration-smoke.test.js`.
 - **Ghi log seed và tạo token đặt lại mật khẩu:** `online-store-backend/src/utils/seedLogger.js`, `online-store-backend/src/utils/resetTokenGenerator.js`.
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
 - **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
-- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`.
+- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`, `online-store-backend/src/controllers/exchangeRateController.js`, `online-store-backend/src/routes/exchangeRateRoutes.js`.
+- **API tiền tệ:** `online-store-backend/src/controllers/currencyController.js`, `online-store-backend/src/routes/currencyRoutes.js`.
 - **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
-- **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`.
-- **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.
+- **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`, `online-store-backend/src/routes/shippingRoutes.js`.
+- **Nhà vận chuyển:** `online-store-backend/src/controllers/shippingProviderController.js`, `online-store-backend/src/routes/shippingProviderRoutes.js`.
+- **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`, `online-store-backend/src/routes/addressRoutes.js`.
+- **API danh mục và mã giảm giá:** `online-store-backend/src/controllers/categoryController.js`, `online-store-backend/src/controllers/couponController.js`, `online-store-backend/src/routes/categoryRoutes.js`, `online-store-backend/src/routes/couponRoutes.js`.
+- **API sản phẩm:** `online-store-backend/src/controllers/productController.js`, `online-store-backend/src/routes/productRoutes.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
