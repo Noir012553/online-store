@@ -248,6 +248,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Seed danh mục và tải bản dịch i18n:** `online-store-backend/src/seeds/categorySeeder.js`, `online-store-backend/src/seeds/i18nOnlySeeder.js`.
 - **Seed lại và đồng bộ bản dịch tĩnh:** `online-store-backend/src/seeds/reseedTranslations.js`, `online-store-backend/src/seeds/translationSeeder.js`.
 - **Seed mã giảm giá và khách hàng:** `online-store-backend/src/seeds/couponSeeder.js`, `online-store-backend/src/seeds/customerSeeder.js`.
+- **Seed người dùng và đánh giá:** `online-store-backend/src/seeds/userSeeder.js`, `online-store-backend/src/seeds/reviewSeeder.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
