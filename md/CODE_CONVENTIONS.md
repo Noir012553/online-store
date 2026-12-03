@@ -256,7 +256,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Ghi log seed và tạo token đặt lại mật khẩu:** `online-store-backend/src/utils/seedLogger.js`, `online-store-backend/src/utils/resetTokenGenerator.js`.
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
 - **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
-- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`.
+- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`, `online-store-backend/src/controllers/exchangeRateController.js`.
 - **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`.
 - **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.

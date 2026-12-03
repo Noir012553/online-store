@@ -1,5 +1,5 @@
 /**
- * ExchangeRateController - Controller quản lý tỷ giá quy đổi
+ * Controller quản lý tỷ giá quy đổi
  */
 
 const exchangeRateService = require('../services/exchangeRateService');
@@ -158,7 +158,7 @@ exports.createExchangeRate = async (req, res) => {
     const adminLang = getAdminLanguage(req);
     const { fromCode, toCode, rate, source, isActive } = req.body;
 
-    // Validation
+
     if (!fromCode || !toCode || rate === undefined) {
       return res.status(400).json({
         success: false,
@@ -269,7 +269,7 @@ exports.convertAmount = async (req, res) => {
     const adminLang = getAdminLanguage(req);
     const { amount, fromCode, toCode } = req.body;
 
-    // Validation
+
     if (amount === undefined || !fromCode || !toCode) {
       return res.status(400).json({
         success: false,
@@ -314,7 +314,7 @@ exports.convertAmount = async (req, res) => {
 
 /**
  * GET /api/exchange-rates/history/:fromCode/:toCode
- * Lấy lịch sử tỷ giá (PHASE 3.5)
+ * Lấy lịch sử tỷ giá
  */
 exports.getExchangeRateHistory = async (req, res) => {
   try {
@@ -351,7 +351,7 @@ exports.getExchangeRateHistory = async (req, res) => {
 
 /**
  * GET /api/exchange-rates/stats/:fromCode/:toCode
- * Lấy thống kê tỷ giá (PHASE 3.5)
+ * Lấy thống kê tỷ giá
  */
 exports.getExchangeRateStats = async (req, res) => {
   try {
@@ -386,7 +386,7 @@ exports.getExchangeRateStats = async (req, res) => {
 
 /**
  * POST /api/exchange-rates/scheduler/update
- * Cập nhật tỷ giá ngay lập tức (Admin only) (PHASE 3.5)
+ * Cập nhật tỷ giá ngay lập tức (Admin only)
  */
 exports.updateRatesNow = async (req, res) => {
   try {
@@ -409,7 +409,7 @@ exports.updateRatesNow = async (req, res) => {
 
 /**
  * GET /api/exchange-rates/scheduler/status
- * Lấy trạng thái scheduler (Admin only) (PHASE 3.5)
+ * Lấy trạng thái scheduler (Admin only)
  */
 exports.getSchedulerStatus = async (req, res) => {
   try {
