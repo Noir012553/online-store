@@ -260,6 +260,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`.
 - **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.
+- **API danh mục và mã giảm giá:** `online-store-backend/src/controllers/categoryController.js`, `online-store-backend/src/controllers/couponController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
