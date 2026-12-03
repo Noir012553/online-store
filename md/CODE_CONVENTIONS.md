@@ -239,6 +239,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Trạng thái seed:** `online-store-backend/src/models/SeedStatus.js`.
 - **Cache dịch danh mục:** `online-store-backend/src/models/CategoryCatalogTranslationCache.js`.
 - **Bản dịch banner:** `online-store-backend/src/models/BannerTranslation.js`.
+- **Banner backend:** `online-store-backend/src/controllers/bannerController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
