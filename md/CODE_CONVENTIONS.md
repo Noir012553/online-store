@@ -251,7 +251,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Seed người dùng và đánh giá:** `online-store-backend/src/seeds/userSeeder.js`, `online-store-backend/src/seeds/reviewSeeder.js`.
 - **Xử lý seed dịch lại:** `online-store-backend/src/seeds/retranslateSeeder.js`.
 - **Điều phối các module seed:** `online-store-backend/src/seeds/index.js`.
-- **IP client và controller dịch thuật:** `online-store-backend/src/utils/getClientIp.js`, `online-store-backend/src/controllers/translationController.js`.
+- **IP client và API dịch thuật:** `online-store-backend/src/utils/getClientIp.js`, `online-store-backend/src/controllers/translationController.js`, `online-store-backend/src/routes/translationRoutes.js`.
 - **Registry kiểm thử và gateway thanh toán cơ sở:** `online-store-backend/src/test/test-registry.js`, `online-store-backend/src/adapters/payment/BasePaymentGateway.js`.
 - **Ghi log seed và tạo token đặt lại mật khẩu:** `online-store-backend/src/utils/seedLogger.js`, `online-store-backend/src/utils/resetTokenGenerator.js`.
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.

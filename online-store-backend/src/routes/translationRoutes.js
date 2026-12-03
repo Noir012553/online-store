@@ -4,10 +4,10 @@ const translationController = require('../controllers/translationController');
 const { protect, admin } = require('../middleware/authMiddleware');
 const { translationAiLimiter, dynamicTranslationLimiter } = require('../middleware/rateLimitMiddleware');
 
-// Admin namespaces
+// Công khai: Liệt kê namespace được hỗ trợ.
 router.get('/namespaces', translationController.getSupportedNamespaces);
 
-// Admin static routes (must come before :id pattern)
+// Đặt các route admin cụ thể trước route /admin/:id tổng quát.
 router.post(
   '/admin/sync-from-json',
   protect,
@@ -127,7 +127,7 @@ router.get(
   translationController.listTranslations
 );
 
-// Admin dynamic routes (with :id parameter)
+// Route /admin/:id tổng quát được đặt sau các route admin cụ thể.
 router.get(
   '/admin/:id',
   protect,
@@ -170,14 +170,13 @@ router.post(
   translationController.restoreTranslation
 );
 
-// Public routes
 router.get('/fallback', translationController.getFallbackTranslations);
 
 router.get('/health', translationController.getTranslationHealth);
 
 router.post('/translate', translationAiLimiter, translationController.translateText);
 
-// Layer 2 (Products): Translate to all 9 languages
+// Dịch sản phẩm sang toàn bộ ngôn ngữ được hỗ trợ.
 router.post(
   '/translate-products-all',
   protect,
@@ -186,7 +185,7 @@ router.post(
   translationController.translateProductAll9Languages
 );
 
-// Rule #2: Dynamic data translation endpoints (for frontend translationHelper.ts)
+// Endpoint dịch dữ liệu động được gọi từ translationHelper.ts.
 router.post('/dynamic', dynamicTranslationLimiter, translationController.getDynamicTranslations);
 
 router.get('/verify', translationController.verifyTranslationConsistency);
@@ -223,7 +222,7 @@ router.post(
   translationController.createStaticTranslation
 );
 
-// ============ ADMIN DASHBOARD APIs (Phase 2) ============
+// Các endpoint quản trị tiến độ và xử lý bản dịch.
 
 router.get(
   '/admin/status/:lang',
@@ -260,7 +259,7 @@ router.post(
   translationController.batchEditTranslations
 );
 
-// ============ MANUAL OVERRIDE APIs (Layer 2 - Products) ============
+// Các endpoint ghi đè bản dịch thủ công.
 
 router.post(
   '/admin/manual-override',
