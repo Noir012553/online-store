@@ -1,7 +1,7 @@
 /**
  * Model đánh giá sản phẩm
- * Mỗi user chỉ review 1 sản phẩm một lần
- * Quản lý rating (1-5), comment, cập nhật product rating trung bình
+ * Mỗi người dùng chỉ được tạo một đánh giá chưa xóa cho mỗi sản phẩm; controller kiểm tra ràng buộc này.
+ * Quản lý điểm đánh giá (1-5), bình luận và điểm trung bình của sản phẩm.
  */
 
 const mongoose = require('mongoose');
@@ -25,20 +25,23 @@ const assetMetadataSchema = new mongoose.Schema({
  * @field {String} name - Tên người đánh giá (bắt buộc)
  * @field {Number} rating - Điểm đánh giá (1-5, bắt buộc)
  * @field {String} comment - Nội dung bình luận (bắt buộc)
- * @field {String} avatar - Đường dẫn ảnh avatar người review (URL)
+ * @field {String} avatar - URL ảnh đại diện người đánh giá, null nếu không có ảnh.
  * @field {ObjectId} user - ID người dùng đánh giá (ref: User, bắt buộc)
  * @field {ObjectId} product - ID sản phẩm được đánh giá (ref: Product, bắt buộc)
- * @field {Boolean} isDeleted - Cờ xóa mềm (mặc định: false)
- * @field {Date} createdAt - Thời điểm tạo (auto)
- * @field {Date} updatedAt - Thời điểm cập nhật (auto)
+ * @field {Object} role - Nội dung theo mã ngôn ngữ; controller trả về nội dung theo ngôn ngữ yêu cầu.
+ * @field {String} avatarPublicId - ID công khai của avatar (controller hiện đặt null).
+ * @field {Object} avatarAsset - Metadata của tài sản ảnh.
+ * @field {Boolean} isDeleted - Cờ xóa mềm (mặc định: false).
+ * @field {Date} createdAt - Thời điểm tạo (tự động).
+ * @field {Date} updatedAt - Thời điểm cập nhật (tự động).
  *
- * @index {product, isDeleted} - Tìm đánh giá của sản phẩm + filter xóa mềm
- * @index {user} - Tìm đánh giá của người dùng
+ * @index {product, isDeleted} - Tra cứu đánh giá theo sản phẩm và trạng thái xóa mềm.
+ * @index {user} - Tra cứu đánh giá theo người dùng.
  *
  * @logic
- *   - Mỗi user chỉ có thể đánh giá 1 lần trên mỗi sản phẩm
- *   - Khi xóa/update review, tự động cập nhật rating & numReviews của Product
- *   - Avatar có thể upload từ form hoặc để trống (fallback dicebear)
+ *   - Index {product, user, isDeleted} không unique; việc chặn đánh giá trùng được thực hiện trong controller.
+ *   - Khi tạo, xóa hoặc cập nhật đánh giá, controller cập nhật điểm trung bình và số lượt đánh giá của sản phẩm.
+ *   - Avatar lấy từ tài sản ảnh nếu có; nếu không có thì giá trị là null.
  */
 const reviewSchema = mongoose.Schema(
   {
@@ -85,10 +88,10 @@ const reviewSchema = mongoose.Schema(
   }
 );
 
-// Indexes để tối ưu query
-reviewSchema.index({ product: 1, isDeleted: 1 }); // Optimized for getProductReviews + aggregation $match
+// Các index phục vụ những truy vấn thường dùng.
+reviewSchema.index({ product: 1, isDeleted: 1 }); // Phục vụ lấy đánh giá và tổng hợp theo sản phẩm, lọc xóa mềm.
 reviewSchema.index({ user: 1 });
-reviewSchema.index({ product: 1, user: 1, isDeleted: 1 }); // Optimized for findOne alreadyReviewed check
+reviewSchema.index({ product: 1, user: 1, isDeleted: 1 }); // Phục vụ kiểm tra đánh giá chưa xóa theo người dùng và sản phẩm.
 
 const Review = mongoose.model('Review', reviewSchema);
 
