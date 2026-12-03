@@ -79,8 +79,6 @@ const fixOrdersWithoutCustomers = async () => {
 
     for (const [email, { userData }] of emailsWithOrders) {
       if (!customerByEmail.has(email)) {
-        // Fallback: Use name/username or generate from email
-        // No hardcoded English fallback - seeder internal data only
         const customerName = userData.name || userData.username || `Customer-${email.split('@')[0]}`;
         toCreate.push({
           name: customerName,
