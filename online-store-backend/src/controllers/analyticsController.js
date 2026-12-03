@@ -642,9 +642,7 @@ async function getTopProductsQuery(limit = 5, days = 30, startDateParam = null, 
       ...productTranslations, // Merge all translations, overriding if exists
     };
 
-    // Ensure requested language is available (fallback chain)
     if (!nameObj[lang]) {
-      // nameValue is a string, so fallback is simple: use vi for all languages until translations exist
       nameObj[lang] = nameValue;
     }
 

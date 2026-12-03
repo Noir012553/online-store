@@ -87,7 +87,7 @@ exports.getActiveConfig = async (req, res) => {
   }
 };
 
-// Get all active languages in system
+// Bao gồm cả ngôn ngữ chưa được kích hoạt.
 exports.getAllLanguages = async (req, res) => {
   try {
     const languages = await Language.find().sort({ isSystemDefault: -1, createdAt: 1 });
@@ -102,7 +102,6 @@ exports.getAllLanguages = async (req, res) => {
   }
 };
 
-// Create new language - 3-Phase Timeline Implementation
 exports.createLanguage = async (req, res) => {
   try {
     const adminLang = getAdminLanguage(req);
@@ -147,7 +146,6 @@ exports.createLanguage = async (req, res) => {
       });
     }
 
-    // ============ T = 0: Create Language Record (< 100ms) ============
     const newLang = await Language.create({
       code: langCode,
       name,
@@ -168,7 +166,6 @@ exports.createLanguage = async (req, res) => {
       data: newLang,
     });
 
-    // ============ 3-Phase Background Job ============
     queueLanguageSetup(langCode);
   } catch (error) {
     console.error('[LanguageController] Error creating language:', error);
