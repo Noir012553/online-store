@@ -262,7 +262,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`, `online-store-backend/src/routes/shippingRoutes.js`.
 - **Nhà vận chuyển:** `online-store-backend/src/controllers/shippingProviderController.js`, `online-store-backend/src/routes/shippingProviderRoutes.js`.
 - **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`, `online-store-backend/src/routes/addressRoutes.js`.
-- **API danh mục và mã giảm giá:** `online-store-backend/src/controllers/categoryController.js`, `online-store-backend/src/controllers/couponController.js`.
+- **API danh mục và mã giảm giá:** `online-store-backend/src/controllers/categoryController.js`, `online-store-backend/src/controllers/couponController.js`, `online-store-backend/src/routes/categoryRoutes.js`, `online-store-backend/src/routes/couponRoutes.js`.
 - **API sản phẩm:** `online-store-backend/src/controllers/productController.js`, `online-store-backend/src/routes/productRoutes.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
