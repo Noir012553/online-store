@@ -3,37 +3,37 @@ const router = express.Router();
 const exchangeRateController = require('../controllers/exchangeRateController');
 const { protect, superAdmin } = require('../middleware/authMiddleware');
 
-// Public: Convert amount
+// Công khai: Quy đổi số tiền.
 router.post('/convert', exchangeRateController.convertAmount);
 
-// Public: Get exchange rate pair
+// Công khai: Lấy tỷ giá giữa hai loại tiền tệ.
 router.get('/pair/:fromCode/:toCode', exchangeRateController.getExchangeRatePair);
 
-// Admin: Update exchange rates now (PHASE 3.5)
+// Chỉ super-admin: Cập nhật tỷ giá ngay lập tức.
 router.post('/scheduler/update', protect, superAdmin, exchangeRateController.updateRatesNow);
 
-// Admin: Get scheduler status (PHASE 3.5)
+// Chỉ super-admin: Xem trạng thái bộ lập lịch tỷ giá.
 router.get('/scheduler/status', protect, superAdmin, exchangeRateController.getSchedulerStatus);
 
-// Public: Get exchange rate history (PHASE 3.5)
+// Công khai: Lấy lịch sử tỷ giá.
 router.get('/history/:fromCode/:toCode', exchangeRateController.getExchangeRateHistory);
 
-// Public: Get exchange rate stats (PHASE 3.5)
+// Công khai: Lấy thống kê tỷ giá.
 router.get('/stats/:fromCode/:toCode', exchangeRateController.getExchangeRateStats);
 
-// Public: Get all exchange rates
+// Công khai: Lấy danh sách tỷ giá.
 router.get('/', exchangeRateController.getAllExchangeRates);
 
-// Admin: Get exchange rate by ID
+// Chỉ super-admin: Lấy tỷ giá theo ID.
 router.get('/:id', protect, superAdmin, exchangeRateController.getExchangeRateById);
 
-// Admin: Create new exchange rate
+// Chỉ super-admin: Tạo tỷ giá mới.
 router.post('/', protect, superAdmin, exchangeRateController.createExchangeRate);
 
-// Admin: Update exchange rate
+// Chỉ super-admin: Cập nhật tỷ giá.
 router.put('/:id', protect, superAdmin, exchangeRateController.updateExchangeRate);
 
-// Admin: Delete exchange rate
+// Chỉ super-admin: Xóa tỷ giá.
 router.delete('/:id', protect, superAdmin, exchangeRateController.deleteExchangeRate);
 
 module.exports = router;

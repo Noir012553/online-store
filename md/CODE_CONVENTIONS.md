@@ -224,7 +224,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Banner:** `online-store-frontend/src/components/BannerSlot.tsx`.
 - **Quản lý bản dịch:** `online-store-frontend/src/components/admin/TranslationManagementPage.tsx`.
 - **Socket và khởi tạo GHN:** `online-store-backend/src/socket/socketHandler.js`, `online-store-backend/src/seeds/ghnSeeder.js`.
-- **Ngôn ngữ và phân tích:** `online-store-backend/src/controllers/languageController.js`, `online-store-backend/src/controllers/analyticsController.js`.
+- **Ngôn ngữ và phân tích:** `online-store-backend/src/controllers/languageController.js`, `online-store-backend/src/controllers/analyticsController.js`, `online-store-backend/src/routes/languageRoutes.js`.
 - **Blacklist token:** `online-store-backend/src/utils/tokenBlacklist.js`.
 - **Timeout thao tác cơ sở dữ liệu:** `online-store-backend/src/utils/mongooseUtils.js`.
 - **Schema danh mục:** `online-store-backend/src/models/Category.js`.
@@ -256,7 +256,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Ghi log seed và tạo token đặt lại mật khẩu:** `online-store-backend/src/utils/seedLogger.js`, `online-store-backend/src/utils/resetTokenGenerator.js`.
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
 - **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
-- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`, `online-store-backend/src/controllers/exchangeRateController.js`.
+- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`, `online-store-backend/src/controllers/exchangeRateController.js`, `online-store-backend/src/routes/exchangeRateRoutes.js`.
 - **API tiền tệ:** `online-store-backend/src/controllers/currencyController.js`, `online-store-backend/src/routes/currencyRoutes.js`.
 - **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`, `online-store-backend/src/routes/shippingRoutes.js`.
