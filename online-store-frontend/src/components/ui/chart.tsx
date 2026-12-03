@@ -8,7 +8,7 @@ import { Locale } from "../../lib/i18n/types";
 
 import { cn } from "./utils";
 
-// Format: { THEME_NAME: CSS_SELECTOR }
+// Định dạng: { TÊN_CHỦ_ĐỀ: BỘ_CHỌN_CSS }
 const THEMES = { light: "", dark: ".dark" } as const;
 
 export type ChartConfig = {
@@ -313,7 +313,6 @@ function ChartLegendContent({
   );
 }
 
-// Helper to extract item config from a payload.
 function getPayloadConfigFromPayload(
   config: ChartConfig,
   payload: unknown,

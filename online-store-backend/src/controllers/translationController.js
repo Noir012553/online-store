@@ -105,7 +105,7 @@ const translateAndCache = async ({ text, sourceLang, targetLang, hashKey, useCac
   return translationPromise;
 };
 
-// Helper to get language from request with dynamic default
+// Chọn mã ngôn ngữ hợp lệ từ request, dùng ngôn ngữ mặc định nếu cần.
 const getLanguageParam = (query = {}) => {
   const ACTIVE_LANGS = getActiveLangCodes();
   const DEFAULT_LANG = getDefaultLanguage().code;
@@ -177,7 +177,7 @@ exports.getStaticTranslations = async (req, res) => {
     let { lang, ns = 'common' } = req.query;
     lang = getLanguageParam({ lang });
 
-    // Fallback to 'common' if namespace is empty string or invalid
+    // Dùng namespace common khi namespace nhận vào bị để trống hoặc không hợp lệ.
     if (!ns || ns === 'undefined' || ns.trim() === '') {
       ns = 'common';
     }
@@ -275,8 +275,8 @@ exports.getStaticTranslations = async (req, res) => {
 
 /**
  * GET /api/products/:id/translations
- * Fetch translated product data (name, description, brand, specs) for a specific language
- * Falls back to source product data when no approved translation is available
+ * Lấy dữ liệu sản phẩm đã dịch theo ngôn ngữ yêu cầu.
+ * Trả dữ liệu nguồn nếu chưa có bản dịch được duyệt.
  */
 exports.getProductTranslations = async (req, res) => {
   try {
@@ -373,17 +373,10 @@ exports.getProductTranslations = async (req, res) => {
   }
 };
 
-// REMOVED: Hardcoded SUPPORTED_LANGUAGES
-// Now using dynamic check via LanguageService.isSupportedLanguage()
-
 /**
  * POST /api/translations/translate
- * Layer 1 (UI Strings) & Layer 2 (Products)
- *
- * Layer 1: targetLang = specific language (en, pt, fr, etc.)
- * Layer 2: targetLang = 'all' → dịch cả 9 ngôn ngữ
- *
- * Lưu ý: Layer 1 không dịch từ 'vi' vì đã hoàn thiện
+ * Dịch nội dung giao diện hoặc sản phẩm sang ngôn ngữ đích.
+ * Khi targetLang là 'all', dịch sang mọi ngôn ngữ đang hoạt động, trừ ngôn ngữ nguồn.
  */
 exports.translateText = async (req, res) => {
   try {
@@ -391,7 +384,6 @@ exports.translateText = async (req, res) => {
     const normalizedSourceLang = String(sourceLang || '').trim().toLowerCase();
     const normalizedTargetLang = String(targetLang || '').trim().toLowerCase();
 
-    // Validate required parameters
     if (!normalizedTargetLang) {
       return sendTranslationError(res, 400, getRequestLanguage(req), 'TRANSLATION_TARGET_LANGUAGE_REQUIRED', 'target_language_required');
     }
@@ -404,7 +396,7 @@ exports.translateText = async (req, res) => {
       return sendTranslationError(res, 400, getRequestLanguage(req), 'TRANSLATION_TEXT_REQUIRED', 'text_required');
     }
 
-    // Check source language dynamically
+
     const isSourceSupported = await LanguageService.isSupportedLanguage(normalizedSourceLang);
     if (!isSourceSupported) {
       return sendTranslationError(
@@ -417,8 +409,7 @@ exports.translateText = async (req, res) => {
       );
     }
 
-    // Layer 2 (Products): Translate to all 9 languages except source language
-    // When targetLang === 'all', dịch cả 9 ngôn ngữ (excluding source lang)
+    // targetLang 'all' áp dụng cho mọi ngôn ngữ đang hoạt động, trừ ngôn ngữ nguồn.
     if (normalizedTargetLang === 'all') {
       const activeLangCodes = await LanguageService.getActiveLanguageCodes();
       const targetLangs = activeLangCodes.filter(lang => lang !== normalizedSourceLang);
@@ -438,7 +429,7 @@ exports.translateText = async (req, res) => {
         translations[lang] = translatedText;
         allFromCache = allFromCache && fromCache;
 
-        // Shadow write to NEW schema (Phase 1)
+        // Đồng bộ kết quả sang schema mới khi chế độ shadow write được bật.
         if (!fromCache && TranslationShadowWriteService.isShadowWriteEnabled()) {
           await TranslationShadowWriteService.writeShadowUserContentTranslation(
             hashKey,
@@ -464,8 +455,6 @@ exports.translateText = async (req, res) => {
       });
     }
 
-    // Layer 1 (UI): Translate to single language
-    // Check target language dynamically
     const isTargetSupported = await LanguageService.isSupportedLanguage(normalizedTargetLang);
     if (!isTargetSupported) {
       return sendTranslationError(
@@ -500,7 +489,7 @@ exports.translateText = async (req, res) => {
       useCache,
     });
 
-    // Shadow write to NEW schema (Phase 1)
+    // Đồng bộ kết quả sang schema mới khi chế độ shadow write được bật.
     if (!fromCache && TranslationShadowWriteService.isShadowWriteEnabled()) {
       await TranslationShadowWriteService.writeShadowUserContentTranslation(
         hashKey,
@@ -537,15 +526,14 @@ exports.translateText = async (req, res) => {
 
 /**
  * POST /api/translations/translate-products-all
- * Layer 2 (Products): Dịch sản phẩm sang cả 9 ngôn ngữ (trừ Vi)
- * Request body: { text, entityId, entityType, sourceLang = 'vi' }
- * Response: { translations: { pt, fr, de, it, es, nl, sv, en } }
+ * Dịch nội dung sản phẩm sang các ngôn ngữ được hỗ trợ, trừ ngôn ngữ nguồn.
+ * Request body: { text, entityId, entityType, sourceLang }
+ * Response: { translations: { [languageCode]: translatedText } }
  */
 exports.translateProductAll9Languages = async (req, res) => {
   try {
     const { text, entityId, entityType, fieldKey = null, sourceLang, useCache = true } = req.body;
 
-    // Validate required parameter
     if (!sourceLang) {
       return sendTranslationError(res, 400, getRequestLanguage(req), 'TRANSLATION_SOURCE_LANGUAGE_REQUIRED', 'source_language_required');
     }
@@ -574,7 +562,7 @@ exports.translateProductAll9Languages = async (req, res) => {
       );
     }
 
-    // Check source language dynamically
+
     const isSourceSupported = await LanguageService.isSupportedLanguage(sourceLang);
     if (!isSourceSupported) {
       return sendTranslationError(
@@ -598,7 +586,6 @@ exports.translateProductAll9Languages = async (req, res) => {
         fieldKey,
       });
 
-      // Check cache if enabled
       let translatedText;
       if (useCache) {
         const cached = await LiveTranslationCache.findOne({
@@ -640,7 +627,7 @@ exports.translateProductAll9Languages = async (req, res) => {
         validationErrors: validation.validationErrors,
       });
 
-      // Shadow write to NEW schema (Phase 1)
+      // Đồng bộ kết quả sang schema mới khi chế độ shadow write được bật.
       if (TranslationShadowWriteService.isShadowWriteEnabled()) {
         await TranslationShadowWriteService.writeShadowUserContentTranslation(
           hashKey,
@@ -695,7 +682,7 @@ exports.getProductCatalogTranslations = async (req, res) => {
       );
     }
 
-    // Check language dynamically from DB
+
     const isLangSupported = await LanguageService.isSupportedLanguage(resolvedLang);
     if (!isLangSupported) {
       return sendTranslationError(
@@ -719,7 +706,7 @@ exports.getProductCatalogTranslations = async (req, res) => {
       promotions: [],
     };
 
-    // Phase 3: Try to read from NEW schema first
+    // Ưu tiên schema mới trước khi đọc cache legacy.
     const ProductCatalogTranslationCache = require('../models/ProductCatalogTranslationCache');
     const [newSchemaData, sourceProduct] = await Promise.all([
       ProductCatalogTranslationCache.findOne({
@@ -775,7 +762,7 @@ exports.getProductCatalogTranslations = async (req, res) => {
       return res.json({ success: true, data: result });
     }
 
-    // Read approved live-cache translations when catalog data is unavailable.
+    // Dùng bản dịch đã duyệt trong cache cũ khi chưa có bản ghi catalog.
     const translations = (await LiveTranslationCache.find({
       entityId: productId,
       targetLang: resolvedLang,
@@ -791,7 +778,7 @@ exports.getProductCatalogTranslations = async (req, res) => {
     const specs = {};
     let hasSpecs = false;
 
-    // Map translations by entity type
+
     for (const trans of translations) {
       if (trans.entityType === 'product_name') {
         result.name = trans.translatedText;
@@ -849,7 +836,7 @@ exports.getReviewTranslations = async (req, res) => {
       );
     }
 
-    // Check language dynamically from DB
+
     const isLangSupported = await LanguageService.isSupportedLanguage(resolvedLang);
     if (!isLangSupported) {
       return sendTranslationError(
@@ -867,7 +854,7 @@ exports.getReviewTranslations = async (req, res) => {
       comment: null,
     };
 
-    // Phase 3: Try to read from NEW schema first
+    // Ưu tiên schema mới trước khi đọc cache legacy.
     const UserContentTranslationCache = require('../models/UserContentTranslationCache');
     const reviewTranslation = await UserContentTranslationCache.findOne({
       entityId: reviewId,
@@ -887,14 +874,14 @@ exports.getReviewTranslations = async (req, res) => {
       });
     }
 
-    // Fallback: Read from OLD schema
+    // Dùng schema cũ khi chưa có bản dịch trong schema mới.
     const translations = await LiveTranslationCache.find({
       entityId: reviewId,
       entityType: { $in: ['review_name', 'review_comment'] },
       targetLang: resolvedLang,
     }).lean();
 
-    // Map translations by entity type
+
     for (const trans of translations) {
       if (trans.entityType === 'review_name') {
         result.name = trans.translatedText;
@@ -1181,11 +1168,10 @@ const hasCompleteProductTranslation = (sourceProduct, translation) => {
   ));
 };
 
-// Validation errors an admin may override when approving an assistant batch.
-// `inconsistent` = translation differs from the previous version.
-// `mixed_language` = the Vietnamese source embeds an English brand name
-// (e.g. "Razer DeathAdder V4 Pro Black là thế hệ..."), so the translation keeps
-// that name and the detector wrongly reports a language mix.
+// Admin có thể duyệt các lỗi này sau khi xem lại bản dịch.
+// `inconsistent` nghĩa là bản dịch khác phiên bản trước.
+// `mixed_language` có thể do tên thương hiệu tiếng Anh trong nguồn tiếng Việt,
+// khiến bộ phát hiện nhầm nội dung hợp lệ là bản dịch pha trộn ngôn ngữ.
 const ASSISTANT_APPROVABLE_WITH_REVIEW = new Set(['inconsistent', 'mixed_language']);
 
 const getAssistantApprovalEligibility = (sourceProduct, translation) => {
@@ -1195,9 +1181,7 @@ const getAssistantApprovalEligibility = (sourceProduct, translation) => {
   const hasReviewableErrors = validationErrors.length === 0 || requiresInconsistencyConfirmation;
   const completeTranslation = hasReviewableErrors
     && hasCompleteProductTranslation(sourceProduct, { ...translation, validationErrors: [] });
-  // `mixed_language` also lowers validationScore (50 by default), so a record
-  // whose only problems are reviewable ones must not be rejected by the score
-  // gate — the admin is the one reviewing it either way.
+  // Lỗi `mixed_language` làm giảm điểm chất lượng; bản dịch đã được admin xem lại không nên bị chặn chỉ bởi ngưỡng điểm.
   const onlyReviewableErrors = validationErrors.length > 0
     && validationErrors.every((error) => ASSISTANT_APPROVABLE_WITH_REVIEW.has(error));
   const canApprove = translation?.provider === 'assistant'
@@ -1763,10 +1747,6 @@ exports.approveAssistantProductTranslationBatch = async (req, res) => {
         return { productId, targetLang, status: 'already_approved' };
       }
       const validationErrors = [...new Set(Array.isArray(translation.validationErrors) ? translation.validationErrors : [])];
-      // `mixed_language` is raised when the Vietnamese source embeds an English
-      // product name (e.g. "...Pro Black là thế hệ mới nhất"), so the translation
-      // legitimately keeps that brand name and the check misfires. It is treated
-      // like `inconsistent`: an admin can approve it, and the review is recorded.
       const requiresInconsistencyConfirmation = validationErrors.length > 0
         && validationErrors.every((error) => ASSISTANT_APPROVABLE_WITH_REVIEW.has(error));
       if (!getAssistantApprovalEligibility(product, translation).canApprove
@@ -3712,7 +3692,7 @@ exports.getDynamicTranslations = async (req, res) => {
       });
     }
 
-    // Check if language is supported
+    
     const isLangSupported = await LanguageService.isSupportedLanguage(resolvedLang);
     if (!isLangSupported) {
       return res.status(400).json({
@@ -3816,7 +3796,7 @@ exports.verifyTranslationConsistency = async (req, res) => {
       });
     }
 
-    // Check if language is supported
+    
     const isLangSupported = await LanguageService.isSupportedLanguage(resolvedLang);
     if (!isLangSupported) {
       return res.status(400).json({
@@ -3890,7 +3870,7 @@ exports.getFallbackTranslations = async (req, res) => {
       });
     }
 
-    // Fallback to 'common' if namespace is empty string or invalid
+    // Dùng namespace common khi namespace nhận vào bị để trống hoặc không hợp lệ.
     if (!ns || ns === 'undefined' || ns.trim() === '') {
       ns = 'common';
     }
@@ -3998,7 +3978,7 @@ exports.getTranslationHealth = async (req, res) => {
       });
     }
 
-    // Check if language is supported
+    
     const LanguageService = require('../services/languageService');
     const isSupported = await LanguageService.isSupportedLanguage(resolvedLang);
 

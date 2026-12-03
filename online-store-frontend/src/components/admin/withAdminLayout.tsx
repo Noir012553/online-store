@@ -6,11 +6,6 @@ interface AdminPageOptions {
   featureName: string;
 }
 
-/**
- * Hàm gắn metadata quản trị cho component trang.
- *
- *
- */
 export function withAdminMeta<P extends object>(
   Component: React.ComponentType<P>,
   options: AdminPageOptions

@@ -168,7 +168,7 @@ export function CheckoutProvider({ children, initialName, initialEmail, initialP
       case 3:
         return true;
       case 4:
-        return !!(formData.paymentMethod); // Phải chọn phương thức thanh toán trước khi tiếp tục.
+        return !!(formData.paymentMethod);
       default:
         return false;
     }

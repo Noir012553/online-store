@@ -194,6 +194,35 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Đơn hàng:** `online-store-backend/src/models/Order.js`.
 - **Cache bản dịch nội dung người dùng:** `online-store-backend/src/models/UserContentTranslationCache.js`.
 - **Đánh giá sản phẩm:** `online-store-backend/src/models/Review.js`, `online-store-backend/src/controllers/reviewController.js`.
+- **Mô tả sản phẩm:** `online-store-frontend/src/components/ProductDescriptionFormatter.tsx`.
+- **Biểu đồ:** `online-store-frontend/src/components/ui/chart.tsx`.
+- **Cấu hình Next.js:** `online-store-frontend/next.config.ts`.
+- **Trang chủ:** `online-store-frontend/src/components/HomeContent.tsx`.
+- **Khóa idempotency:** `online-store-frontend/src/lib/idempotencyKey.ts`.
+- **Nút phân quyền:** `online-store-frontend/src/components/admin/PermissionRequiredButton.tsx`.
+- **Tải namespace:** `online-store-frontend/src/hooks/useNamespaceLoader.tsx`.
+- **Xác nhận đơn hàng:** `online-store-frontend/src/pages/order-confirmation.tsx`.
+- **API client:** `online-store-frontend/src/lib/api.ts`.
+- **Metadata trang quản trị:** `online-store-frontend/src/components/admin/withAdminLayout.tsx`.
+- **Thành công đơn hàng:** `online-store-frontend/src/pages/order-success.tsx`.
+- **Dịch vụ tiền tệ:** `online-store-frontend/src/lib/services/currencyService.ts`.
+- **Dịch thuật động:** `online-store-frontend/src/pages/admin/translationsDynamic.tsx`.
+- **Adapter dữ liệu:** `online-store-frontend/src/lib/adapters.ts`.
+- **Áp dụng bản dịch:** `online-store-frontend/src/lib/translationHelper.ts`.
+- **Cấu hình backend:** `online-store-frontend/src/config.ts`.
+- **Xác thực người dùng:** `online-store-frontend/src/lib/context/AuthContext.tsx`.
+- **Thanh toán checkout:** `online-store-frontend/src/context/CheckoutContext.tsx`.
+- **Khởi tạo ứng dụng:** `online-store-frontend/src/pages/_app.tsx`.
+- **Dữ liệu sản phẩm:** `online-store-frontend/src/lib/data.ts`.
+- **Dashboard quản trị:** `online-store-frontend/src/pages/admin/dashboard.tsx`.
+- **Kiểu đa ngôn ngữ:** `online-store-frontend/src/lib/i18n/types.ts`.
+- **Dịch vụ bản dịch:** `online-store-frontend/src/lib/translationService.ts`.
+- **Socket:** `online-store-frontend/src/lib/socket.ts`.
+- **Ngày giờ:** `online-store-backend/src/utils/dateUtils.js`.
+- **Nhật ký chất lượng dịch:** `online-store-backend/src/models/TranslationQualityLog.js`.
+- **Cache danh mục dịch:** `online-store-backend/src/models/ProductCatalogTranslationCache.js`.
+- **Banner:** `online-store-frontend/src/components/BannerSlot.tsx`.
+- **Quản lý bản dịch:** `online-store-frontend/src/components/admin/TranslationManagementPage.tsx`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

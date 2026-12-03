@@ -1,9 +1,9 @@
 /**
  * Tập trung áp dụng bản dịch để tránh trạng thái hiển thị không nhất quán giữa khung và nội dung.
  *
- * QUY TẮC #1: Static UI
+ * QUY TẮC #1: Nội dung giao diện tĩnh
  *
- * QUY TẮC #2: Dynamic Data
+ * QUY TẮC #2: Dữ liệu động
  */
 
 import { translationService } from './translationService';
@@ -33,7 +33,7 @@ class TranslationHelper {
   private dynamicCache: Map<string, DynamicTranslationResponse> = new Map();
 
   /**
-   * QUY TẮC #1: Lấy bản dịch giao diện tĩnh
+   * Lấy bản dịch theo khóa và namespace; trả về fallback hoặc khóa nếu không tìm thấy.
    *
    * @param key - Khóa dạng dấu chấm (ví dụ: "button_add_to_cart", "common.button.add")
    * @param fallback - Văn bản dự phòng nếu không tìm thấy bản dịch
@@ -64,8 +64,6 @@ class TranslationHelper {
   }
 
   /**
-   * QUY TẮC #2: Áp dụng bản dịch cho dữ liệu động
-   *
    * Áp dụng bản dịch backend lên các trường được yêu cầu; nếu không có bản dịch thì giữ nguyên thực thể.
    * @param entity - Thực thể gốc (tiếng Việt)
    * @param fields - Các trường cần áp dụng bản dịch
@@ -128,9 +126,7 @@ class TranslationHelper {
   }
 
   /**
-   * QUY TẮC #2: Áp dụng bản dịch theo lô để giảm số request khi xử lý nhiều thực thể
-   *
-   * Gửi một request cho nhiều thực thể để giảm số lần gọi API.
+   * Áp dụng bản dịch cho nhiều thực thể trong một request để giảm số lần gọi API.
    * @param entities - Mảng thực thể cần dịch
    * @param fields - Các trường cần áp dụng bản dịch
    * @param lang - Ngôn ngữ đích

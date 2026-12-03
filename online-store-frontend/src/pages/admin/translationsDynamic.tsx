@@ -22,10 +22,6 @@ const INITIAL_TRANSLATION_LOCALE = SUPPORTED_LOCALES.find((code) => code !== DEF
 const RETRANSLATION_LOCALES = SUPPORTED_LOCALES.filter((code) => code !== DEFAULT_LOCALE);
 const RETRANSLATE_TIMEOUT_MS = 5 * 60_000;
 
-// plain-text 5xx (no JSON body), which surfaced as "Không thể kiểm tra gói dịch."
-
-
-
 const ASSISTANT_BATCH_RECORDS_PER_CHUNK = 10;
 const ASSISTANT_BATCH_MIN_RECORDS_PER_CHUNK = 2;
 const ASSISTANT_BATCH_PRODUCTS_PER_EXPORT = 50;

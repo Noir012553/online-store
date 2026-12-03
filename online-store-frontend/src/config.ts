@@ -4,7 +4,7 @@
  */
 
 /**
- * Request production trên trình duyệt dùng backend.<storefront-hostname>; SSR và preview có thể dùng URL dự phòng đã cấu hình.
+ * Trình duyệt production suy ra backend từ hostname cửa hàng; SSR và preview dùng URL này làm dự phòng.
  */
 export const PRODUCTION_BACKEND_URL = 'https://backend.manln.online';
 

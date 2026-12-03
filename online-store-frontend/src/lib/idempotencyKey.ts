@@ -4,10 +4,6 @@
  *
  */
 
-/**
- * Tạo khóa idempotency duy nhất.
- * Định dạng chuỗi tương tự UUID v4.
- */
 export function generateIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${Math.random().toString(36).substr(2, 9)}`;
 }
@@ -49,10 +45,6 @@ export function clearIdempotencyKey(context: string): void {
   }
 }
 
-/**
- * Kiểm tra đã có request đang chờ với khóa này hay chưa.
- * (hữu ích để tránh race condition khi tải lại trang)
- */
 export function hasPendingIdempotencyKey(context: string): boolean {
   return !!getStoredIdempotencyKey(context);
 }

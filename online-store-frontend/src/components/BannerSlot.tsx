@@ -107,7 +107,6 @@ export function BannerSlot({ slot, variant = 'strip', className = '', limit = 10
     ? 'px-[var(--layout-gutter-wide)]'
     : 'px-[var(--layout-gutter)]';
 
-  // Biến thể này chỉ hiển thị ảnh, không kèm văn bản, nhãn hoặc lời kêu gọi hành động.
   if (effectiveVariant === 'image-only') {
     const content = (
       <div className="relative w-full pointer-events-auto aspect-[3/4] max-h-[500px]">

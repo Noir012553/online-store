@@ -1,12 +1,11 @@
 /**
- * Utility functions for date formatting
- * Đặc biệt cho múi giờ Việt Nam (+7)
+ * Tiện ích định dạng ngày giờ theo múi giờ Việt Nam (UTC+7).
  */
 
 /**
- * Convert UTC datetime string sang múi giờ Việt Nam (+7)
- * @param {string|Date} utcDateString - UTC datetime (e.g. "2026-02-01T16:59:59Z")
- * @returns {Date} - Date object trong múi giờ Việt Nam
+ * Dịch thời điểm UTC lên 7 giờ để hiển thị theo giờ Việt Nam.
+ * @param {string|Date} utcDateString - Chuỗi ngày UTC hoặc đối tượng Date.
+ * @returns {Date|null} Thời điểm đã cộng 7 giờ hoặc null nếu đầu vào không hợp lệ.
  * @example
  * const utcTime = "2026-02-01T16:59:59Z";
  * const vnTime = convertUTCtoVietnamTime(utcTime);
@@ -15,7 +14,6 @@
 function convertUTCtoVietnamTime(utcDateString) {
   if (!utcDateString) return null;
 
-  // Parse UTC string thành Date object
   const utcDate = new Date(utcDateString);
   if (isNaN(utcDate.getTime())) {
     if (process.env.NODE_ENV === 'development') {
@@ -24,17 +22,16 @@ function convertUTCtoVietnamTime(utcDateString) {
     return null;
   }
 
-  // Múi giờ Việt Nam là UTC+7
-  const vietnamOffset = 7; // giờ
+  const vietnamOffset = 7;
   const vietnamTime = new Date(utcDate.getTime() + vietnamOffset * 60 * 60 * 1000);
 
   return vietnamTime;
 }
 
 /**
- * Format date thành string dạng "DD/MM/YYYY HH:mm" (múi giờ VN)
- * @param {string|Date} dateInput - UTC datetime string hoặc Date object
- * @returns {string} - Formatted date string (e.g. "02/02/2026 23:59")
+ * Định dạng thời gian UTC+7 thành chuỗi "DD/MM/YYYY HH:mm".
+ * @param {string|Date} dateInput - Chuỗi ngày UTC hoặc đối tượng Date.
+ * @returns {string} Chuỗi ngày giờ đã định dạng hoặc chuỗi rỗng nếu đầu vào không hợp lệ.
  */
 function formatDateVietnam(dateInput) {
   if (!dateInput) return '';
@@ -52,9 +49,9 @@ function formatDateVietnam(dateInput) {
 }
 
 /**
- * Format date thành ISO string nhưng với múi giờ Việt Nam
- * @param {string|Date} dateInput - UTC datetime string hoặc Date object
- * @returns {string} - ISO-like format (e.g. "2026-02-02 23:59")
+ * Định dạng thời gian UTC+7 thành chuỗi "YYYY-MM-DD HH:mm:ss".
+ * @param {string|Date} dateInput - Chuỗi ngày UTC hoặc đối tượng Date.
+ * @returns {string} Chuỗi ngày giờ đã định dạng hoặc chuỗi rỗng nếu đầu vào không hợp lệ.
  */
 function formatDateVietnamISO(dateInput) {
   if (!dateInput) return '';

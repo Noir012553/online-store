@@ -313,9 +313,6 @@ export default function Home({ initialHeroBanners }: HomeContentProps) {
     triggerThreshold: 0.3,
   });
 
-  // Giới hạn vị trí cuộn của banner trong khung nội dung.
-  // Giới hạn vị trí trên cùng của banner so với đầu trang, tính bằng pixel.
-
   const { bannerRef } = useStickyBannerScroll({
     containerSelector: '#homepage-content-wrapper',
     minBannerTopDocument: 700,

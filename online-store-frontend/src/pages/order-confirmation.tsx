@@ -93,8 +93,7 @@ export default function OrderConfirmation() {
 
   useEffect(() => {
     if (!isLoading && order) {
-      // Nếu là VNPAY, không auto-redirect vì user sẽ return từ VNPAY
-      // Chỉ auto-redirect cho COD
+      // Giữ trang xác nhận để chờ VNPay cập nhật trạng thái thanh toán.
       if (order.paymentMethod === 'vnpay') {
 
         setRedirectCountdown(0);
