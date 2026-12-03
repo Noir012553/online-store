@@ -251,6 +251,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Seed người dùng và đánh giá:** `online-store-backend/src/seeds/userSeeder.js`, `online-store-backend/src/seeds/reviewSeeder.js`.
 - **Xử lý seed dịch lại:** `online-store-backend/src/seeds/retranslateSeeder.js`.
 - **Điều phối các module seed:** `online-store-backend/src/seeds/index.js`.
+- **IP client và controller dịch thuật:** `online-store-backend/src/utils/getClientIp.js`, `online-store-backend/src/controllers/translationController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
