@@ -1,8 +1,8 @@
 /**
- * CSV Import Adapter
- * Parse products từ CSV format
- * 
- * CSV format:
+ * Adapter nhập dữ liệu CSV.
+ * Phân tích sản phẩm từ định dạng CSV.
+ *
+ * Định dạng CSV:
  * name,brand,price,baseCurrencyCode,category,specs_connection,specs_weight,...
  * "Product Name","Brand",100000,"VND","Category","Wireless","54g",...
  */
@@ -20,9 +20,9 @@ class CSVAdapter extends BaseImportAdapter {
   }
 
   /**
-   * Parse CSV string thành products array
-   * @param {String} csvText - Raw CSV content
-   * @returns {Promise<Array>} Parsed products
+   * Phân tích chuỗi CSV thành danh sách sản phẩm.
+   * @param {String} csvText - Nội dung CSV thô.
+   * @returns {Promise<Array>} Danh sách sản phẩm đã phân tích.
    */
   async parse(csvText) {
     try {
@@ -59,25 +59,25 @@ class CSVAdapter extends BaseImportAdapter {
           const header = headers[j];
           const value = values[j];
 
-          // Handle specs_* fields
+          // Xử lý các trường specs_*.
           if (header.startsWith('specs_')) {
-            const specKey = header.substring(6); // Remove "specs_" prefix
+            const specKey = header.substring(6);
             if (!product.specs) product.specs = {};
             product.specs[specKey] = value;
           }
-          // Handle deal_* fields (deal_discount, deal_endTime)
+          // Xử lý các trường deal_* (deal_discount, deal_endTime).
           else if (header.startsWith('deal_')) {
-            const dealKey = header.substring(5); // Remove "deal_" prefix
+            const dealKey = header.substring(5);
             if (!product.deal) product.deal = {};
             product.deal[dealKey] = value;
           }
-          // Handle regular fields
+          // Lưu trực tiếp các trường còn lại.
           else {
             product[header] = value;
           }
         }
 
-        // Normalize field names (Vietnamese → English)
+        // Chuẩn hóa tên trường từ tiếng Việt sang tiếng Anh.
         const normalized = this.normalizeFieldNames(product);
         products.push(normalized);
       }
@@ -144,13 +144,13 @@ class CSVAdapter extends BaseImportAdapter {
   }
 
   /**
-   * Parse single CSV line xử lý quoted fields
-   * @param {String} line - CSV line
-   * @returns {Array} Parsed values
+   * Phân tích một dòng CSV có trường đặt trong dấu ngoặc kép.
+   * @param {String} line - Dòng CSV cần phân tích.
+   * @returns {Array} Các giá trị đã tách.
    * 
-   * Example:
-   * Input:  "Name","Price with, comma",1000
-   * Output: ["Name", "Price with, comma", "1000"]
+   * Ví dụ:
+   * Đầu vào:  "Name","Price with, comma",1000
+   * Đầu ra: ["Name", "Price with, comma", "1000"]
    */
   parseCSVLine(line) {
     const result = [];
@@ -163,15 +163,15 @@ class CSVAdapter extends BaseImportAdapter {
 
       if (char === '"') {
         if (inQuotes && nextChar === '"') {
-          // Escaped quote ""
+          // Hai dấu nháy kép liên tiếp biểu thị một dấu nháy trong dữ liệu.
           current += '"';
-          i++; // Skip next quote
+          i++; // Bỏ qua dấu nháy kép đã xử lý.
         } else {
-          // Toggle quote state
+          // Đổi trạng thái bên trong dấu ngoặc kép.
           inQuotes = !inQuotes;
         }
       } else if (char === this.delimiter && !inQuotes) {
-        // End of field
+        // Kết thúc trường CSV.
         result.push(current.trim());
         current = '';
       } else {
@@ -179,7 +179,7 @@ class CSVAdapter extends BaseImportAdapter {
       }
     }
 
-    // Add last field
+    // Thêm trường cuối.
     if (current || line.endsWith(this.delimiter)) {
       result.push(current.trim());
     }
@@ -188,17 +188,17 @@ class CSVAdapter extends BaseImportAdapter {
   }
 
   /**
-   * Validate CSV products
-   * @param {Array} products
-   * @returns {Promise<Object>}
+   * Kiểm tra danh sách sản phẩm CSV.
+   * @param {Array} products - Các sản phẩm cần kiểm tra.
+   * @returns {Promise<Object>} Kết quả kiểm tra.
    */
   async validate(products, options = {}) {
     return validateProductArray(products, options);
   }
 
   /**
-   * Get CSV template
-   * @returns {String} CSV template
+   * Lấy template CSV.
+   * @returns {String} Template CSV.
    */
   getTemplate() {
     return `productId,name,brand,price,baseCurrencyCode,originalPrice,category,countInStock,image,specs_connection,specs_weight,specs_battery,specs_mouseType,description,deal_discount,deal_endTime
