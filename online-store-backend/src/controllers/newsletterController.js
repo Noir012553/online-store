@@ -1,6 +1,6 @@
 /**
- * Newsletter Controller
- * Xử lý đăng ký newsletter, gửi email cảm ơn
+ * Bộ điều khiển đăng ký nhận bản tin
+ * Xử lý đăng ký bản tin và gửi email xác nhận.
  */
 
 const asyncHandler = require('express-async-handler');
@@ -33,15 +33,15 @@ const renderUnsubscribePage = (lang, message, token, buttonLabel) => `
 
 /**
  * POST /api/newsletter
- * Đăng ký newsletter
+ * Đăng ký nhận bản tin.
  * 
- * Body:
+ * Dữ liệu gửi lên:
  * {
  *   "email": "user@example.com",
  *   "phone": "0901234567"
  * }
  * 
- * Response:
+ * Phản hồi:
  * {
  *   "success": true,
  *   "message": "Cảm ơn bạn đã đăng ký!",
@@ -51,7 +51,7 @@ const renderUnsubscribePage = (lang, message, token, buttonLabel) => `
 const subscribe = asyncHandler(async (req, res) => {
     const { email, phone } = req.body;
 
-    // Validation
+    // Kiểm tra dữ liệu bắt buộc trước khi tạo hoặc cập nhật đăng ký.
     if (!email || !phone) {
         return res.status(400).json({
             success: false,
@@ -59,7 +59,7 @@ const subscribe = asyncHandler(async (req, res) => {
         });
     }
 
-    // Check if already subscribed
+    // Chỉ xem là đã đăng ký khi đang active; bản ghi đã hủy sẽ được kích hoạt lại bên dưới.
     const existingSubscriber = await Newsletter.findOne({
         email: email.toLowerCase(),
         status: 'active',
@@ -147,8 +147,8 @@ const unsubscribe = asyncHandler(async (req, res) => {
 });
 
 /**
- * GET /api/newsletter/subscribers (Admin only)
- * Lấy danh sách subscribers
+ * GET /api/newsletter/subscribers (chỉ admin).
+ * Lấy danh sách người đăng ký.
  */
 const getSubscribers = asyncHandler(async (req, res) => {
     const { status = 'active', page = 1, limit = 50 } = req.query;
