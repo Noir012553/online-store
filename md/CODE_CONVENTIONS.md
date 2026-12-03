@@ -184,6 +184,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Tải lên và xác thực file:** `online-store-backend/src/utils/fileUtils.js`.
 - **Thanh toán:** `online-store-backend/src/controllers/paymentController.js`, `online-store-backend/src/routes/paymentRoutes.js`.
 - **Dịch thuật:** `online-store-backend/src/services/productCatalogRetranslationService.js`, `online-store-backend/src/services/translationShadowWriteService.js`.
+- **Báo cáo dịch thuật:** `online-store-backend/src/utils/translationReporter.js`.
 - **Tiền tệ:** `online-store-backend/src/models/Currency.js`, `online-store-backend/src/services/currencyService.js`.
 - **Đăng ký bản tin và nhật ký dịch thuật:** `online-store-backend/src/models/Newsletter.js`, `online-store-backend/src/models/TranslationAuditLog.js`.
 - **Nhập dữ liệu:** `online-store-backend/src/utils/importAdapters/ImportAdapterManager.js`, `online-store-backend/src/utils/importAdapters/CSVAdapter.js`, `online-store-backend/src/utils/importAdapters/BaseImportAdapter.js`, `online-store-backend/src/utils/importAdapters/JSONAdapter.js`.
