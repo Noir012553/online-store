@@ -361,14 +361,14 @@ async function seedSpecTranslations({ skipTranslate = false } = {}, repairAttemp
       throw new Error(error);
     }
 
-    // Sample verification: pick 1 random product and display
+    // Hiển thị một sản phẩm có bản dịch đạt yêu cầu để kiểm tra.
     const sampleProduct = await ProductCatalogTranslationCache.findOne({
       status: 'success',
       qualityStatus: 'approved'
     }).lean();
 
     if (sampleProduct) {
-      console.log(`\n${CLI_SYMBOLS.list} Sample Product (English):`);
+      console.log(`\n${CLI_SYMBOLS.list} Sản phẩm đã dịch:`);
       console.log(`  ID: ${sampleProduct.entityId}`);
       console.log(`  Name: ${sampleProduct.name}`);
       console.log(`  Specs: ${JSON.stringify(sampleProduct.specs)}`);

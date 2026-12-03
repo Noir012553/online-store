@@ -241,6 +241,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Bản dịch banner:** `online-store-backend/src/models/BannerTranslation.js`.
 - **Banner backend:** `online-store-backend/src/controllers/bannerController.js`.
 - **Registry seed:** `online-store-backend/src/seeds/seedRegistry.js`.
+- **Seed bản dịch thông số:** `online-store-backend/src/seeds/specTranslationSeeder.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
