@@ -244,6 +244,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Seed bản dịch thông số:** `online-store-backend/src/seeds/specTranslationSeeder.js`.
 - **Seed lịch sử tỷ giá:** `online-store-backend/src/seeds/exchangeRateHistorySeeder.js`.
 - **Seed tiền tệ, ngôn ngữ và nhà vận chuyển:** `online-store-backend/src/seeds/currencySeeder.js`, `online-store-backend/src/seeds/languageSeeder.js`, `online-store-backend/src/seeds/shippingProviderSeeder.js`.
+- **Seed nhãn banner và testimonial:** `online-store-backend/src/seeds/bannerSlotLabelsSeeder.js`, `online-store-backend/src/seeds/testimonialLabelsSeeder.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
