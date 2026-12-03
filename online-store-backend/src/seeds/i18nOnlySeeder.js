@@ -8,7 +8,6 @@ async function main() {
   try {
     console.log('[seed-i18n] Loading i18n translations from JSON files...');
 
-    // Load all translations from JSON files
     loadTranslationsCache();
     const status = getTranslationStatus();
 

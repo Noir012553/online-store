@@ -7,8 +7,7 @@ const Category = require('../models/Category');
 const CategoryFactory = require('../factories/categoryFactory');
 
 /**
- * Seed dữ liệu danh mục
- * Tạo danh mục sản phẩm và dịch theo cache i18n
+ * Tạo hoặc cập nhật danh mục theo dữ liệu từ CategoryFactory.
  */
 const seedCategories = async () => {
   const categories = CategoryFactory.createMany();
