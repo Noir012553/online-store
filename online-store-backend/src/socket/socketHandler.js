@@ -1,24 +1,17 @@
-/**
- * Socket.io Event Handlers
- * Quản lý WebSocket connections và events cho real-time updates
- */
-
 const socketHandler = (io) => {
   io.on('connection', (socket) => {
     const connectionTime = new Date().toISOString().replace('T', ' ');
     const clientIP = socket.handshake.address;
 
 
-    // Lưu user info vào socket metadata (để track sau này)
     socket.userData = {
       socketId: socket.id,
       connectedAt: connectionTime,
       clientIP: clientIP,
-      userId: null, // Sẽ được set khi user join-admin
+      userId: null,
       role: null,
     };
 
-    // Join admin room (để broadcast order updates cho tất cả admin)
     socket.on('join-admin', (data) => {
       socket.join('admin-room');
 
@@ -29,7 +22,6 @@ const socketHandler = (io) => {
         clientIP: clientIP,
       };
 
-      // Update user info từ data nếu có
       if (data?.userId) {
         socket.userData.userId = data.userId;
         socket.userData.role = data.role || 'admin';
@@ -37,12 +29,10 @@ const socketHandler = (io) => {
 
     });
 
-    // Leave admin room
     socket.on('leave-admin', () => {
       socket.leave('admin-room');
     });
 
-    // Disconnect - bắt được disconnect reason
     socket.on('disconnect', (reason) => {
       const now = new Date();
       const disconnectTime = now.toISOString().replace('T', ' ');
@@ -50,24 +40,20 @@ const socketHandler = (io) => {
       const connectionDuration = now - connectionStart;
       const durationSeconds = Math.round(connectionDuration / 1000);
 
-      // Disconnect handler - log removed for production
     });
   });
 };
 
-/**
- * Broadcast events
- */
 const broadcastNewOrder = (io, orderData) => {
 
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('order-created', {
     type: 'order-created',
     data: orderData,
     timestamp: new Date(),
   });
 
-  // Also broadcast to all users for real-time updates (e.g., my-orders page)
+
   io.emit('order-created', {
     type: 'order-created',
     data: orderData,
@@ -87,14 +73,14 @@ const broadcastPaymentSuccess = (io, paymentData) => {
 };
 
 const broadcastOrderStatusUpdate = (io, orderData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('order-updated', {
     type: 'order-updated',
     data: orderData,
     timestamp: new Date(),
   });
 
-  // Also broadcast to all users for real-time updates (e.g., my-orders page)
+
   io.emit('order-updated', {
     type: 'order-updated',
     data: orderData,
@@ -102,11 +88,8 @@ const broadcastOrderStatusUpdate = (io, orderData) => {
   });
 };
 
-/**
- * Broadcast new customer created event
- */
 const broadcastNewCustomer = (io, customerData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('customer-created', {
     type: 'customer-created',
     data: customerData,
@@ -114,11 +97,8 @@ const broadcastNewCustomer = (io, customerData) => {
   });
 };
 
-/**
- * Broadcast customer updated event
- */
 const broadcastCustomerUpdated = (io, customerData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('customer-updated', {
     type: 'customer-updated',
     data: customerData,
@@ -126,11 +106,8 @@ const broadcastCustomerUpdated = (io, customerData) => {
   });
 };
 
-/**
- * Broadcast new product created event
- */
 const broadcastNewProduct = (io, productData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('product-created', {
     type: 'product-created',
     data: productData,
@@ -138,11 +115,8 @@ const broadcastNewProduct = (io, productData) => {
   });
 };
 
-/**
- * Broadcast product updated event
- */
 const broadcastProductUpdated = (io, productData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('product-updated', {
     type: 'product-updated',
     data: productData,
@@ -150,11 +124,8 @@ const broadcastProductUpdated = (io, productData) => {
   });
 };
 
-/**
- * Broadcast customer deleted event (soft delete)
- */
 const broadcastCustomerDeleted = (io, customerId) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('customer-deleted', {
     type: 'customer-deleted',
     customerId,
@@ -162,11 +133,8 @@ const broadcastCustomerDeleted = (io, customerId) => {
   });
 };
 
-/**
- * Broadcast customer restored event
- */
 const broadcastCustomerRestored = (io, customerData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('customer-restored', {
     type: 'customer-restored',
     data: customerData,
@@ -174,9 +142,6 @@ const broadcastCustomerRestored = (io, customerData) => {
   });
 };
 
-/**
- * Broadcast coupon created event
- */
 const broadcastCouponCreated = (io, couponData) => {
   io.to('admin-room').emit('coupon-created', {
     type: 'coupon-created',
@@ -186,14 +151,14 @@ const broadcastCouponCreated = (io, couponData) => {
 };
 
 const broadcastBannerCreated = (io, bannerData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('banner-created', {
     type: 'banner-created',
     data: bannerData,
     timestamp: new Date(),
   });
 
-  // Also broadcast to all clients for real-time updates (e.g., homepage carousel)
+
   io.emit('banner-created', {
     type: 'banner-created',
     data: bannerData,
@@ -201,9 +166,6 @@ const broadcastBannerCreated = (io, bannerData) => {
   });
 };
 
-/**
- * Broadcast coupon updated event
- */
 const broadcastCouponUpdated = (io, couponData) => {
   io.to('admin-room').emit('coupon-updated', {
     type: 'coupon-updated',
@@ -212,9 +174,6 @@ const broadcastCouponUpdated = (io, couponData) => {
   });
 };
 
-/**
- * Broadcast coupon deleted event
- */
 const broadcastCouponDeleted = (io, couponId) => {
   io.to('admin-room').emit('coupon-deleted', {
     type: 'coupon-deleted',
@@ -223,9 +182,6 @@ const broadcastCouponDeleted = (io, couponId) => {
   });
 };
 
-/**
- * Broadcast coupon restored event
- */
 const broadcastCouponRestored = (io, couponData) => {
   io.to('admin-room').emit('coupon-restored', {
     type: 'coupon-restored',
@@ -235,14 +191,14 @@ const broadcastCouponRestored = (io, couponData) => {
 };
 
 const broadcastBannerUpdated = (io, bannerData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('banner-updated', {
     type: 'banner-updated',
     data: bannerData,
     timestamp: new Date(),
   });
 
-  // Also broadcast to all clients for real-time updates (e.g., homepage carousel)
+
   io.emit('banner-updated', {
     type: 'banner-updated',
     data: bannerData,
@@ -250,11 +206,8 @@ const broadcastBannerUpdated = (io, bannerData) => {
   });
 };
 
-/**
- * Broadcast product deleted event (soft delete)
- */
 const broadcastProductDeleted = (io, productId) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('product-deleted', {
     type: 'product-deleted',
     productId,
@@ -263,14 +216,14 @@ const broadcastProductDeleted = (io, productId) => {
 };
 
 const broadcastBannerDeleted = (io, bannerId) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('banner-deleted', {
     type: 'banner-deleted',
     bannerId,
     timestamp: new Date(),
   });
 
-  // Also broadcast to all clients for real-time updates (e.g., homepage carousel)
+
   io.emit('banner-deleted', {
     type: 'banner-deleted',
     bannerId,
@@ -278,11 +231,8 @@ const broadcastBannerDeleted = (io, bannerId) => {
   });
 };
 
-/**
- * Broadcast product restored event
- */
 const broadcastProductRestored = (io, productData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('product-restored', {
     type: 'product-restored',
     data: productData,
@@ -290,11 +240,8 @@ const broadcastProductRestored = (io, productData) => {
   });
 };
 
-/**
- * Broadcast order deleted event (soft delete)
- */
 const broadcastOrderDeleted = (io, orderId) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('order-deleted', {
     type: 'order-deleted',
     orderId,
@@ -302,11 +249,8 @@ const broadcastOrderDeleted = (io, orderId) => {
   });
 };
 
-/**
- * Broadcast order restored event
- */
 const broadcastOrderRestored = (io, orderData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('order-restored', {
     type: 'order-restored',
     data: orderData,
@@ -315,14 +259,14 @@ const broadcastOrderRestored = (io, orderData) => {
 };
 
 const broadcastBannerRestored = (io, bannerData) => {
-  // Broadcast to admin room for admin dashboard
+
   io.to('admin-room').emit('banner-restored', {
     type: 'banner-restored',
     data: bannerData,
     timestamp: new Date(),
   });
 
-  // Also broadcast to all clients for real-time updates (e.g., homepage carousel)
+
   io.emit('banner-restored', {
     type: 'banner-restored',
     data: bannerData,

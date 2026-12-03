@@ -223,6 +223,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Cache danh mục dịch:** `online-store-backend/src/models/ProductCatalogTranslationCache.js`.
 - **Banner:** `online-store-frontend/src/components/BannerSlot.tsx`.
 - **Quản lý bản dịch:** `online-store-frontend/src/components/admin/TranslationManagementPage.tsx`.
+- **Socket và khởi tạo GHN:** `online-store-backend/src/socket/socketHandler.js`, `online-store-backend/src/seeds/ghnSeeder.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
