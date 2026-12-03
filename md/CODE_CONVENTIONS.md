@@ -177,6 +177,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Giao nhận GHN:** `online-store-backend/src/services/ghnService.js`, `online-store-backend/src/controllers/shipmentController.js`, `online-store-backend/src/controllers/shippingProviderController.js`.
 - **Sản phẩm và dịch thuật:** `online-store-backend/src/utils/translationValidator.js`, `online-store-backend/src/utils/productImportValidator.js`, `online-store-backend/src/utils/specNormalizer.js`, `online-store-backend/src/services/translationSeederService.js`, `online-store-backend/src/services/translationHelper.js`, `online-store-backend/src/services/translationSeederHelper.js`.
 - **Đơn hàng và xác thực:** `online-store-backend/src/controllers/orderController.js`, `online-store-backend/src/controllers/customerController.js`, `online-store-backend/src/services/orderCustomerRepairService.js`, `online-store-backend/src/controllers/userController.js`, `online-store-backend/src/utils/generateToken.js`.
+- **Email và chỉ mục đa ngôn ngữ:** `online-store-backend/src/services/emailService.js`, `online-store-backend/scripts/setup-i18n-indexes.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

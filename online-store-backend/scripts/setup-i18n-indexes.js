@@ -1,12 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Setup MongoDB Indexes for i18n Production Deployment
- * 
- * Run: npm run setup-i18n-indexes
- * 
- * Tạo tất cả indexes cần thiết cho chiến lược 3-Phase Timeline
- * theo bản thiết kế Production Blueprint
+ * Tạo các index MongoDB cần thiết cho dữ liệu đa ngôn ngữ.
+ * Chạy bằng: npm run setup-i18n-indexes
  */
 
 const mongoose = require('mongoose');
@@ -25,65 +21,52 @@ async function setupIndexes() {
     await mongoose.connect(MONGODB_URI);
     console.log(`${CLI_SYMBOLS.success} Connected to MongoDB`);
 
-    // ============ StaticTranslation Indexes ============
+    // ============ Index cho StaticTranslation ============
     console.log(`\n${CLI_SYMBOLS.location} Setting up StaticTranslation indexes...`);
     
-    // 1. Compound unique index: (code, namespace)
-    // Purpose: Ensure one document per language+namespace
-    // Benefit: O(log n) lookup for Frontend queries
+    // Mỗi cặp mã ngôn ngữ và namespace chỉ có một bản ghi.
     await StaticTranslation.collection.createIndex(
       { code: 1, namespace: 1 },
       { unique: true, name: 'unique_code_namespace' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: unique_code_namespace (code, namespace)`);
 
-    // 2. Index for soft-delete filter
     await StaticTranslation.collection.createIndex(
       { isDeleted: 1 },
       { name: 'index_isDeleted' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: index_isDeleted (isDeleted)`);
 
-    // 3. Index for quick language lookup
     await StaticTranslation.collection.createIndex(
       { code: 1 },
       { name: 'index_code' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: index_code (code)`);
 
-    // ============ LiveTranslationCache Indexes ============
+    // ============ Index cho LiveTranslationCache ============
     console.log(`\n${CLI_SYMBOLS.location} Setting up LiveTranslationCache indexes...`);
 
-    // 1. Unique hashKey index
-    // Purpose: Cache key for deduplication
+    // Ngăn lưu nhiều bản cache cùng khóa.
     await LiveTranslationCache.collection.createIndex(
       { hashKey: 1 },
       { unique: true, name: 'unique_hashKey' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: unique_hashKey (hashKey)`);
 
-    // 2. Compound index: (entityId, targetLang, entityType)
-    // Purpose: Find all translations of a product in a language
-    // Benefit: Admin Dashboard queries, product translation lookup
     await LiveTranslationCache.collection.createIndex(
       { entityId: 1, targetLang: 1, entityType: 1 },
       { name: 'index_entity_lang_type' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: index_entity_lang_type (entityId, targetLang, entityType)`);
 
-    // 3. Compound index: (status, targetLang)
-    // Purpose: Filter failed translations for Admin Dashboard
-    // Benefit: "Show me all failed translations for Portuguese"
     await LiveTranslationCache.collection.createIndex(
       { status: 1, targetLang: 1 },
       { name: 'index_status_lang' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: index_status_lang (status, targetLang)`);
 
-    // 4. TTL Index for auto-cleanup
-    // Purpose: Automatically delete old cache entries after 30 days
-    // Note: TTL indexes run every 60 seconds, not immediately
-    const TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days in seconds
+    // MongoDB kiểm tra TTL theo chu kỳ nên bản ghi hết hạn không bị xóa ngay lập tức.
+    const TTL_SECONDS = 30 * 24 * 60 * 60;
     await LiveTranslationCache.collection.createIndex(
       { createdAt: 1 },
       { 
@@ -93,19 +76,15 @@ async function setupIndexes() {
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: ttl_createdAt_30days (createdAt) - auto-delete after ${TTL_SECONDS}s`);
 
-    // ============ Language Indexes ============
+    // ============ Index cho Language ============
     console.log(`\n${CLI_SYMBOLS.location} Setting up Language indexes...`);
 
-    // 1. Unique code index
     await Language.collection.createIndex(
       { code: 1 },
       { unique: true, name: 'unique_code' }
     );
     console.log(`  ${CLI_SYMBOLS.check} Index: unique_code (code)`);
 
-    // 2. Index for isReady checks
-    // Purpose: Find languages that are ready to use
-    // Benefit: Frontend check if language setup is complete
     await Language.collection.createIndex(
       { isReady: 1 },
       { name: 'index_isReady' }
@@ -138,7 +117,6 @@ async function setupIndexes() {
   }
 }
 
-// ============ Verify Indexes ============
 
 async function verifyIndexes() {
   try {
@@ -169,7 +147,6 @@ async function verifyIndexes() {
   }
 }
 
-// Run setup
 if (require.main === module) {
   setupIndexes().then(() => verifyIndexes());
 }
