@@ -17,7 +17,6 @@ const generatePasswordResetToken = () => {
     .update(resetToken)
     .digest('hex');
 
-  // Token hết hạn sau 30 phút.
   const expires = new Date(Date.now() + 30 * 60 * 1000);
 
   return {

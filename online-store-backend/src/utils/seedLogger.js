@@ -1,7 +1,4 @@
-/**
- * Seed Logger - Ghi log seeding vào file report
- * Tạo file báo cáo .md và .txt sau khi seed hoàn thành
- */
+/** Ghi log quá trình seed và tạo báo cáo sau khi hoàn tất. */
 
 const fs = require('fs');
 const path = require('path');
@@ -77,13 +74,11 @@ class SeedLogger {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
     const baseName = `seed-report-${timestamp}`;
 
-    // Generate Markdown report
     const mdContent = this.generateMarkdown();
     const mdPath = path.join(this.reportDir, `${baseName}.md`);
     fs.writeFileSync(mdPath, mdContent);
     this.originalConsole.log(`\n${CLI_SYMBOLS.report} Markdown report saved: ${mdPath}`);
 
-    // Generate Text report
     const txtContent = this.generateText();
     const txtPath = path.join(this.reportDir, `${baseName}.txt`);
     fs.writeFileSync(txtPath, txtContent);
