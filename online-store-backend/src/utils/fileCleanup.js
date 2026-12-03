@@ -3,10 +3,9 @@ const path = require('path');
 const { CLI_SYMBOLS } = require('./cliSymbols');
 
 /**
- * Delete old file safely
- * Used for avatar cleanup when user uploads new profile/review image
- * @param {string} filePath - Relative path to file (e.g., /uploads/users/filename.jpg)
- * @returns {boolean} - true if deleted or didn't exist, false if error occurred
+ * Xóa file trong thư mục uploads nếu file tồn tại.
+ * @param {string} filePath Đường dẫn tương đối từ thư mục dự án, ví dụ `uploads/users/filename.jpg`.
+ * @returns {Promise<boolean>} `true` nếu đã xóa hoặc file không tồn tại; `false` nếu không thể xóa.
  */
 const deleteOldFile = async (filePath) => {
   if (!filePath) return true;

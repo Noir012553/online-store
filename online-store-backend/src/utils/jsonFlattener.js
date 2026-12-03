@@ -1,6 +1,6 @@
 /**
- * Flatten nested JSON object to dot-notation keys
- * { a: { b: 'value' } } => { 'a.b': 'value' }
+ * Chuyển object lồng nhau thành các key phân tách bằng dấu chấm.
+ * Ví dụ: `{ a: { b: 'value' } }` thành `{ 'a.b': 'value' }`.
  */
 function flattenJson(obj, prefix = '') {
   const flattened = {};
@@ -22,8 +22,8 @@ function flattenJson(obj, prefix = '') {
 }
 
 /**
- * Unflatten dot-notation keys back to nested object
- * { 'a.b': 'value' } => { a: { b: 'value' } }
+ * Chuyển các key phân tách bằng dấu chấm thành object lồng nhau.
+ * Ví dụ: `{ 'a.b': 'value' }` thành `{ a: { b: 'value' } }`.
  */
 function unflattenJson(obj) {
   const unflattened = {};

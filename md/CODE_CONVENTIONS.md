@@ -180,6 +180,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Email và chỉ mục đa ngôn ngữ:** `online-store-backend/src/services/emailService.js`, `online-store-backend/scripts/setup-i18n-indexes.js`.
 - **Cache, middleware lỗi và blacklist token:** `online-store-backend/src/utils/cacheUtils.js`, `online-store-backend/src/middleware/errorMiddleware.js`, `online-store-backend/src/models/TokenBlacklist.js`.
 - **Ngôn ngữ và validation:** `online-store-backend/src/config/languageInventory.js`, `online-store-backend/src/middleware/languageMiddleware.js`, `online-store-backend/src/middleware/validationMiddleware.js`.
+- **Kiểm tra dịch thuật, dọn file và tài liệu API:** `online-store-backend/src/config/translationValidation.js`, `online-store-backend/src/config/swagger.js`, `online-store-backend/src/utils/fileCleanup.js`, `online-store-backend/src/utils/jsonFlattener.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
