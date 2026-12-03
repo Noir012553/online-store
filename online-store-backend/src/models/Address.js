@@ -1,7 +1,7 @@
 /**
- * Model địa chỉ giao hàng
- * Hỗ trợ multi-address per customer
- * Tích hợp với GHN để validate province/district/ward
+ * Model địa chỉ giao hàng.
+ * Hỗ trợ nhiều địa chỉ cho mỗi khách hàng.
+ * Lưu mã và tên tỉnh/thành, quận/huyện, phường/xã.
  */
 
 const mongoose = require('mongoose');
