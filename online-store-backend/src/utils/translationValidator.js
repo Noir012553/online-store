@@ -12,14 +12,9 @@ const PRODUCT_ENTITY_TYPES = new Set([
 ]);
 const VIETNAMESE_DIACRITICS = /[ăâđêôơưáàảãạấầẩẫậắằẳẵặếềểễệốồổỗộớờởỡợứừửữự]/u;
 
-// Single Vietnamese syllables that are also valid words in target languages
-// (French/Portuguese articles, prepositions, pronouns...) must be excluded
-// from the single-word leak pass. E.g. "là" is the Vietnamese verb "to be"
-// but "là"/"la" is also the French feminine article / Portuguese pronoun.
-// The bigram pass below still catches real leaks containing these words
-// when they appear inside a longer Vietnamese phrase (>= 6 chars).
+// Loại từ trùng với ngôn ngữ đích để tránh báo nhầm; kiểm tra cụm từ vẫn phát hiện chúng trong cụm dài từ 6 ký tự.
 const SOURCE_LEAK_SINGLE_WORD_ALLOWLIST = new Set([
-  'la', // Vietnamese "là" vs French article "la" / Portuguese pronoun
+  'la', // "là" trùng mạo từ tiếng Pháp và đại từ tiếng Bồ Đào Nha.
 ]);
 const TECHNICAL_TOKEN_PATTERN = /(?<![\p{L}\d])(?:[A-Za-z]{2,}-\d+[A-Za-z\d-]*|[A-Z]{2,}\s+\d{3,}[A-Za-z\d-]*|[A-Z]{2,}\s+\d+(?:[.,]\d+)?-[A-Za-z0-9-]+|\d+(?:[.,]\d+)?\s?(?:GB|TB|MB|GHz|MHz|Hz|mm|cm|inch(?:es)?|in|W|V|%|["″])|[A-Za-z]+\d+[A-Za-z\d-]*|\d+(?!(?:st|nd|rd|th)(?![\p{L}\d]))[A-Za-z][A-Za-z\d-]*)(?![\p{L}\d])/gu;
 const MARKUP_TOKEN_PATTERN = /(?:<\/?[A-Za-z][^>]*>|&[A-Za-z0-9#]+;|\{\{[^}]+\}\}|\[[^\]]+\]\([^\)]+\))/g;
@@ -79,10 +74,7 @@ const containsWholePhrase = (value, phrase) => {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').test(value);
 };
 
-// Vocabulary fallback scoring for the unknown-detection case: picks the
-// locale whose hint stems match the most words. Returns 'uncertain' when no
-// locale scores >= 2 matches or the top two tie, so ambiguous strings are
-// not flagged (false negatives are preferred over false positives here).
+// Khi không đủ hai từ khớp hoặc hai ngôn ngữ hòa điểm, ưu tiên bỏ sót hơn báo sai.
 const detectedLanguageOf = (words, expectedLang) => {
   const scores = Object.entries(config.TARGET_LANGUAGE_HINTS)
     .map(([lang, hints]) => [lang, words.filter(
@@ -209,11 +201,7 @@ class TranslationValidator {
     const translatedText = translated.toLocaleLowerCase('vi');
     const normalizedTranslatedText = removeVietnameseDiacritics(translatedText);
 
-    // Single-word pass: catch short Vietnamese words (Bàn, Đen, Chuột, đậm...)
-    // that the bigram-only pass below misses. Minimum length is 3: 2-letter
-    // syllables (là, dữ...) normalize to French articles/prepositions (la, du)
-    // and would false-positive on every French sentence — the bigram pass
-    // below still catches them when inside a longer Vietnamese phrase (>= 6 chars).
+    // Bỏ qua từ hai ký tự vì sau khi bỏ dấu chúng dễ trùng từ tiếng Pháp; kiểm tra cụm vẫn phát hiện cụm từ 6 ký tự trở lên.
     for (const sourceWord of sourceWords) {
       const normalizedWord = removeVietnameseDiacritics(sourceWord);
       const hasDiacritics = VIETNAMESE_DIACRITICS.test(sourceWord);
@@ -247,19 +235,14 @@ class TranslationValidator {
     return Boolean(this.checkSourceLanguageLeak(original, translated, targetLang, entityType));
   }
 
-  // Fallback language check for short/token-heavy strings where language-detect
-  // returns 'unknown': flags the translation as wrong_language when it contains
-  // no words of the target language vocabulary at all (only tokens/brands).
-  // Controlled by TARGET_LANGUAGE_HINTS (per-locale word lists) in
-  // config/translationValidation; locales without hints stay skipped.
+  // Khi language-detect không nhận diện được, dùng TARGET_LANGUAGE_HINTS; bỏ qua ngôn ngữ không có danh sách gợi ý.
   checkTargetLanguageVocabulary(translated, expectedLang) {
     const hints = config.TARGET_LANGUAGE_HINTS[expectedLang];
     if (!hints || hints.length === 0) return null;
     if (typeof translated !== 'string') return null;
     const words = getWords(translated);
     if (words.length === 0) return null;
-    // Require at least 2 alphabetic words so pure model names / spec values
-    // ("RTX 5070", "8000Hz") are not flagged.
+    // Cần ít nhất hai từ chữ cái để không báo sai với mã sản phẩm hoặc thông số.
     const alphabeticWords = words.filter((word) => /^\p{L}{2,}$/u.test(word));
     if (alphabeticWords.length < 2) return null;
     const detected = detectedLanguageOf(alphabeticWords, expectedLang);
@@ -271,13 +254,7 @@ class TranslationValidator {
     };
   }
 
-  // Technical descriptions are JSON-inline strings
-  // ("Specifications: {...}" / "Spécifications: {...}") where keys and values
-  // are largely English technical tokens. Language detection on the whole
-  // string misfires (detects 'en'), so for tech-desc we detect only the
-  // prose OUTSIDE the JSON payload. If no prose remains, skip wrong_language
-  // (token checks already guard the JSON part). Same rationale as the
-  // technical-token exemption for product_description since 2026-10-28.
+  // JSON chứa nhiều thuật ngữ tiếng Anh dễ gây nhận diện sai; chỉ kiểm tra ngôn ngữ phần văn bản bên ngoài JSON.
   stripTechnicalDescriptionJson(translated) {
     if (typeof translated !== 'string') return '';
     const braceIndex = translated.indexOf('{');
@@ -298,9 +275,7 @@ class TranslationValidator {
       const expectedCode = this.normalizeLanguageCode(expectedLang);
       if (detectedCode === expectedCode) return null;
       if (!detectedCode || detectedCode === 'unknown') {
-        // language-detect often returns 'unknown' for short/token-heavy
-        // product strings; fall back to a target-vocabulary ratio check so
-        // untranslated strings cannot slip through silently.
+        // Chuỗi ngắn hoặc nhiều mã sản phẩm dễ trả về 'unknown', nên kiểm tra thêm từ vựng ngôn ngữ đích.
         return this.checkTargetLanguageVocabulary(textForDetection, expectedCode);
       }
       return {
@@ -309,7 +284,6 @@ class TranslationValidator {
         detected,
       };
     } catch (err) {
-      // Silent fail, skip language check if detection fails
       console.warn('Language detection failed:', err.message);
     }
     return null;
@@ -351,7 +325,6 @@ class TranslationValidator {
   async validateTranslation(original, translated, targetLang, entityType) {
     const errors = [];
 
-    // Run all checks
     const emptyCheck = this.checkEmpty(translated);
     if (emptyCheck) errors.push(emptyCheck.error);
 
@@ -361,8 +334,7 @@ class TranslationValidator {
     const lengthCheck = this.checkLength(original, translated);
     if (lengthCheck) errors.push(lengthCheck.error);
 
-    // Marketing prose may reorder or reference specs freely: skip technical-token
-    // checks for product_description (tokens only need to appear, order/count free).
+    // Mô tả marketing có thể nhắc đến thông số linh hoạt nên không áp dụng kiểm tra số lượng token kỹ thuật.
     const technicalTokenCheck = entityType === 'product_description'
       ? null
       : this.checkTechnicalTokens(original, translated);
@@ -429,7 +401,7 @@ class TranslationValidator {
         return result[0][0];
       }
     } catch (err) {
-      // Fallback: simple detection based on characters
+      // Dùng bảng chữ cái để nhận diện sơ bộ khi thư viện không khả dụng.
       if (/[\u0400-\u04FF]/.test(text)) return 'ru';
       if (/[\u4E00-\u9FFF]/.test(text)) return 'zh';
       if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';

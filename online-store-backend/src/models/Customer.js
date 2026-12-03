@@ -56,13 +56,11 @@ const CustomerSchema = new mongoose.Schema({
     timestamps: true
 });
 
-// Indexes để tối ưu query
-// Compound index for upsert by phone operation
+// Chỉ mục ghép phục vụ tìm khách hàng theo số điện thoại và trạng thái xóa mềm.
 CustomerSchema.index({ phone: 1, isDeleted: 1 });
 CustomerSchema.index({ isDeleted: 1 });
 
-// Partial unique index: email unique only for non-deleted customers
-// This allows reusing emails of deleted customers
+// Email chỉ cần duy nhất giữa khách hàng chưa xóa; email của hồ sơ đã xóa có thể dùng lại.
 CustomerSchema.index(
   { email: 1 },
   {

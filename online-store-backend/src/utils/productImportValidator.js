@@ -1,14 +1,4 @@
-/**
- * Product Import Validator
- * Validates product data format khi admin import data mới
- * Hỗ trợ: JSON, CSV
- * 
- * Features:
- * - Schema validation cho product fields
- * - Normalize specs format (auto-detect field types)
- * - Detailed error reporting
- * - Data cleanup/transformation
- */
+/** Kiểm tra và chuẩn hóa dữ liệu sản phẩm nhập từ JSON hoặc CSV. */
 
 const mongoose = require('mongoose');
 const { sanitizePlainText, sanitizeDescriptionText } = require('./plainTextSanitizer');
@@ -43,13 +33,13 @@ const isSafeProductImagePath = (value) => {
 };
 
 /**
- * Required fields khi import products
+ * Các trường bắt buộc khi nhập sản phẩm.
  */
 const REQUIRED_FIELDS = ['name', 'brand', 'price', 'category', 'baseCurrencyCode', 'image'];
 const COMPLETE_REQUIRED_FIELDS = [...REQUIRED_FIELDS, 'countInStock'];
 
 /**
- * Optional fields có thể có khi import
+ * Các trường tùy chọn khi nhập sản phẩm.
  */
 const OPTIONAL_FIELDS = [
   'productId', 'sku', 'sourceProductId', 'sourceUrl', 'originalPrice', 'image', 'imagePublicId', 'imagePublicIds', 'images', 'countInStock', 'specs', 'description',
@@ -57,10 +47,10 @@ const OPTIONAL_FIELDS = [
 ];
 
 /**
- * Validate 1 product object
- * @param {Object} product - Raw product data từ import
- * @param {Number} rowIndex - Dòng số (for error reporting)
- * @returns {Object} { isValid: boolean, errors: [], warnings: [], cleaned: Object }
+ * Kiểm tra dữ liệu của một sản phẩm.
+ * @param {Object} product - Dữ liệu sản phẩm thô từ tệp nhập.
+ * @param {Number} rowIndex - Số dòng dùng để báo lỗi.
+ * @returns {Object} Kết quả kiểm tra, cảnh báo và dữ liệu đã chuẩn hóa.
  */
 function toStrictNumber(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
@@ -368,13 +358,12 @@ function validateProduct(product, rowIndex = 0, options = {}) {
     cleaned.countInStock = 0;
   }
 
-  // Process specs - can be string or object
-  // FIX #6: Validate specs structure
+  // Specs có thể là JSON string hoặc object; kiểm tra cấu trúc trước khi chuẩn hóa.
   if (product.specs) {
     try {
       let specsObj;
       if (typeof product.specs === 'string') {
-        // Parse JSON string nếu là string
+        // Phân tích JSON string trước khi kiểm tra cấu trúc.
         specsObj = JSON.parse(product.specs);
       } else if (typeof product.specs === 'object') {
         specsObj = product.specs;
@@ -382,11 +371,10 @@ function validateProduct(product, rowIndex = 0, options = {}) {
         throw new Error('Specs must be a JSON object or string');
       }
 
-      // FIX #6: Validate specs is an object with key-value pairs
+      // Chỉ chấp nhận object dạng cặp khóa-giá trị.
       if (typeof specsObj !== 'object' || Array.isArray(specsObj)) {
         throw new Error('Specs must be an object, not an array');
       }
-      // Normalize spec field names using smartNormalizeFieldName
       cleaned.specs = normalizeSpecNames(specsObj);
     } catch (err) {
       if (options.requireComplete) {
@@ -400,13 +388,12 @@ function validateProduct(product, rowIndex = 0, options = {}) {
     cleaned.specs = {};
   }
 
-  // Validate category - should be valid category name or ID
+  // Giữ nguyên tên hoặc ID danh mục để các bước xử lý sau đối chiếu.
   if (product.category) {
     cleaned.category = String(product.category).trim();
     // TODO: Check nếu category tồn tại trong DB
   }
 
-  // Optional fields
   if (product.image) {
     cleaned.image = String(product.image).trim();
   }
@@ -495,7 +482,7 @@ function validateProduct(product, rowIndex = 0, options = {}) {
     cleaned.featured = Boolean(product.featured === 'true' || product.featured === true || product.featured === 1);
   }
 
-  // FIX #7: Validate deal object if provided
+  // Kiểm tra cấu trúc ưu đãi nếu dữ liệu có cung cấp.
   if (product.deal) {
     try {
       let dealObj;
@@ -512,7 +499,7 @@ function validateProduct(product, rowIndex = 0, options = {}) {
         const deal = {};
 
         // Validate discount (0-100)
-        // Skip empty string from CSV (deal_discount column is empty)
+        // CSV để trống cột chiết khấu khi không có giá trị.
         if (dealObj.discount !== undefined && dealObj.discount !== '' && dealObj.discount !== null) {
           const discount = toStrictNumber(dealObj.discount);
           if (discount === null || discount < 0 || discount > 100) {
@@ -522,7 +509,7 @@ function validateProduct(product, rowIndex = 0, options = {}) {
           }
         }
 
-        // Skip empty string from CSV (deal_endTime column is empty)
+        // CSV để trống cột thời gian kết thúc khi không có giá trị.
         if (dealObj.endTime !== undefined && dealObj.endTime !== '' && dealObj.endTime !== null) {
           const endTime = new Date(dealObj.endTime);
           if (isNaN(endTime.getTime())) {
@@ -599,7 +586,7 @@ function validateProduct(product, rowIndex = 0, options = {}) {
     }
   }
 
-  // Description is optional, allow empty string
+  // Mô tả không bắt buộc nên chấp nhận chuỗi rỗng.
   if (product.description !== undefined && product.description !== null) {
     cleaned.description = sanitizeDescriptionText(product.description);
   } else {
@@ -614,10 +601,10 @@ function validateProduct(product, rowIndex = 0, options = {}) {
 }
 
 /**
- * Normalize spec field names using pattern matching
- * Convert "Loạichuột" → "mouseType", etc.
- * @param {Object} specs - Raw specs object
- * @returns {Object} Normalized specs object
+ * Chuẩn hóa tên trường thông số bằng cách so khớp mẫu.
+ * Ví dụ: "Loạichuột" thành "mouseType".
+ * @param {Object} specs - Object thông số thô.
+ * @returns {Object} Object thông số đã chuẩn hóa.
  */
 function normalizeSpecNames(specs) {
   if (!specs || typeof specs !== 'object') return {};
@@ -645,7 +632,7 @@ function normalizeSpecNames(specs) {
 }
 
 /**
- * Helper: Smart field name normalization
+ * Chuẩn hóa tên trường thông số.
  */
 function smartNormalizeFieldNameHelper(fieldName, patterns) {
   const normalized = fieldName
@@ -660,14 +647,13 @@ function smartNormalizeFieldNameHelper(fieldName, patterns) {
     }
   }
 
-  // Fallback: return as-is
   return fieldName;
 }
 
 /**
- * Validate full product array khi import
- * @param {Array} products - Mảng products từ import
- * @returns {Object} { isValid, errors, warnings, validProducts: [], invalidProducts: [] }
+ * Kiểm tra toàn bộ danh sách sản phẩm khi nhập dữ liệu.
+ * @param {Array} products - Danh sách sản phẩm từ tệp nhập.
+ * @returns {Object} Kết quả kiểm tra cùng danh sách hợp lệ và không hợp lệ.
  */
 function validateProductArray(products, options = {}) {
   if (!Array.isArray(products)) {
@@ -733,18 +719,9 @@ function validateProductArray(products, options = {}) {
 }
 
 /**
- * Validate category name để tránh injection, data pollution
- *
- * Rules:
- * - Length: 1-100 characters
- * - Allowed: alphanumeric, space, dash, underscore, tiếng Việt
- * - No special characters: @#$%^&*()+={}[];:"'<>,.?/|\`~
- * - No leading/trailing spaces
- * - No multiple consecutive spaces
- * - No SQL/NoSQL keywords
- *
- * @param {String} name - Name to validate
- * @returns {Object} { isValid, error }
+ * Kiểm tra tên danh mục và chặn ký tự hoặc từ khóa không an toàn.
+ * @param {String} name - Tên cần kiểm tra.
+ * @returns {Object} Kết quả hợp lệ và thông báo lỗi nếu có.
  */
 function validateCategoryName(name, lang) {
   const getCategoryMessage = (key, values = {}) => getMessage(
@@ -753,10 +730,8 @@ function validateCategoryName(name, lang) {
     values
   );
 
-  // Trim whitespace
   const trimmed = String(name || '').trim();
 
-  // Check length
   if (trimmed.length === 0) {
     return { isValid: false, error: getCategoryMessage('category_name_required') };
   }
@@ -764,13 +739,11 @@ function validateCategoryName(name, lang) {
     return { isValid: false, error: getCategoryMessage('category_name_too_long') };
   }
 
-  // Check for multiple consecutive spaces
   if (/\s{2,}/.test(trimmed)) {
     return { isValid: false, error: getCategoryMessage('category_name_multiple_spaces') };
   }
 
-  // Allow only: alphanumeric, space, dash, underscore, tiếng Việt (Unicode)
-  // Pattern: [\w\u0100-\u017F\u1E00-\u1EFF\s-] = word chars + Latin extended + Vietnamese + space + dash
+  // Chỉ cho phép chữ, số, dấu gạch dưới, khoảng trắng và ký tự tiếng Việt.
   const allowedPattern = /^[\w\u0100-\u017F\u1E00-\u1EFF\s\-]+$/;
   if (!allowedPattern.test(trimmed)) {
     return {
@@ -779,7 +752,7 @@ function validateCategoryName(name, lang) {
     };
   }
 
-  // Block dangerous keywords (NoSQL injection prevention)
+  // Chặn từ khóa có thể tạo truy vấn NoSQL ngoài ý muốn.
   const dangerousKeywords = [
     '$ne', '$gt', '$lt', '$in', '$nin', '$or', '$and', '$nor',
     'db.', 'function', 'eval', 'constructor', 'prototype',
@@ -810,7 +783,7 @@ function validateCategoryName(name, lang) {
 function sanitizeCategoryName(name) {
   return String(name || '')
     .trim()
-    .replace(/\s+/g, ' '); // Replace multiple spaces with single space
+    .replace(/\s+/g, ' ');
 }
 
 module.exports = {

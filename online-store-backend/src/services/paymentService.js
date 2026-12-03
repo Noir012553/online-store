@@ -628,13 +628,7 @@ class PaymentService {
     }
   }
 
-  /**
-   * Confirm payment (nếu user redirect lại)
-   * ⚠️ SECURITY: Verifies payment amount matches order total
-   *
-   * @param {String} orderId
-   * @returns {Object}
-   */
+  /** Xác nhận thanh toán sau redirect và đối chiếu số tiền với đơn hàng. */
   async confirmPayment(orderId) {
     try {
       const order = await Order.findById(orderId);
@@ -647,7 +641,6 @@ class PaymentService {
         };
       }
 
-      // Find the most recent payment for this order (any status)
       const payment = await Payment.findOne({ orderId }).sort({ createdAt: -1 });
 
       if (!payment) {
@@ -659,8 +652,7 @@ class PaymentService {
         };
       }
 
-      // IPN race condition: user redirected back before webhook processed.
-      // Return pending state so frontend can poll instead of showing failure.
+      // Redirect có thể đến trước IPN; giữ trạng thái chờ để frontend tiếp tục kiểm tra.
       if (payment.status === 'pending' || payment.status === 'processing') {
         return {
           success: true,
@@ -674,7 +666,6 @@ class PaymentService {
         };
       }
 
-      // Payment actually failed at the gateway
       if (['failed', 'cancelled', 'expired'].includes(payment.status)) {
         return {
           success: true,
@@ -688,10 +679,9 @@ class PaymentService {
         };
       }
 
-      // ==================== CRITICAL: VERIFY AMOUNT ====================
-      // Allow small tolerance for floating-point rounding (amounts are in order currency)
+      // Cho phép sai lệch nhỏ do làm tròn số thực theo đơn vị tiền của đơn hàng.
       const amountDifference = Math.abs(payment.amount - order.totalPrice);
-      const AMOUNT_TOLERANCE = Math.max(1, order.totalPrice * 0.001); // 0.1% tolerance
+      const AMOUNT_TOLERANCE = Math.max(1, order.totalPrice * 0.001);
 
       if (amountDifference > AMOUNT_TOLERANCE) {
         console.error('[PaymentService.confirmPayment] AMOUNT MISMATCH DETECTED:', {

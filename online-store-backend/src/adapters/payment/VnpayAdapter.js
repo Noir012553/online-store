@@ -167,7 +167,7 @@ class VnpayAdapter extends BasePaymentGateway {
       // Preserve spaces as '+' for VNPay OrderInfo.
       const sanitizedDescription = description.trim().replace(/\s+/g, '+');
 
-      // Only provider-approved fields participate in the signature; exclude email and phone.
+      // Chỉ các trường được VNPAY cho phép tham gia chữ ký; loại email và số điện thoại.
       const vnpayDataForHash = this.buildProviderPayload({
         amount,
         currency,
@@ -199,7 +199,7 @@ class VnpayAdapter extends BasePaymentGateway {
         })
         .join('&');
 
-      // The signature is a hex digest and must remain unencoded.
+      // Chữ ký dạng hex phải giữ nguyên, không mã hóa URL.
       const redirectUrl = `${this.config.endpoint}?${queryParams}&vnp_SecureHash=${vnp_SecureHash}`;
 
       console.log(`${CLI_SYMBOLS.success} VNPAY payment URL created - Order: ${sortedData.vnp_TxnRef}`);
@@ -584,7 +584,7 @@ class VnpayAdapter extends BasePaymentGateway {
    */
   formatDate(date) {
     // Format theo Vietnam timezone (GMT+7) cho VNPAY
-    // Note: 'en-US' locale is required by VNPAY API, not arbitrary preference
+    // API VNPAY yêu cầu locale 'en-US'.
     const formatter = new Intl.DateTimeFormat('en-US', {
       year: 'numeric',
       month: '2-digit',

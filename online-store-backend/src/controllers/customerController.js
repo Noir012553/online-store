@@ -161,8 +161,7 @@ const createCustomer = asyncHandler(async (req, res) => {
 });
 
 /**
- * Cập nhật thông tin khách hàng (Admin only)
- * FIX: Handle 11000 error properly instead of race condition check
+ * Cập nhật thông tin khách hàng; lỗi chỉ mục duy nhất được xử lý sau thao tác ghi.
  * @route PUT /api/customers/:id
  * @access Private/Admin
  */
@@ -178,7 +177,6 @@ const updateCustomer = asyncHandler(async (req, res) => {
     throw new Error(getMessage(lang, 'admin-controllers-messages.customer_not_found'));
   }
 
-  // Build update object
   const updateData = {};
   if (name) updateData.name = name;
   if (typeof email === 'string' && email.trim()) updateData.email = email.toLowerCase().trim();
@@ -218,7 +216,7 @@ const updateCustomer = asyncHandler(async (req, res) => {
 
     res.json(updatedCustomer);
   } catch (err) {
-    // Handle duplicate email/phone error from unique index
+    // Từ chối cập nhật nếu email hoặc số điện thoại đã thuộc hồ sơ khác.
     if (err.code === 11000) {
       res.status(409);
       throw new Error(getMessage(lang, 'admin-controllers-messages.email_already_in_use'));
@@ -396,10 +394,9 @@ const createOrUpdateCustomerByPhone = asyncHandler(async (req, res) => {
   const normalizedPhone = normalizePhone(phone);
   const { name, email, address } = req.body;
 
-  // Normalize email
   const normalizedEmail = email ? email.toLowerCase().trim() : null;
 
-  // Check if trying to update to an email that's already in use by another customer
+  // Kiểm tra email trước để trả lỗi rõ ràng; chỉ mục duy nhất vẫn bảo vệ khi có yêu cầu đồng thời.
   if (normalizedEmail) {
     const existingCustomer = await Customer.findOne({ email: normalizedEmail, isDeleted: false });
 
@@ -410,8 +407,7 @@ const createOrUpdateCustomerByPhone = asyncHandler(async (req, res) => {
   }
 
   try {
-    // Use findOneAndUpdate to avoid race condition
-    // If customer with phone exists, update; otherwise create new
+    // Upsert nguyên tử để không tạo hồ sơ trùng khi nhiều yêu cầu đến đồng thời.
     const updatedCustomer = await Customer.findOneAndUpdate(
       { ...phoneLookupQuery(normalizedPhone), isDeleted: false },
       {
@@ -424,9 +420,9 @@ const createOrUpdateCustomerByPhone = asyncHandler(async (req, res) => {
         }
       },
       {
-        returnDocument: 'after', // Return updated document
-        upsert: true, // Create if doesn't exist
-        runValidators: true // Run schema validators
+        returnDocument: 'after',
+        upsert: true,
+        runValidators: true
       }
     );
 
@@ -435,7 +431,7 @@ const createOrUpdateCustomerByPhone = asyncHandler(async (req, res) => {
       customer: updatedCustomer
     });
   } catch (err) {
-    // Handle duplicate email error (if somehow 2 requests race past the check above)
+    // Chỉ mục duy nhất bắt lỗi nếu hai yêu cầu cùng vượt qua bước kiểm tra email.
     if (err.code === 11000 && err.keyPattern.email) {
       res.status(409);
       throw new Error(getMessage(lang, 'admin-controllers-messages.email_already_in_use'));

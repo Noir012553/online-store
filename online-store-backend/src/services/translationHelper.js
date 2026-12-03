@@ -43,7 +43,7 @@ const CACHE_MODELS = {
 };
 
 /**
- * Map entity type → Translatable fields
+ * Ánh xạ loại entity sang các trường có thể dịch.
  */
 const TRANSLATABLE_FIELDS = {
   product: [
@@ -456,7 +456,6 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
   }
 
   try {
-    // Query tất cả translation cache cho batch này
     const entityIds = entities.map(e => e._id?.toString() || e.id);
     const translations = await CacheModel.find({
       entityId: { $in: entityIds },
@@ -505,7 +504,6 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
       ? await getBatchSpecLabels(entities, targetLang)
       : null;
 
-    // Overlay translation lên mỗi entity
     const result = await Promise.all(entities.map(async (entity, idx) => {
       const entityId = entity._id?.toString() || entity.id;
       const translation = translationMap[entityId] || legacyTranslationMap.get(String(entityId));
@@ -527,7 +525,7 @@ async function overlayTranslationBatch(entities, entityType, targetLang) {
     return result;
   } catch (error) {
     console.error(`[translationHelper] Error overlaying ${entityType} translations:`, error);
-    // Fallback: trả về original entities nếu lỗi
+    // Giữ dữ liệu gốc nếu không thể áp dụng bản dịch.
     return entities;
   }
 }
@@ -613,7 +611,7 @@ async function overlayTranslationWithFallback(entity, entityType, targetLang) {
   try {
     const entityId = entity._id?.toString() || entity.id;
 
-    // No fallback chain - only request exact language
+    // Chỉ lấy bản dịch đúng ngôn ngữ yêu cầu, không dùng ngôn ngữ thay thế.
     let translation = await CacheModel.findOne({
       entityId,
       targetLang,
@@ -634,7 +632,7 @@ async function overlayTranslationWithFallback(entity, entityType, targetLang) {
       if (overlayed.brand && typeof overlayed.brand === 'object' && overlayed.brand._id) {
         const brandId = overlayed.brand._id?.toString() || overlayed.brand.id;
 
-        // Only request exact language for brand
+        // Chỉ lấy bản dịch thương hiệu đúng ngôn ngữ yêu cầu.
         const brandTranslation = await BrandCatalogTranslationCache.findOne({
           entityId: brandId,
           targetLang,
@@ -658,9 +656,9 @@ async function overlayTranslationWithFallback(entity, entityType, targetLang) {
 }
 
 /**
- * Advanced: Apply translation cache với custom field mapping
- * @param {Object} config
- * @returns {Promise<Object>}
+ * Áp dụng bản dịch cache theo ánh xạ trường tùy chỉnh.
+ * @param {Object} config - Dữ liệu, loại entity, ngôn ngữ và ánh xạ trường.
+ * @returns {Promise<Object>} Dữ liệu đã áp dụng bản dịch.
  */
 async function applyTranslationCache(config) {
   const { data, type, lang, cacheFields = {} } = config;
@@ -710,31 +708,31 @@ async function applyTranslationCache(config) {
 }
 
 /**
- * Batch helper: Popular use case (product list)
- * @param {Array} products - Products from DB
- * @param {String} lang - Target language
- * @returns {Promise<Array>}
+ * Áp dụng bản dịch theo lô cho danh sách sản phẩm.
+ * @param {Array} products - Danh sách sản phẩm từ cơ sở dữ liệu.
+ * @param {String} lang - Mã ngôn ngữ đích.
+ * @returns {Promise<Array>} Danh sách sản phẩm đã dịch.
  */
 async function overlayProductTranslations(products, lang) {
   return overlayTranslationBatch(products, 'product', lang);
 }
 
 /**
- * Batch helper: Brand list
+ * Áp dụng bản dịch theo lô cho danh sách thương hiệu.
  */
 async function overlayBrandTranslations(brands, lang) {
   return overlayTranslationBatch(brands, 'brand', lang);
 }
 
 /**
- * Batch helper: User Content (orders, banners, etc)
+ * Áp dụng bản dịch theo lô cho nội dung như đơn hàng và banner.
  */
 async function overlayUserContentTranslations(items, lang) {
   return overlayTranslationBatch(items, 'userContent', lang);
 }
 
 /**
- * Batch helpers for new entity types
+ * Áp dụng bản dịch theo lô cho các loại entity khác.
  */
 async function overlayCouponTranslations(coupons, lang) {
   return overlayTranslationBatch(coupons, 'coupon', lang);
@@ -753,11 +751,11 @@ async function overlayTestimonialTranslations(testimonials, lang) {
 }
 
 /**
- * Returns the cached translation for the requested language only.
- * @param {String} entityId - Entity ID
- * @param {String} entityType - Entity type
- * @param {String} requestedLang - Requested language
- * @returns {Promise<Object|null>} Translation or null
+ * Lấy bản dịch cache đúng ngôn ngữ được yêu cầu, không dùng ngôn ngữ thay thế.
+ * @param {String} entityId - ID entity.
+ * @param {String} entityType - Loại entity.
+ * @param {String} requestedLang - Mã ngôn ngữ yêu cầu.
+ * @returns {Promise<Object|null>} Bản dịch hoặc null.
  */
 async function getTranslationWithFallback(entityId, entityType, requestedLang) {
   if (!entityId || !entityType) {
@@ -770,7 +768,7 @@ async function getTranslationWithFallback(entityId, entityType, requestedLang) {
     return null;
   }
 
-  // No fallback chain - only request exact language
+  // Chỉ lấy bản dịch đúng ngôn ngữ yêu cầu, không dùng ngôn ngữ thay thế.
   try {
     const translation = await CacheModel.findOne({
       entityId: String(entityId),
@@ -795,11 +793,11 @@ async function getTranslationWithFallback(entityId, entityType, requestedLang) {
 }
 
 /**
- * Overlays cached translations for the exact target language.
- * @param {Array} entities - Entities to overlay
- * @param {String} entityType - Entity type
- * @param {String} targetLang - Target language
- * @returns {Promise<Array>} Entities with available translations
+ * Áp dụng bản dịch cache đúng ngôn ngữ đích cho danh sách entity.
+ * @param {Array} entities - Danh sách entity cần dịch.
+ * @param {String} entityType - Loại entity.
+ * @param {String} targetLang - Mã ngôn ngữ đích.
+ * @returns {Promise<Array>} Danh sách entity có bản dịch phù hợp.
  */
 async function overlayTranslationBatchWithFallback(entities, entityType, targetLang) {
   if (!entities || entities.length === 0) {
@@ -869,7 +867,6 @@ async function overlayTranslationBatchWithFallback(entities, entityType, targetL
       ? await getBatchSpecLabels(entities, targetLang)
       : null;
 
-    // Overlay translations
     const result = await Promise.all(entities.map(async (entity) => {
       const entityId = entity._id?.toString() || entity.id;
       const translation = translationMap[entityId] || legacyTranslationMap.get(String(entityId));
@@ -892,7 +889,7 @@ async function overlayTranslationBatchWithFallback(entities, entityType, targetL
 }
 
 /**
- * Get localized entity by ID
+ * Lấy bản dịch đã lưu của entity theo ID.
  */
 async function getLocalizedEntity(entityId, entityType, locale) {
   if (!entityId || !entityType || !locale) {
@@ -925,33 +922,27 @@ async function getLocalizedEntity(entityId, entityType, locale) {
 }
 
 module.exports = {
-  // Batch overlay (original 4 types)
   overlayTranslationBatch,
   overlayProductTranslations,
   overlayBrandTranslations,
   overlayUserContentTranslations,
 
-  // Batch overlay (new 4 types)
   overlayCouponTranslations,
   overlayOrderTranslations,
   overlayBannerTranslations,
   overlayTestimonialTranslations,
 
-  // Fallback chain
   getTranslationWithFallback,
   overlayTranslationBatchWithFallback,
   overlayTranslationWithFallback,
 
-  // Single overlay
   overlayTranslation,
   getLocalizedEntity,
   localizeProductSpecs,
   localizeProductSpecFields,
 
-  // Advanced
   applyTranslationCache,
 
-  // Constants
   CACHE_MODELS,
   TRANSLATABLE_FIELDS,
   getTranslationReadyProductIds,

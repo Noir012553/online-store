@@ -397,9 +397,8 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
 
 /**
  * Tạo đơn hàng mới
- * Kiểm tra stock, tự động upsert khách hàng theo phone number
- * Hỗ trợ idempotency key để prevent duplicate orders
- * ⚠️ SECURITY: Backend recalculates totalPrice từ DB, không tin client
+ * Kiểm tra tồn kho, cập nhật khách hàng theo số điện thoại và chống tạo đơn trùng.
+ * Backend tính lại tổng tiền từ cơ sở dữ liệu, không tin dữ liệu giá từ client.
  * @route POST /api/orders
  * @access Private
  */
@@ -423,20 +422,18 @@ const addOrderItems = asyncHandler(async (req, res) => {
     throw createOrderError(lang, 'ORDER_NO_ITEMS', 'orders.error_cart_empty');
   }
 
-  // ==================== IDEMPOTENCY CHECK ====================
-  // If idempotencyKey provided, check if order already created with this key
+  // Trả lại đơn đã tạo gần đây để yêu cầu gửi lại không tạo đơn trùng.
   if (!req.isSummaryRequest && idempotencyKey) {
     const existingOrder = await withTimeout(
       Order.findOne({
         ...(req.user?._id && { user: req.user._id }),
         idempotencyKey,
-        createdAt: { $gte: new Date(Date.now() - 3600000) } // 1 hour window
+        createdAt: { $gte: new Date(Date.now() - 3600000) } // Chỉ đối chiếu các đơn tạo trong vòng một giờ.
       }),
       5000
     );
 
     if (existingOrder) {
-      // Return existing order to prevent duplicate
       return res.status(200).json({
         success: true,
         data: (await formatOrders([existingOrder], req.locale))[0],
@@ -445,9 +442,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
     }
   }
 
-  // ==================== BACKEND PRICE RECALCULATION ====================
-  // Security: Query DB prices, DO NOT trust client totalPrice
-  // Optimized: Use $in to fetch all products in 1 query instead of N queries
+  // Lấy giá từ cơ sở dữ liệu thay vì tin tổng tiền do client gửi lên.
   const productMap = new Map();
   const productIdList = [];
   const cartItemsByProductId = new Map();
@@ -473,16 +468,13 @@ const addOrderItems = asyncHandler(async (req, res) => {
     if (!existingItem) productIdList.push(productId);
   }
 
-  // Fetch all products in 1 query with $in operator
   const products = await withTimeout(
     Product.find({ _id: { $in: productIdList }, isDeleted: false }),
     ORDER_QUERY_TIMEOUT_MS
   );
 
-  // Create map for quick lookup
   const productLookup = new Map(products.map(p => [String(p._id), p]));
 
-  // Validate all products exist and check stock
   for (const [productId, item] of cartItemsByProductId) {
     const product = productLookup.get(productId);
 
@@ -491,7 +483,6 @@ const addOrderItems = asyncHandler(async (req, res) => {
       throw createOrderError(lang, 'ORDER_PRODUCT_NOT_FOUND', 'api-errors.product_not_found');
     }
 
-    // Stock check
     if (product.countInStock < item.quantity) {
       res.status(400);
       throw createOrderError(lang, 'ORDER_INSUFFICIENT_STOCK', 'errors.insufficient_stock', {}, {
@@ -509,10 +500,10 @@ const addOrderItems = asyncHandler(async (req, res) => {
 
   let customerId = null;
 
-  // Always try to create or find customer data
+  // Tạo hoặc tìm hồ sơ khách hàng từ thông tin có trong đơn hàng.
   if (!req.isSummaryRequest && (customerPhone || customerName || customerEmail)) {
     try {
-      // Case 1: Phone provided - upsert by phone (most reliable for order creation)
+      // Ưu tiên số điện thoại làm khóa để tìm hoặc tạo hồ sơ khách hàng.
       if (customerPhone) {
         const normalizedPhone = normalizePhone(customerPhone);
         const normalizedEmail = customerEmail ? customerEmail.toLowerCase().trim() : null;
@@ -523,7 +514,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
           shippingAddress?.provinceName,
         ].filter(Boolean).join(', ');
 
-        // Use findOneAndUpdate with upsert to avoid race condition
+        // Upsert nguyên tử tránh tạo hồ sơ trùng khi nhiều yêu cầu đến đồng thời.
         const customer = await withTimeout(
           Customer.findOneAndUpdate(
             { ...phoneLookupQuery(normalizedPhone), isDeleted: false },
@@ -542,7 +533,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
         );
         customerId = customer._id;
       }
-      // Case 2: Email provided but no phone - upsert by email
+      // Dùng email nếu đơn hàng không có số điện thoại.
       else if (customerEmail) {
         const normalizedEmail = customerEmail.toLowerCase().trim();
 
@@ -551,7 +542,6 @@ const addOrderItems = asyncHandler(async (req, res) => {
           throw createOrderError(lang, 'CUSTOMER_NAME_REQUIRED', 'login.name_required');
         }
 
-        // Generate a unique phone number if not provided
         const generatedPhone = `090${String(Math.floor(Math.random() * 10000000)).padStart(7, '0')}`;
 
         const customer = await withTimeout(
@@ -561,7 +551,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
               $set: {
                 name: customerName,
                 email: normalizedEmail,
-                ...(generatedPhone && !customerPhone && { phone: generatedPhone }), // Only set if we generated it
+                ...(generatedPhone && !customerPhone && { phone: generatedPhone }),
               }
             },
             { returnDocument: 'after', upsert: true, runValidators: true }
@@ -570,7 +560,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
         );
         customerId = customer._id;
       }
-      // Case 3: Only name provided - create new with generated email and phone
+      // Khi chỉ có tên, tạo hồ sơ với email và số điện thoại sinh tự động.
       else if (customerName) {
         const generatedPhone = `090${String(Math.floor(Math.random() * 10000000)).padStart(7, '0')}`;
         const generatedEmail = `customer-${Date.now()}-${Math.random().toString(36).substr(2, 9)}@generated.local`;
@@ -584,7 +574,7 @@ const addOrderItems = asyncHandler(async (req, res) => {
         customerId = customer._id;
       }
     } catch (err) {
-      // Handle duplicate key errors from unique indexes
+      // Chỉ mục duy nhất có thể xung đột khi các yêu cầu đồng thời tạo cùng thông tin.
       if (err.code === 11000) {
         const field = Object.keys(err.keyPattern)[0];
         res.status(409);
@@ -898,22 +888,22 @@ const addOrderItems = asyncHandler(async (req, res) => {
     taxPrice,
     totalPrice,
     shippingFee: convertedShippingFee,
-    appliedCoupon, // Store coupon used for audit trail
-    shippingAddress, // ← Save shipping address for shipment creation
-    shippingProvider, // ← Save shipping provider preference
-    shippingService, // ← Save shipping service preference
-    isPaid: false, // Mặc định chưa thanh toán
-    isDelivered: false, // Mặc định chưa giao
-    paymentMethod: selectedPaymentMethod, // ← Use provided payment method, default to COD
-    idempotencyKey, // ← Store idempotency key for duplicate prevention
-    currencyCode, // PHASE 3: Save currency code at order creation time
+    appliedCoupon, // Lưu thông tin coupon đã dùng để đối soát.
+    shippingAddress, // Lưu địa chỉ để tạo vận đơn.
+    shippingProvider,
+    shippingService,
+    isPaid: false,
+    isDelivered: false,
+    paymentMethod: selectedPaymentMethod,
+    idempotencyKey,
+    currencyCode, // Ghi nhận tiền tệ tại thời điểm tạo đơn.
     baseCurrencyCode,
     baseItemsPrice: calculatedItemsPrice,
     baseDiscount: discountAmount,
     baseTotalPrice,
     baseShippingFee,
     exchangeRateCapturedAt,
-    exchangeRates, // PHASE 3: Save exchange rates snapshot for historical accuracy
+    exchangeRates, // Lưu tỷ giá tại thời điểm tạo đơn để giữ chính xác số liệu lịch sử.
   });
 
   const createdOrder = await reserveOrderInventory(
@@ -922,7 +912,6 @@ const addOrderItems = asyncHandler(async (req, res) => {
     order.paymentMethod !== 'cod',
   );
 
-  // Return populated order with customer data
   const populatedOrder = await withTimeout(
     Order.findById(createdOrder._id)
       .populate('customer', 'name email phone')
@@ -1019,8 +1008,7 @@ const getMyOrders = asyncHandler(async (req, res) => {
     ORDER_QUERY_TIMEOUT_MS
   );
 
-  // Fallback: Nếu user không có orders, match theo customer email (cho mock/old data)
-  // Sử dụng aggregation pipeline để join với Customer collection
+  // Đơn cũ có thể thiếu user ID; chỉ đối chiếu email đã xác minh với hồ sơ khách hàng.
   if (orders.length === 0 && req.user.isEmailVerified && req.user.email) {
 
     const customerEmail = req.user.email.toLowerCase().trim();

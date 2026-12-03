@@ -93,15 +93,13 @@ const authUser = asyncHandler(async (req, res) => {
             throw new Error(getMessage(req.lang, 'auth-messages.invalidEmailPassword'));
         }
 
-        // Set refresh token in httpOnly secure cookie (not accessible from JavaScript)
+        // Lưu refresh token trong cookie HttpOnly để JavaScript không thể đọc trực tiếp.
         res.cookie('refreshToken', refreshToken, {
             ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
             maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
         });
 
-        // Return access token & user info (refresh token NOT in response body)
-        // NOTE: profileImage is stored as relative path in DB (e.g., /uploads/...)
-        // Frontend will construct full URL using BACKEND_URL from config
+        // Chỉ trả access token trong body; frontend dựng URL đầy đủ cho profileImage theo BACKEND_URL.
         res.json({
             _id: user._id,
             username: user.username,
@@ -113,7 +111,6 @@ const authUser = asyncHandler(async (req, res) => {
             role: user.role,
             token: accessToken,
             accessToken,
-            // refreshToken NOT returned in body - it's in httpOnly cookie
         });
     } else {
         res.status(401);
@@ -141,7 +138,6 @@ const registerUser = asyncHandler(async (req, res) => {
         throw createUserError(req.lang, 'USER_ALREADY_EXISTS', 'user-messages.user_already_exists');
     }
 
-    // Generate email verification token
     const { token: verificationToken, hashedToken, expires } = generatePasswordResetToken();
 
     const user = await User.create({
@@ -166,7 +162,7 @@ const registerUser = asyncHandler(async (req, res) => {
             throw createUserError(req.lang, 'SESSION_CHANGED_RETRY', 'auth-messages.tokenRevoked');
         }
 
-        // Set refresh token in httpOnly secure cookie (not accessible from JavaScript)
+        // Lưu refresh token trong cookie HttpOnly để JavaScript không thể đọc trực tiếp.
         res.cookie('refreshToken', refreshToken, {
             ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
             maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
@@ -178,8 +174,7 @@ const registerUser = asyncHandler(async (req, res) => {
             await sendVerificationEmail(user.email, verificationUrl, req.lang);
         } catch (emailError) {
             console.warn('⚠️ Email verification could not be sent:', emailError.message);
-            // Không throw error, cho phép user tiếp tục
-            // Email có thể được resend lại
+            // Không chặn đăng ký khi gửi email lỗi; người dùng có thể yêu cầu gửi lại.
         }
 
         res.status(201).json({
@@ -474,7 +469,7 @@ const restoreUser = asyncHandler(async (req, res) => {
 });
 
 /**
- * Request password reset token (gửi email với reset link)
+ * Gửi liên kết đặt lại mật khẩu nếu email tồn tại.
  * @route POST /api/users/forgot-password
  * @access Public
  */
@@ -491,27 +486,26 @@ const forgotPassword = asyncHandler(async (req, res) => {
     const user = await User.findOne({ email: normalizedEmail, isDeleted: false });
 
     if (!user) {
-        // Don't reveal if email exists for security
+        // Trả cùng thông báo để không tiết lộ email có tài khoản hay không.
         res.json({
             message: getMessage(req.lang, 'user-messages.passwordResetEmailSent'),
         });
         return;
     }
 
-    // Generate reset token
     const { token, hashedToken, expires } = generatePasswordResetToken();
 
-    // Save hashed token to user
+    // Chỉ lưu hash để token gốc không xuất hiện trong cơ sở dữ liệu.
     user.passwordResetToken = hashedToken;
     user.passwordResetExpire = expires;
     await user.save();
 
-    // Gửi email reset password
+    // Gửi liên kết đặt lại mật khẩu qua email.
     try {
         const resetUrl = await getStorefrontLink('/reset-password', { token });
         await sendResetPasswordEmail(user.email, resetUrl, req.lang);
     } catch (emailError) {
-        // Không throw error, không tiết lộ token ngoài email
+        // Không làm lộ token nếu dịch vụ email gặp lỗi.
     }
 
     res.json({
@@ -538,7 +532,7 @@ const resetPassword = asyncHandler(async (req, res) => {
         throw createUserError(req.lang, 'USER_RESET_TOKEN_AND_PASSWORD_REQUIRED', 'user-messages.reset_token_and_password_required');
     }
 
-    // Hash token to compare
+    // So sánh hash thay vì lưu hoặc truy vấn bằng token gốc.
     const hashedToken = crypto
         .createHash('sha256')
         .update(token)
@@ -587,13 +581,13 @@ const verifyEmail = asyncHandler(async (req, res) => {
         throw createUserError(req.lang, 'USER_VERIFICATION_TOKEN_REQUIRED', 'user-messages.verification_token_required');
     }
 
-    // Hash token để compare
+    // So sánh hash của token xác minh.
     const hashedToken = crypto
         .createHash('sha256')
         .update(token)
         .digest('hex');
 
-    // Find user by verification token that hasn't expired
+    // Chỉ chấp nhận token khớp và còn hạn sử dụng.
     const user = await User.findOne({
         emailVerificationToken: hashedToken,
         emailVerificationExpire: { $gt: new Date() },
@@ -604,7 +598,7 @@ const verifyEmail = asyncHandler(async (req, res) => {
         throw createUserError(req.lang, 'USER_VERIFICATION_TOKEN_INVALID', 'admin-controllers-messages.invalid_verification_token');
     }
 
-    // Mark email as verified
+    // Xóa token sau khi xác minh để không thể dùng lại.
     user.isEmailVerified = true;
     user.emailVerificationToken = null;
     user.emailVerificationExpire = null;
@@ -617,7 +611,7 @@ const verifyEmail = asyncHandler(async (req, res) => {
 });
 
 /**
- * Resend email verification
+ * Gửi lại email xác minh.
  * @route POST /api/users/resend-verification
  * @access Private (authenticated users only)
  */
@@ -636,7 +630,6 @@ const resendVerificationEmail = asyncHandler(async (req, res) => {
         return;
     }
 
-    // Generate new verification token
     const { token, hashedToken, expires } = generatePasswordResetToken();
 
     user.emailVerificationToken = hashedToken;
@@ -649,7 +642,7 @@ const resendVerificationEmail = asyncHandler(async (req, res) => {
         await sendVerificationEmail(user.email, verificationUrl, req.lang);
     } catch (emailError) {
         console.warn('⚠️ Verification email could not be sent:', emailError.message);
-        // Không throw error, cho phép user request lại
+        // Cho phép người dùng yêu cầu gửi lại nếu email không được gửi.
     }
 
     res.json({
@@ -658,7 +651,7 @@ const resendVerificationEmail = asyncHandler(async (req, res) => {
 });
 
 /**
- * Đăng xuất người dùng - Clear refresh token cookie + revoke access token
+ * Đăng xuất và thu hồi phiên bằng cách xóa cookie refresh token.
  * @route POST /api/users/logout
  * @access Public
  */
@@ -706,12 +699,12 @@ const logoutUser = asyncHandler(async (req, res) => {
 });
 
 /**
- * Refresh access token bằng refresh token từ httpOnly cookie
+ * Cấp access token mới từ refresh token trong cookie HttpOnly.
  * @route POST /api/users/refresh
  * @access Public (refresh token in httpOnly cookie)
  */
 const refreshAccessToken = asyncHandler(async (req, res) => {
-    // Get refresh token from httpOnly cookie (more secure than from body)
+    // Chỉ nhận refresh token từ cookie HttpOnly, không nhận qua request body.
     const { refreshToken } = req.cookies;
 
     if (!refreshToken) {
@@ -768,12 +761,11 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 });
 
 /**
- * Test gửi email xác minh (chỉ dùng để test configuration)
+ * Gửi email xác minh để kiểm tra cấu hình.
  * @route POST /api/users/test-email
- * @access Public (only in development)
+ * @access Chỉ khả dụng trong môi trường development.
  */
 const testSendEmail = asyncHandler(async (req, res) => {
-    // Only allow in development
     if (process.env.NODE_ENV !== 'development') {
         res.status(404);
         throw createUserError(req.lang, 'TEST_EMAIL_DISABLED', 'errors.page_not_found');
@@ -786,7 +778,6 @@ const testSendEmail = asyncHandler(async (req, res) => {
         throw createUserError(req.lang, 'TEST_EMAIL_EMAIL_REQUIRED', 'admin-controllers-messages.email_required');
     }
 
-    // Generate a fake token for testing
     const testToken = 'test_token_1234567890abcdef';
     const verificationUrl = await getStorefrontLink('/verify-email', { token: testToken });
 
@@ -807,7 +798,7 @@ const testSendEmail = asyncHandler(async (req, res) => {
 });
 
 /**
- * Upload user avatar
+ * Cập nhật ảnh đại diện người dùng.
  * @route PUT /api/users/avatar
  * @access Private
  */
@@ -880,7 +871,7 @@ const uploadManagedUserAvatar = asyncHandler(async (req, res) => {
 });
 
 /**
- * Redirect to Google OAuth login page
+ * Chuyển hướng người dùng đến trang đăng nhập Google OAuth.
  * @route GET /api/users/auth/google
  * @access Public
  */
@@ -895,16 +886,13 @@ const googleAuth = (req, res) => {
     throw createUserError(req.lang, 'GOOGLE_OAUTH_UNAVAILABLE', 'errors.generic_error');
   }
 
-  // Construct Google OAuth URL
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientID}&redirect_uri=${encodeURIComponent(callbackURL)}&response_type=code&scope=profile%20email&access_type=offline&prompt=consent`;
 
-  // Redirect user to Google
   res.redirect(url);
 };
 
 /**
- * Handle Google OAuth callback
- * Exchanges code for tokens, creates/finds user, and issues JWT
+ * Xử lý callback Google OAuth, xác thực người dùng và cấp token của hệ thống.
  * @route GET /api/users/auth/google/callback
  * @access Public
  */
@@ -923,10 +911,9 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
 
   const client = new OAuth2Client(clientID, clientSecret, callbackURL);
 
-  // Exchange code for tokens
   const { tokens } = await client.getToken(code);
 
-  // Verify ID Token and get user payload
+  // Xác thực ID token của Google trước khi sử dụng thông tin tài khoản.
   const ticket = await client.verifyIdToken({
     idToken: tokens.id_token,
     audience: clientID,
@@ -934,7 +921,6 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
   const payload = ticket.getPayload();
   const { email, name, picture, sub: providerId } = payload;
 
-  // Find user by email or providerId
   let user = await User.findOne({
     $or: [
       { email: email.toLowerCase() },
@@ -943,7 +929,6 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
   }).select('+authVersion');
 
   if (user) {
-    // Update existing user if needed
     if (user.provider === 'local') {
       user.provider = 'google';
       user.providerId = providerId;
@@ -955,8 +940,7 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
     }
     await user.save();
   } else {
-    // Create new user for Google login
-    // Generate a secure random password (never used for login but needed by schema/security)
+    // Mật khẩu ngẫu nhiên chỉ đáp ứng schema; đăng nhập Google không sử dụng mật khẩu này.
     const randomPassword = crypto.randomBytes(32).toString('hex');
     const username = email.split('@')[0].replace(/[^a-zA-Z0-9_-]/g, '_') + '_' + Math.floor(1000 + Math.random() * 9000);
 
@@ -968,13 +952,12 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
       profileImage: picture,
       provider: 'google',
       providerId,
-      isEmailVerified: true, // Google accounts are pre-verified
+      isEmailVerified: true,
       lastLoginAt: new Date(),
       lastLoginProvider: 'google',
     });
   }
 
-  // Issue our system's tokens
   const currentAuthVersion = user.authVersion || '0';
   const authVersion = crypto.randomUUID();
   const { refreshToken, refreshTokenId } = generateTokenPair(user._id, user.role, authVersion);
@@ -987,7 +970,7 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
     throw createUserError(req.lang, 'SESSION_CHANGED_RETRY', 'auth-messages.tokenRevoked');
   }
 
-  // Set refresh token in httpOnly secure cookie
+  // Lưu refresh token trong cookie HttpOnly để JavaScript không thể đọc trực tiếp.
   res.cookie('refreshToken', refreshToken, {
     ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
     maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
@@ -997,10 +980,9 @@ const googleAuthCallback = asyncHandler(async (req, res) => {
 });
 
 /**
- * Tạo user mới bởi Admin
- * Admin có thể chỉ định role, username, email, và password
+ * Tạo tài khoản và chỉ định vai trò bằng quyền quản trị viên.
  * @route POST /api/users/admin/create
- * @access Private (Admin only)
+ * @access Chỉ quản trị viên.
  */
 const createUserByAdmin = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage().code;
@@ -1008,24 +990,20 @@ const createUserByAdmin = asyncHandler(async (req, res) => {
   const lang = isSupportedLanguage(requestedLang) ? requestedLang : defaultLang;
   const { email, username, password, role } = req.body;
 
-  // Validate required fields
   if (!email || !username || !password) {
     res.status(400);
     throw createUserError(lang, 'ADMIN_USER_FIELDS_REQUIRED', 'admin-controllers-messages.email_username_password_required');
   }
 
-  // Check if user already exists
   const userExists = await User.findOne({ $or: [{ email }, { username }] });
   if (userExists) {
     res.status(400);
     throw createUserError(lang, 'ADMIN_USER_ALREADY_EXISTS', 'admin-controllers-messages.user_email_username_exists');
   }
 
-  // Validate role
   const validRoles = ['user', 'admin', 'super-admin'];
   const userRole = role && validRoles.includes(role) ? role : 'user';
 
-  // Create the user
   const user = await adminUserGovernanceService.createManagedUser(req.user._id, {
     email,
     username,

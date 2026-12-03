@@ -62,7 +62,6 @@ async function getGhnClient(lang) {
 async function validateDistrictIds({ from_district_id, to_district_id }) {
   try {
 
-    // Cache provinces & districts để tránh gọi API nhiều lần
     const provincesData = await getProvinces();
     const allDistricts = [];
 
@@ -257,14 +256,12 @@ async function calculateShippingFee({
   lang,
 }) {
   try {
-    // 1. CHUẨN HÓA DỮ LIỆU (Normalization - Giải quyết Case 2 & 3)
-    // GHN yêu cầu số nguyên, không chấp nhận null/undefined cho các trường kích thước
-    const finalWeight = Math.max(Number(weight) || 0, 100); // Tối thiểu 100g cho lót chuột
-    const finalLength = 15; // Tăng lên 15cm để dán vừa tem vận đơn A6
+    // GHN yêu cầu cân nặng và kích thước là số nguyên; dùng mức tối thiểu để payload luôn hợp lệ.
+    const finalWeight = Math.max(Number(weight) || 0, 100);
+    const finalLength = 15;
     const finalWidth = 10;
     const finalHeight = 10;
 
-    // 2. Kiểm tra tham số bắt buộc sau khi đã ép kiểu
     if (!from_district_id || !to_district_id || !to_ward_code) {
       return {
         success: false,
@@ -277,8 +274,7 @@ async function calculateShippingFee({
     const to_code = String(to_ward_code);
 
 
-    // 3. Xử lý trùng địa chỉ (Fallback #1)
-    // Nếu gửi và nhận ở cùng quận, tự động trả về phí 0 (đơn hàng nội tỉnh có thể lấy từ kho)
+    // Đơn giao trong cùng quận được miễn phí vận chuyển theo quy tắc hiện tại.
     if (from_id === to_id) {
       const ghnLang = (lang || getDefaultLanguage().code).toUpperCase();
       return {
@@ -292,7 +288,7 @@ async function calculateShippingFee({
       };
     }
 
-    // 4. Kiểm tra service_id bắt buộc (đã được lấy từ getAvailableServices)
+    // Chỉ chấp nhận service_id đã được GHN trả về cho tuyến đường này.
     if (!service_id) {
       return {
         success: false,
@@ -302,23 +298,21 @@ async function calculateShippingFee({
 
     const client = await getGhnClient((lang || getDefaultLanguage().code).toUpperCase());
 
-    // ✅ Payload chuẩn xác từ script PowerShell đã chứng minh
-    // Bắt buộc: shop_id, service_id, from_district_id, to_district_id, to_ward_code, weight, length, width, height, insurance_value
+    // Các trường và kiểu dữ liệu trong payload phải khớp contract tính phí của GHN.
     const payload = {
-      shop_id: Number(process.env.GHN_SHOP_ID),  // ✅ Bắt buộc (Number)
-      service_id: Number(service_id),            // ✅ Bắt buộc từ getAvailableServices (Number)
-      from_district_id: from_id,                 // ✅ from_district_id có _id (Number)
-      to_district_id: to_id,                     // ✅ to_district_id có _id (Number)
-      to_ward_code: to_code,                     // ✅ String
-      weight: Math.round(finalWeight),           // ✅ Number (gram)
-      length: finalLength,                       // ✅ Number (cm)
-      width: finalWidth,                         // ✅ Number (cm)
-      height: finalHeight,                       // ✅ Number (cm)
+      shop_id: Number(process.env.GHN_SHOP_ID),
+      service_id: Number(service_id),
+      from_district_id: from_id,
+      to_district_id: to_id,
+      to_ward_code: to_code,
+      weight: Math.round(finalWeight),
+      length: finalLength,
+      width: finalWidth,
+      height: finalHeight,
       insurance_value: normalizeInsuranceValue(insurance_value),
     };
 
 
-    // Gửi request tới GHN API
     const response = await client.post('/v2/shipping-order/fee', payload);
 
     if (response.data && response.data.code === 200 && response.data.data) {
@@ -407,13 +401,11 @@ async function getAvailableServices({ from_district_id, to_district_id, lang }) 
 
     const client = await getGhnClient(ghnLang);
 
-    // ⚠️ GHN Sandbox API /available-services yêu cầu format chính xác
-    // ✅ ĐÚNG: shop_id, from_district, to_district (snake_case, bỏ chữ _id, tất cả Number)
-    // Đây là lý do 400 error trước đây - Field names phải khớp CHÍNH XÁC với API schema
+    // Endpoint này dùng from_district và to_district (không có hậu tố _id), khác endpoint tính phí.
     const payload = {
-      shop_id: Number(process.env.GHN_SHOP_ID),   // ✅ snake_case + Number
-      from_district: Number(from_id),             // ✅ Bỏ chữ _id, snake_case + Number
-      to_district: Number(to_id),                 // ✅ Bỏ chữ _id, snake_case + Number
+      shop_id: Number(process.env.GHN_SHOP_ID),
+      from_district: Number(from_id),
+      to_district: Number(to_id),
     };
 
 
@@ -488,7 +480,7 @@ async function createShipment(params) {
 
     const client = await getGhnClient((lang || getDefaultLanguage().code).toUpperCase());
 
-    // 1. Tính phí vận chuyển trước
+    // Xác nhận phí trước khi tạo vận đơn.
     const feeResult = await calculateShippingFee({
       from_district_id: from_district_id || 1458,
       to_district_id,
@@ -507,12 +499,11 @@ async function createShipment(params) {
       };
     }
 
-    // 2. Xây dựng payload để tạo đơn hàng
-    // ⚠️ GHN API yêu cầu shop_id bắt buộc trong body (snake_case)
+    // GHN yêu cầu shop_id trong body với tên trường snake_case.
     const payload = {
-      shop_id: Number(process.env.GHN_SHOP_ID), // ✅ GHN yêu cầu shop_id trong body (snake_case)
-      payment_type_id: payment_type_id || 2, // 2 = Người mua trả phí
-      required_note: required_note || 'CHOXEMHANGKHONGTHU', // Cho xem hàng không thử
+      shop_id: Number(process.env.GHN_SHOP_ID),
+      payment_type_id: payment_type_id || 2,
+      required_note: required_note || 'CHOXEMHANGKHONGTHU',
       to_name,
       to_phone,
       to_address,
@@ -528,24 +519,24 @@ async function createShipment(params) {
       insurance_value: normalizeInsuranceValue(insurance_value),
     };
 
-    // Nếu có service_id, sử dụng nó; nếu không dùng service_type_id
+    // Ưu tiên service_id cụ thể; chỉ dùng service_type_id khi không có lựa chọn đó.
     if (service_id) {
       payload.service_id = Number(service_id);
     } else if (service_type_id) {
       payload.service_type_id = Number(service_type_id);
     } else {
-      payload.service_type_id = 2; // Mặc định: giao hàng chuẩn
+      payload.service_type_id = 2;
     }
 
 
-    // 3. Gọi GHN API để tạo đơn hàng (với Fallback cho Service ID)
+    // Nếu GHN không hỗ trợ service_id trên tuyến này, thử lại bằng service_type_id chuẩn.
     let response;
     let isUsingServiceTypeIdFallback = false;
 
     try {
       response = await client.post('/v2/shipping-order/create', payload);
     } catch (initialError) {
-      // ⚠️ FALLBACK: Nếu service_id không được hỗ trợ, thử dùng service_type_id: 2
+      // Chỉ chuyển sang service_type_id khi lỗi phản hồi cho biết tuyến hoặc dịch vụ không được hỗ trợ.
       const errorMessage = initialError.response?.data?.message || initialError.message;
 
       if (
@@ -557,16 +548,15 @@ async function createShipment(params) {
           `${CLI_SYMBOLS.warning} [createShipment] Service ID not supported for this route. Trying fallback with service_type_id: 2...`
         );
 
-        // Xóa service_id và dùng service_type_id thay thế
         const fallbackPayload = { ...payload };
         delete fallbackPayload.service_id;
-        fallbackPayload.service_type_id = 2; // Dịch vụ chuẩn - được hỗ trợ rộng rãi
+        fallbackPayload.service_type_id = 2;
 
 
         response = await client.post('/v2/shipping-order/create', fallbackPayload);
         isUsingServiceTypeIdFallback = true;
       } else {
-        // Nếu lỗi không phải về Service, throw ngay
+        // Không thử lại với lỗi không liên quan đến dịch vụ hoặc tuyến đường.
         throw initialError;
       }
     }
@@ -574,15 +564,14 @@ async function createShipment(params) {
     if (response.data && response.data.code === 200) {
       const orderData = response.data.data;
 
-      // ✅ Log order_code rõ ràng (Mã ED...VN)
       const orderCodeNorm = orderData.order_code_norm || orderData.order_code;
       const deliveryTimeVN = formatDateVietnamISO(orderData.expected_delivery_time);
 
       return {
         success: true,
         data: {
-          order_code: orderData.order_code, // ← Mã ED...VN (cần lưu vào Order)
-          order_code_norm: orderData.order_code_norm || orderData.order_code, // Fallback to order_code if norm not provided
+          order_code: orderData.order_code,
+          order_code_norm: orderData.order_code_norm || orderData.order_code,
           expected_delivery_time: orderData.expected_delivery_time,
           total_fee: orderData.total_fee,
           ...orderData,

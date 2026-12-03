@@ -233,7 +233,7 @@ const sendOTPEmail = async (email, otp, lang) => {
   try {
     const transporter = await createTransporter();
 
-    // If email is not configured, skip sending but log the OTP
+    // Bỏ qua gửi email khi dịch vụ SMTP chưa được cấu hình.
     if (!transporter) {
       return { code: 'EMAIL_DISABLED' };
     }

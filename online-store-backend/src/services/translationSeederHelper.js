@@ -1,13 +1,6 @@
 /**
- * Translation Seeder Helper - Batch translation for products, reviews, comments
- * Handles: Translation, Caching, Retry logic, Timeout, Memory management
- * Source language defaults to the configured application language and can be overridden per translation request.
- *
- * Optimizations:
- * - Incremental seeding: Skip products already translated
- * - Dry-run mode: Test without AI calls
- * - Batch query cache: Check 20+ items at once
- * - Memory cleanup: Explicit GC + pending cache flush
+ * Điều phối dịch theo lô, cache, thử lại, timeout và quản lý bộ nhớ.
+ * Ngôn ngữ nguồn mặc định theo cấu hình ứng dụng và có thể thay đổi theo từng yêu cầu.
  */
 
 const cloudflareAiService = require('./cloudflareAiService');
@@ -28,7 +21,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Generate MD5 hash for cache key
+   * Tạo mã băm MD5 làm khóa cache.
    */
   generateHashKey(text, targetLang, sourceLang = getDefaultLanguage().code) {
     const defaultLang = getDefaultLanguage().code;
@@ -39,13 +32,12 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Translate with retry and timeout
-   * Uses the configured default language unless a source language is provided.
-   * DRY_RUN: Return text as-is for testing without AI calls
+   * Dịch có timeout và thử lại; mặc định dùng ngôn ngữ nguồn trong cấu hình.
+   * Ở chế độ DRY_RUN, trả nguyên văn bản mà không gọi AI.
    */
   async translateWithRetry(text, targetLang, retries = 0, sourceLang = null, splitDepth = 0) {
     if (this.config.DRY_RUN) {
-      return text; // Mock: return original text
+      return text;
     }
 
     try {
@@ -94,8 +86,8 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Batch query cache for multiple texts
-   * Returns: Map of hashKey -> translatedText
+   * Tra cứu cache cho nhiều cặp văn bản cùng lúc.
+   * @returns {Map<string, string>} Ánh xạ từ khóa cache sang bản dịch.
    */
   async batchQueryCache(textPairs) {
     if (textPairs.length === 0) return new Map();
@@ -123,7 +115,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Batch save translations to cache with validation
+   * Lưu theo lô các bản dịch đã kiểm tra chất lượng.
    */
   async batchSaveCache(records, enableValidation = true) {
     if (records.length === 0) return;
@@ -136,7 +128,6 @@ class TranslationSeederHelper {
       for (const record of records) {
         let validationResult = null;
 
-        // Run auto-validation if enabled
         if (enableValidation) {
           validationResult = await translationValidator.validateTranslation(
             record.originalText,
@@ -149,7 +140,7 @@ class TranslationSeederHelper {
           record.qualityScore = validationResult.qualityScore;
           record.validationErrors = validationResult.validationErrors;
         } else {
-          // If validation disabled, mark as pending
+          // Chưa thể duyệt tự động khi tắt kiểm tra chất lượng.
           record.qualityStatus = 'pending';
           record.qualityScore = null;
           record.validationErrors = [];
@@ -157,7 +148,6 @@ class TranslationSeederHelper {
 
         recordsToSave.push(record);
 
-        // Create audit log
         logsToCreate.push({
           action: 'created',
           actor: 'system',
@@ -166,10 +156,8 @@ class TranslationSeederHelper {
         });
       }
 
-      // Save translations
       const savedRecords = await LiveTranslationCache.insertMany(recordsToSave, { ordered: false });
 
-      // Save audit logs with translation IDs
       if (logsToCreate.length > 0) {
         logsToCreate.forEach((log, idx) => {
           if (savedRecords[idx]) {
@@ -212,9 +200,8 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Batch check cache for multiple texts
-   * OPTIMIZATION: Instead of N findOne calls, do 1 bulk query with $in
-   * Returns: Map of hashKey -> translatedText
+   * Tra cứu cache theo lô để tránh truy vấn riêng từng văn bản.
+   * @returns {Map<string, string>} Ánh xạ từ khóa cache sang bản dịch.
    */
   async batchCheckCache(textLangPairs) {
     if (!textLangPairs || textLangPairs.length === 0) return new Map();
@@ -278,11 +265,8 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Translate product fields with cache check
-   * Returns: { originalText, translatedText, fromCache }
-   * Optional: entityId, entityType, specKey for tracking product translations
-   *
-   * OPTIMIZATION: When called in batch, use batchCheckCache() instead
+   * Dịch một trường sau khi kiểm tra cache và xếp bản ghi mới vào hàng đợi lưu theo lô.
+   * @returns {{originalText: string, translatedText: string, fromCache: boolean}} Kết quả dịch.
    */
   async translateField(text, targetLang, entityId = null, entityType = 'generic', specKey = null, sourceLang = null) {
     if (!text || typeof text !== 'string') {
@@ -292,7 +276,7 @@ class TranslationSeederHelper {
     const resolvedSourceLang = sourceLang || getDefaultLanguage().code;
     const hashKey = this.generateHashKey(text, targetLang, resolvedSourceLang);
 
-    // Check cache (fallback single query if needed)
+    // Dùng truy vấn đơn khi không gọi từ luồng tra cache theo lô.
     const cached = await LiveTranslationCache.findOne(
       {
         hashKey,
@@ -310,13 +294,11 @@ class TranslationSeederHelper {
       };
     }
 
-    // Not in cache - translate
     const translatedText = entityType === 'product_description'
       ? await this.translateDescription(text, targetLang, sourceLang)
       : await this.translateWithRetry(text, targetLang, 0, sourceLang);
 
-    // Queue for batch save (don't save individually)
-    // Will be saved via batchSaveCache() to avoid middleware issues
+    // Lưu sau theo lô để các middleware cache và kiểm tra chất lượng được áp dụng nhất quán.
     this._pendingCache = this._pendingCache || [];
     const cacheRecord = {
       hashKey,
@@ -326,7 +308,6 @@ class TranslationSeederHelper {
       translatedText,
     };
 
-    // Add optional fields for tracking
     if (entityId) cacheRecord.entityId = entityId;
     if (entityType !== 'generic') cacheRecord.entityType = entityType;
     if (specKey) cacheRecord.specKey = specKey;
@@ -341,11 +322,8 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Translate product object (name, description, brand, specs values)
-   * Returns: { name, description, brand } with translations and queued specs
-   * Tracks translations with productId so they can be retrieved later
-   *
-   * OPTIMIZATION: Collect all spec texts first, batch check cache, then translate
+   * Dịch tên, mô tả, thương hiệu và giá trị thông số của sản phẩm.
+   * Các giá trị thông số được tra cache theo lô trước khi dịch.
    */
   async translateProduct(product, targetLang) {
     const productId = product._id ? String(product._id) : null;
@@ -365,9 +343,9 @@ class TranslationSeederHelper {
 
     await Promise.all(promises);
 
-    // OPTIMIZATION: Collect all spec texts for batch cache lookup
+    // Gom giá trị thông số để tra cache trong một lượt.
     const specsToTranslate = [];
-    const specMap = new Map(); // Track which text corresponds to which spec key
+    const specMap = new Map();
 
     if (product.specs && typeof product.specs === 'object') {
       for (const [key, value] of Object.entries(product.specs)) {
@@ -379,11 +357,10 @@ class TranslationSeederHelper {
       }
     }
 
-    // Batch check cache for all specs in ONE query (O(log n) instead of O(n))
+    // Tra cache một lần cho toàn bộ thông số để tránh truy vấn lặp.
     if (specsToTranslate.length > 0) {
       const cacheMap = await this.batchCheckCache(specsToTranslate);
 
-      // Translate only missing items
       const toTranslate = [];
       specsToTranslate.forEach(({ text }) => {
         const hashKey = this.generateHashKey(text, targetLang);
@@ -392,12 +369,10 @@ class TranslationSeederHelper {
         }
       });
 
-      // Batch translate missing items
       const translatePromises = toTranslate.map(async ({ text, hashKey }) => {
         const translatedText = await this.translateWithRetry(text, targetLang);
         cacheMap.set(hashKey, translatedText);
 
-        // Queue for batch save
         this._pendingCache = this._pendingCache || [];
         const cacheRecord = {
           hashKey,
@@ -406,7 +381,7 @@ class TranslationSeederHelper {
           translatedText,
         };
 
-        // Attach the product spec identity to the cache record.
+        // Gắn định danh sản phẩm và khóa thông số để truy xuất bản dịch về sau.
         if (specMap.has(hashKey)) {
           cacheRecord.entityId = productId;
           cacheRecord.entityType = 'product_spec';
@@ -423,7 +398,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Flush pending cache to database + cleanup
+   * Ghi cache đang chờ xuống cơ sở dữ liệu rồi giải phóng bộ nhớ.
    */
   async flushPendingCache() {
     if (!this._pendingCache || this._pendingCache.length === 0) {
@@ -447,7 +422,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Translate category fields using the canonical category translation cache.
+   * Dịch danh mục và lưu vào cache bản dịch danh mục chuẩn.
    */
   async translateCategory(category, targetLang) {
     const sourceLang = 'en';
@@ -460,7 +435,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Translate review object (name, comment)
+   * Dịch tên người đánh giá và nội dung nhận xét.
    */
   async translateReview(review, targetLang, reviewId) {
     const fieldsToTranslate = [
@@ -481,10 +456,8 @@ class TranslationSeederHelper {
 
 
   /**
-   * Batch translate products with progress logging
-   * targetLanguages: array of language codes to translate to (defaults to all supported except base)
-   * INCREMENTAL: Skip products already translated
-   * OPTIMIZATION: Bulk fetch translated products in ONE query instead of N findById calls
+   * Dịch sản phẩm theo lô; chế độ tăng dần bỏ qua ngôn ngữ đã có bản dịch.
+   * @param {string[]} targetLanguages - Danh sách ngôn ngữ đích, mặc định là các ngôn ngữ đang bật.
    */
   async translateProductsBatch(products, targetLanguages = null) {
     const { getActiveLangCodes } = require('../config/languageInventory');
@@ -500,7 +473,7 @@ class TranslationSeederHelper {
     let processedCount = 0;
     const productsToTranslate = [];
 
-    // OPTIMIZATION: Bulk fetch all product translations in one query instead of N findById
+    // Tải trạng thái dịch của các sản phẩm bằng một truy vấn để lọc mục cần xử lý.
     if (this.config.INCREMENTAL) {
       console.log(`  ${CLI_SYMBOLS.progress} INCREMENTAL MODE: Checking existing translations...`);
 
@@ -565,8 +538,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Check if category already has translations in cache
-   * Uses CategoryCatalogTranslationCache, not embedded field
+   * Kiểm tra bản dịch danh mục trong cache riêng, không dựa vào trường nhúng trong danh mục.
    */
   async isCategoryTranslated(categoryId, targetLang = getDefaultLanguage().code) {
     if (!this.config.INCREMENTAL) {
@@ -588,9 +560,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Batch translate categories with progress logging
-   * INCREMENTAL: Skip categories already translated
-   * OPTIMIZATION: Bulk fetch translated categories in ONE query instead of N findById calls
+   * Dịch danh mục theo lô; chế độ tăng dần bỏ qua bản dịch đã có.
    */
   async translateCategoriesBatch(categories, targetLanguages = null) {
     const { getActiveLangCodes } = require('../config/languageInventory');
@@ -606,7 +576,7 @@ class TranslationSeederHelper {
     let processedCount = 0;
     const categoriesToTranslate = [];
 
-    // OPTIMIZATION: Bulk fetch all category translations in one query instead of N findById
+    // Tải trạng thái dịch danh mục bằng một truy vấn để lọc mục cần xử lý.
     if (this.config.INCREMENTAL) {
       console.log(`  ${CLI_SYMBOLS.progress} INCREMENTAL MODE: Checking existing category translations...`);
 
@@ -678,8 +648,7 @@ class TranslationSeederHelper {
   }
 
   /**
-   * Batch translate reviews with progress logging
-   * Auto-detect source language from review comment
+   * Dịch nhận xét theo lô và tự nhận diện ngôn ngữ nguồn từ nội dung.
    */
   async translateReviewsBatch(reviews, targetLanguages = null) {
     const { getActiveLangCodes } = require('../config/languageInventory');
