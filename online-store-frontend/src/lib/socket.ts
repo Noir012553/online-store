@@ -128,11 +128,7 @@ const addEventCallback = (eventName: string, callback: Function) => {
   return () => removeEventCallback(eventName, callback);
 };
 
-/**
- * Gỡ callback khỏi một sự kiện.
- * @param eventName - Tên sự kiện
- * @param callback - Hàm callback; nếu bỏ trống thì xóa tất cả
- */
+// Bỏ qua callback sẽ gỡ tất cả callback đã đăng ký cho sự kiện.
 const removeEventCallback = (eventName: string, callback?: Function) => {
   if (!eventCallbacks.has(eventName)) {
     return;

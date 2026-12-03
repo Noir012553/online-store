@@ -176,8 +176,6 @@ class TranslationService {
     }
   }
 
-  // QUY TẮC #1: Lấy bản dịch dự phòng để hỗ trợ khi ngoại tuyến.
-
   async getFallbackTranslations(lang: string, signal?: AbortSignal): Promise<Record<string, Record<string, string>>> {
     const cacheKey = lang.toLowerCase();
     const cached = fallbackCache.get(cacheKey);

@@ -1,4 +1,3 @@
-
 import {
   type Locale,
   type LocaleMetadata,
@@ -17,9 +16,7 @@ export {
   INTL_LOCALES,
 };
 
-// Namespace do backend quản lý và có thể là bất kỳ chuỗi nào.
-// Backend quyết định các namespace hợp lệ thông qua file JSON.
-// Frontend dựa vào backend để xác thực khi chạy.
+// Namespace do backend xác thực lúc chạy nên không giới hạn thành union cố định.
 export type Namespace = string;
 
 // DEFAULT_LOCALE được suy ra theo thứ tự LOCALE_METADATA; phần tử đầu tiên là mặc định.
