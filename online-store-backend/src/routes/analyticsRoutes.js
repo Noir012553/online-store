@@ -1,5 +1,5 @@
 /**
- * Các route analytics và dashboard đều yêu cầu đăng nhập với vai trò admin hoặc super-admin.
+ * Các route analytics và dashboard đều dùng middleware `protect` và `admin`.
  */
 const express = require('express');
 const router = express.Router();
