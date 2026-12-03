@@ -1,6 +1,6 @@
 /**
- * JSON Import Adapter
- * Parse products từ JSON format
+ * Adapter nhập dữ liệu JSON.
+ * Phân tích sản phẩm từ định dạng JSON.
  */
 
 const BaseImportAdapter = require('./BaseImportAdapter');
@@ -15,9 +15,9 @@ class JSONAdapter extends BaseImportAdapter {
   }
 
   /**
-   * Parse JSON string hoặc object
-   * @param {String|Object|Array} data - Raw JSON data
-   * @returns {Promise<Array>} Parsed products array
+   * Phân tích chuỗi JSON hoặc đối tượng JSON.
+   * @param {String|Object|Array} data - Dữ liệu JSON thô.
+   * @returns {Promise<Array>} Danh sách sản phẩm đã phân tích.
    */
   async parse(data) {
     try {
@@ -52,18 +52,17 @@ class JSONAdapter extends BaseImportAdapter {
   }
 
   /**
-   * Validate JSON products
-   * @param {Array} products
-   * @returns {Promise<Object>}
+   * Kiểm tra danh sách sản phẩm JSON.
+   * @param {Array} products - Danh sách sản phẩm cần kiểm tra.
+   * @returns {Promise<Object>} Kết quả kiểm tra.
    */
   async validate(products, options = {}) {
     return validateProductArray(products, options);
   }
 
   /**
-   * Get JSON template for import
-   * Returns a sample JSON structure that users can use as reference
-   * @returns {String} JSON template as string
+   * Lấy template JSON để tham khảo khi nhập dữ liệu.
+   * @returns {String} Template JSON dưới dạng chuỗi.
    */
   getTemplate() {
     const template = [
