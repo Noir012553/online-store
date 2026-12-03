@@ -33,11 +33,10 @@ const checkFileType = (file, cb) => {
 };
 
 /**
- * Tạo tên file duy nhất với format: [role]_[userId]_[timestamp].[extension]
- * Ví dụ: admin_507f1f77bcf86cd799439011_1704067200000.png
- * @param {Object} file - File object từ multer
- * @param {Object} req - Express request object (để lấy user info)
- * @returns {String} Tên file mới
+ * Xác thực loại và nội dung file JSON hoặc CSV trước khi nhập.
+ * @param {Object} file - File upload từ multer.
+ * @returns {{ format: string }} Định dạng file đã xác thực.
+ * @throws {Error} Lỗi có mã `IMPORT_FILE_TYPE_MISMATCH` hoặc `IMPORT_FILE_CONTENT_INVALID`.
  */
 const validateImportFile = (file) => {
   const allowedTypes = {
@@ -85,6 +84,12 @@ const validateImportFile = (file) => {
   return { format: extension.slice(1) };
 };
 
+/**
+ * Tạo tên file theo định dạng [vai trò]_[userId]_[timestamp].[extension].
+ * @param {Object} file - File upload từ multer.
+ * @param {Object} req - Request Express dùng để lấy thông tin người dùng.
+ * @returns {string} Tên file mới.
+ */
 const generateFileName = (file, req) => {
   const ext = path.extname(file.originalname);
   const timestamp = Date.now();
@@ -103,15 +108,14 @@ const generateFileName = (file, req) => {
 };
 
 /**
- * Xóa file ảnh từ disk
- * @param {String} filePath - Path của file (từ DB, vd: "/uploads/admins/...")
- * @returns {Boolean} true nếu xóa thành công, false nếu không
+ * Xóa file ảnh theo đường dẫn tương đối với thư mục gốc của dự án.
+ * @param {string} filePath - Đường dẫn file, thường được lưu trong cơ sở dữ liệu.
+ * @returns {boolean} `true` nếu xóa thành công, ngược lại là `false`.
  */
 const deleteImageFile = (filePath) => {
   if (!filePath) return false;
 
   try {
-    // Chuyển đổi path: "/uploads/..." -> "uploads/..."
     const relativePath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
     const fullPath = path.join(process.cwd(), relativePath);
 

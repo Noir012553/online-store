@@ -21,15 +21,10 @@ const options = {
     },
   },
   baseDir: __dirname,
-  // Glob pattern to find your jsdoc files (can be an array)
   filesPattern: ['../routes/*.js', '../models/*.js'],
-  // URL where SwaggerUI will be rendered
   swaggerUIPath: '/api-docs',
-  // Expose OpenAPI UI
   exposeSwaggerUI: true,
-  // Expose Open API JSON Docs documentation in `apiDocsPath` path.
   apiDocsPath: '/v3/api-docs',
-  // Set non-required fields as nullable by default
   notRequiredAsNullable: false,
 };
 

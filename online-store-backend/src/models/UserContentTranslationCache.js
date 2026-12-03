@@ -67,25 +67,25 @@ const UserContentTranslationCacheSchema = new mongoose.Schema(
   }
 );
 
-// Compound index: entityId + entityType + targetLang (unique per content + language)
+// Mỗi nội dung chỉ có một bản dịch cho từng ngôn ngữ đích.
 UserContentTranslationCacheSchema.index(
   { entityId: 1, entityType: 1, targetLang: 1 },
   { unique: true }
 );
 
-// Index for filtering by status
+// Phục vụ lọc theo trạng thái và ngôn ngữ đích.
 UserContentTranslationCacheSchema.index({ status: 1, targetLang: 1 });
 
-// Index for content-type filtering
+// Phục vụ lọc theo loại nội dung và ngôn ngữ đích.
 UserContentTranslationCacheSchema.index({ entityType: 1, targetLang: 1 });
 
-// TTL Index: Auto-delete after 30 days (shorter than product cache)
+// TTL tính từ createdAt; bản ghi tự hết hạn sau 30 ngày.
 UserContentTranslationCacheSchema.index(
   { createdAt: 1 },
-  { expireAfterSeconds: 2592000 } // 30 days
+  { expireAfterSeconds: 2592000 } // 30 ngày.
 );
 
-// Helper method: Get failed translations for retry
+// Lấy bản dịch lỗi hoặc đang chờ thử lại theo ngôn ngữ và loại nội dung; mặc định tối đa 100 bản ghi.
 UserContentTranslationCacheSchema.statics.getFailedTranslations = async function(targetLang, entityType = null, limit = 100) {
   const query = {
     status: { $in: ['failed_rate_limit', 'failed_error', 'pending_retry'] },
@@ -101,7 +101,7 @@ UserContentTranslationCacheSchema.statics.getFailedTranslations = async function
     .lean();
 };
 
-// Helper method: Get error statistics
+// Thống kê số bản dịch theo trạng thái và liệt kê loại nội dung tương ứng.
 UserContentTranslationCacheSchema.statics.getErrorStats = async function(targetLang) {
   return this.aggregate([
     {
@@ -117,7 +117,7 @@ UserContentTranslationCacheSchema.statics.getErrorStats = async function(targetL
   ]);
 };
 
-// Helper method: Get cache statistics
+// Thống kê cache theo trạng thái và loại nội dung của một ngôn ngữ đích.
 UserContentTranslationCacheSchema.statics.getCacheStats = async function(targetLang) {
   return this.aggregate([
     {

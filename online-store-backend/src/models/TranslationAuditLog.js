@@ -94,23 +94,23 @@ const TranslationAuditLogSchema = new mongoose.Schema(
   }
 );
 
-// Index for querying audit logs by user
+// Tối ưu truy vấn audit log theo người dùng, mới nhất trước.
 TranslationAuditLogSchema.index({ userId: 1, timestamp: -1 });
 
-// Index for querying audit logs by entity
+// Tối ưu truy vấn audit log theo entity, ngôn ngữ đích và thời điểm.
 TranslationAuditLogSchema.index({ entityId: 1, targetLang: 1, timestamp: -1 });
 
-// Index for auditing by action type
+// Tối ưu truy vấn audit log theo loại hành động.
 TranslationAuditLogSchema.index({ action: 1, timestamp: -1 });
 
-// TTL Index for log retention (optional: keep for 1 year for compliance)
-// Comment out if you want to keep logs indefinitely
+// Index TTL để lưu nhật ký một năm nếu chính sách tuân thủ yêu cầu.
+// Bỏ index này nếu cần giữ nhật ký vô thời hạn.
 // TranslationAuditLogSchema.index(
 //   { timestamp: 1 },
-//   { expireAfterSeconds: 31536000 } // 1 year
+//   { expireAfterSeconds: 31536000 } // 1 năm
 // );
 
-// Helper method: Get audit logs for a specific entity
+// Lấy tối đa 50 audit log mới nhất của entity theo ngôn ngữ đích.
 TranslationAuditLogSchema.statics.getEntityAuditLogs = async function(entityId, targetLang, limit = 50) {
   return this.find({
     entityId,
@@ -121,7 +121,7 @@ TranslationAuditLogSchema.statics.getEntityAuditLogs = async function(entityId, 
     .lean();
 };
 
-// Helper method: Get audit logs for a specific user
+// Lấy tối đa 100 audit log mới nhất của người dùng.
 TranslationAuditLogSchema.statics.getUserAuditLogs = async function(userId, limit = 100) {
   return this.find({ userId })
     .sort({ timestamp: -1 })
@@ -129,7 +129,7 @@ TranslationAuditLogSchema.statics.getUserAuditLogs = async function(userId, limi
     .lean();
 };
 
-// Helper method: Get audit stats by action type
+// Thống kê số lần thay đổi và danh sách người dùng theo loại hành động trong khoảng thời gian.
 TranslationAuditLogSchema.statics.getAuditStats = async function(targetLang, startDate, endDate) {
   return this.aggregate([
     {
@@ -148,7 +148,7 @@ TranslationAuditLogSchema.statics.getAuditStats = async function(targetLang, sta
   ]);
 };
 
-// Helper method: Detect anomalies (multiple changes by same user)
+// Phát hiện người dùng có số thay đổi thành công vượt ngưỡng trong khoảng thời gian quy định.
 TranslationAuditLogSchema.statics.getAnomalies = async function(targetLang, threshold = 50, timeWindowMinutes = 60) {
   const timeWindow = new Date(Date.now() - timeWindowMinutes * 60000);
   

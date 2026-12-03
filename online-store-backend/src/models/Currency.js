@@ -1,25 +1,25 @@
 /**
- * Model quản lý mệnh giá
+ * Model tiền tệ
  * Lưu trữ thông tin các loại tiền tệ (VND, USD, EUR, v.v.)
  */
 
 const mongoose = require('mongoose');
 
 /**
- * Schema cho mệnh giá
+ * Schema tiền tệ
  *
  * @field {String} code - Mã tiền tệ (VND, USD, EUR) - UNIQUE, UPPERCASE
- * @field {String} name - Tên mệnh giá (Việt Nam Đồng, US Dollar...)
+ * @field {String} name - Tên đơn vị tiền tệ (Việt Nam Đồng, US Dollar...)
  * @field {String} symbol - Ký hiệu (₫, $, €...)
  * @field {String} position - Vị trí ký hiệu (before, after)
  * @field {Number} decimalPlaces - Số chữ số thập phân (VND = 0, USD = 2)
- * @field {Boolean} isActive - Mệnh giá có hoạt động không
- * @field {Boolean} isDefault - Mệnh giá mặc định (chỉ có 1 là true)
+ * @field {Boolean} isActive - Đơn vị tiền tệ có đang hoạt động không
+ * @field {Boolean} isDefault - Đơn vị mặc định; khi đặt một đơn vị làm mặc định, dịch vụ bỏ trạng thái này ở các đơn vị khác.
  * @field {String} description - Mô tả
  * @field {Date} createdAt - Thời điểm tạo (auto)
  * @field {Date} updatedAt - Thời điểm cập nhật (auto)
  *
- * @index {code} - Tìm currency theo code
+ * @index {code} - Tra cứu tiền tệ theo mã.
  */
 const currencySchema = mongoose.Schema(
   {
@@ -78,7 +78,7 @@ const currencySchema = mongoose.Schema(
   }
 );
 
-// Indexes (note: code index is created automatically by unique constraint)
+// Mongoose tự tạo index cho code do unique constraint; các index dưới đây phục vụ lọc.
 currencySchema.index({ isActive: 1 });
 currencySchema.index({ isDefault: 1 });
 

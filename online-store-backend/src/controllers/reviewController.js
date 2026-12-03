@@ -1,7 +1,7 @@
 /**
  * Controller quản lý đánh giá sản phẩm
- * Xử lý: CRUD review, phân trang, tìm kiếm, cập nhật rating sản phẩm
- * Mỗi người dùng chỉ review 1 sản phẩm một lần, soft/hard delete
+ * Xử lý tạo, đọc, cập nhật và xóa đánh giá; hỗ trợ phân trang, tìm kiếm và cập nhật điểm sản phẩm.
+ * Mỗi người dùng chỉ có một đánh giá chưa xóa cho mỗi sản phẩm; hỗ trợ xóa mềm và xóa cứng.
  */
 const asyncHandler = require('express-async-handler');
 const Review = require('../models/Review');
@@ -29,15 +29,15 @@ const reserveReviewAvatar = async body => {
 };
 
 /**
- * Lấy danh sách đánh giá sản phẩm với phân trang và tìm kiếm
+ * Lấy danh sách đánh giá sản phẩm có phân trang và tìm kiếm.
  * @route GET /api/products/:productId/reviews?lang=<locale>
  * @access Public
  *
- * Rule #2 (Dynamic Data): Overlay role translation based on lang parameter
- * - Frontend passes ?lang=<locale> (one of SUPPORTED_LANGUAGES codes)
- * - Backend overlays role translation from document fields (role.vi, role.en, etc.)
- * - Fallback to default language if lang not supported or translation missing
- * - Frontend MUST add locale to useEffect dependency to re-fetch when lang changes
+ * Ngôn ngữ động: bộ điều khiển chọn nội dung role theo tham số lang.
+ * - Giao diện gửi mã ngôn ngữ được hỗ trợ qua ?lang=<locale>.
+ * - Máy chủ lấy role từ trường theo ngôn ngữ, ví dụ role.vi hoặc role.en.
+ * - Nếu ngôn ngữ không được hỗ trợ hoặc thiếu bản dịch, dùng ngôn ngữ mặc định.
+ * - Giao diện cần thêm locale vào danh sách phụ thuộc của useEffect để tải lại khi đổi ngôn ngữ.
  */
 const cleanupReviewAvatar = async asset => {
   if (asset?.storageProvider !== 'r2') return { deleted: false, skipped: true };
@@ -90,8 +90,8 @@ const getProductReviews = asyncHandler(async (req, res) => {
 
 /**
  * Tạo đánh giá sản phẩm mới (Người dùng đăng nhập)
- * Mỗi người dùng chỉ có thể đánh giá 1 lần trên mỗi sản phẩm
- * Tự động cập nhật rating & numReviews của sản phẩm
+ * Mỗi người dùng chỉ có thể tạo một đánh giá chưa xóa cho mỗi sản phẩm.
+ * Tự động cập nhật điểm trung bình và số lượt đánh giá của sản phẩm.
  * @route POST /api/products/:productId/reviews
  * @access Private
  */
@@ -115,7 +115,7 @@ const createProductReview = asyncHandler(async (req, res) => {
       throw new Error(getMessage(lang, 'admin-controllers-messages.product_reviewed_by_user'));
     }
 
-    // Use name from user, fallback to username if name is not set
+    // Dùng name của người dùng; nếu thiếu thì dùng username.
     const reviewerName = req.user.name || req.user.username;
 
     const review = new Review({
@@ -156,7 +156,7 @@ const createProductReview = asyncHandler(async (req, res) => {
 /**
  * Cập nhật đánh giá sản phẩm
  * Chỉ người dùng đã viết đánh giá mới được cập nhật
- * Tự động cập nhật rating & numReviews của sản phẩm
+ * Tự động cập nhật điểm trung bình và số lượt đánh giá của sản phẩm.
  * @route PUT /api/reviews/:id
  * @access Private
  */
@@ -215,9 +215,9 @@ const updateReview = asyncHandler(async (req, res) => {
 });
 
 /**
- * Xóa mềm đánh giá (Admin only)
- * Xóa file avatar nếu có, nhưng giữ lại bản ghi trong DB
- * Tự động cập nhật rating & numReviews của sản phẩm
+ * Xóa mềm đánh giá (chỉ admin).
+ * Xóa file avatar nếu có nhưng giữ lại bản ghi trong cơ sở dữ liệu.
+ * Tự động cập nhật điểm trung bình và số lượt đánh giá của sản phẩm.
  * @route DELETE /api/reviews/:id
  * @access Private/Admin
  */
@@ -259,9 +259,9 @@ const deleteReview = asyncHandler(async (req, res) => {
 });
 
 /**
- * Xóa cứng đánh giá (Super Admin only)
- * Xóa vĩnh viễn khỏi database + xóa file avatar nếu có
- * Tự động cập nhật rating & numReviews của sản phẩm
+ * Xóa cứng đánh giá (chỉ super admin).
+ * Xóa vĩnh viễn khỏi cơ sở dữ liệu và xóa file avatar nếu có.
+ * Tự động cập nhật điểm trung bình và số lượt đánh giá của sản phẩm.
  * @route DELETE /api/reviews/:id/hard
  * @access Private/SuperAdmin
  */

@@ -1,12 +1,12 @@
 /**
- * Newsletter Routes
- * Đăng ký, hủy đăng ký, quản lý subscribers
+ * Các route đăng ký nhận bản tin.
+ * Đăng ký, hủy đăng ký và quản lý người đăng ký.
  * 
- * Routes:
- * POST   /api/newsletter              - Subscribe (public)
- * GET    /api/newsletter/unsubscribe  - Confirm unsubscribe (public)
- * POST   /api/newsletter/unsubscribe  - Unsubscribe (public)
- * GET    /api/newsletter/subscribers  - Get subscribers list (admin only)
+ * Các route:
+ * POST /api/newsletter - Đăng ký nhận bản tin (công khai)
+ * GET /api/newsletter/unsubscribe - Xác nhận hủy đăng ký (công khai)
+ * POST /api/newsletter/unsubscribe - Hủy đăng ký (công khai)
+ * GET /api/newsletter/subscribers - Lấy danh sách người đăng ký (chỉ admin)
  */
 
 const express = require('express');
@@ -16,10 +16,10 @@ const { protect, admin } = require('../middleware/authMiddleware');
 
 /**
  * POST /api/newsletter
- * Subscribe to newsletter
- * Public route - no authentication required
+ * Đăng ký nhận bản tin.
+ * Route công khai, không yêu cầu xác thực.
  * 
- * Body:
+ * Dữ liệu gửi lên:
  * {
  *   "email": "user@example.com",
  *   "phone": "0901234567"
@@ -32,13 +32,13 @@ router.post('/unsubscribe', newsletterController.unsubscribe);
 
 /**
  * GET /api/newsletter/subscribers
- * Get list of newsletter subscribers
- * Admin only
+ * Lấy danh sách người đăng ký bản tin.
+ * Chỉ dành cho admin.
  * 
- * Query:
- * - status: 'active' | 'unsubscribed' (default: 'active')
- * - page: number (default: 1)
- * - limit: number (default: 50)
+ * Tham số truy vấn:
+ * - status: 'active' | 'unsubscribed' (mặc định: 'active')
+ * - page: số trang (mặc định: 1)
+ * - limit: số bản ghi mỗi trang (mặc định: 50)
  */
 router.get('/subscribers', protect, admin, newsletterController.getSubscribers);
 

@@ -38,7 +38,6 @@ class TranslationReporter {
       recommendations: [],
     };
 
-    // Build issues breakdown
     errorStats.forEach(stat => {
       const breakdown = {
         count: stat.count,
@@ -52,7 +51,6 @@ class TranslationReporter {
       target[stat._id] = breakdown;
     });
 
-    // Generate recommendations
     if (report.statistics.needsRetranslate > 0) {
       report.recommendations.push(`Fix ${report.statistics.needsRetranslate} translations needing retranslation`);
       report.recommendations.push('Run: npm run retranslate');

@@ -1,13 +1,15 @@
 /**
- * PaymentController - Xử lý payment requests
- * 
- * Endpoints:
- * - POST /api/payments/initiate - Tạo payment session
- * - GET /api/payments/gateways - Danh sách gateway hỗ trợ
+ * Bộ điều khiển thanh toán.
+ * Các endpoint:
+ * - POST /api/payments/initiate và /api/payments/create - Tạo payment session
+ * - GET /api/payments/methods và /api/payments/gateways - Danh sách phương thức thanh toán
+ * - POST /api/payments/capture/:orderId - Capture đơn PayPal
  * - GET /api/payments/confirm/:orderId - Xác nhận thanh toán
- * - POST /api/payments/webhook/:gateway - Webhook callback từ gateway
+ * - ALL /api/payments/webhook/:gateway - Webhook callback từ gateway
  * - GET /api/payments/history/:orderId - Lịch sử thanh toán
+ * - GET /api/payments/:paymentId - Chi tiết payment
  * - POST /api/payments/:paymentId/refund - Hoàn tiền
+ * - GET /api/payments - Danh sách payment (admin)
  */
 
 const asyncHandler = require('express-async-handler');
@@ -80,7 +82,7 @@ const initiatePayment = asyncHandler(async (req, res) => {
   } = req.body;
 
 
-  // Kiểm tra fields bắt buộc
+  // Kiểm tra các trường bắt buộc.
   if (!orderId || !gateway) {
     const missingFields = [];
     if (!orderId) missingFields.push('orderId');
@@ -125,7 +127,7 @@ const initiatePayment = asyncHandler(async (req, res) => {
     throw createPaymentError({ code: 'PAYMENT_CLIENT_IP_UNAVAILABLE' }, req.lang);
   }
 
-  // Tạo payment
+  // Tạo yêu cầu thanh toán.
   const result = await paymentService.initiatePayment(
     orderId,
     gateway,
@@ -175,8 +177,8 @@ const getAvailablePaymentMethods = asyncHandler(async (_req, res) => {
 });
 
 /**
- * Xác nhận thanh toán sau khi user redirect lại
- * @route GET /api/payments/confirm/:orderId
+ * Capture đơn PayPal sau khi người mua quay lại từ cổng thanh toán.
+ * @route POST /api/payments/capture/:orderId
  * @access Private
  */
 const capturePayPalOrder = asyncHandler(async (req, res) => {
@@ -201,6 +203,11 @@ const capturePayPalOrder = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: result.data || { orderId, isPaid: true, paymentStatus: 'success' } });
 });
 
+/**
+ * Xác nhận thanh toán sau khi người mua quay lại từ cổng thanh toán.
+ * @route GET /api/payments/confirm/:orderId
+ * @access Private
+ */
 const confirmPayment = asyncHandler(async (req, res) => {
   const { orderId } = req.params;
   const order = await findOrderForRequest(req, orderId);
@@ -229,11 +236,9 @@ const confirmPayment = asyncHandler(async (req, res) => {
 });
 
 /**
- * Webhook callback từ payment gateway
- * VNPAY: POST /api/payments/webhook/vnpay?vnp_Amount=1000&vnp_ResponseCode=00&...
- * 
- * @route POST /api/payments/webhook/:gateway
- * @access Public (but needs signature verification)
+ * Nhận webhook từ payment gateway; VNPAY gửi GET hoặc POST.
+ * @route ALL /api/payments/webhook/:gateway
+ * @access Public (cần xác minh chữ ký)
  */
 const handleWebhook = asyncHandler(async (req, res) => {
   const { gateway } = req.params;
@@ -251,14 +256,13 @@ const handleWebhook = asyncHandler(async (req, res) => {
     return res.status(200).json({ success: true });
   }
 
-  // Tùy theo gateway, dữ liệu có thể ở req.body hoặc req.query
-  // VNPAY: GET request (query string) hoặc POST request (body)
-  // MoMo: POST request (body)
+  // Dữ liệu callback có thể nằm trong query hoặc body tùy gateway.
+  // VNPAY hỗ trợ GET với query string hoặc POST với body; MoMo dùng POST.
   let webhookData = {};
 
-  // Ưu tiên req.query (VNPAY thường gửi GET)
+  // Ưu tiên query vì VNPAY thường gửi callback bằng GET.
   if (Object.keys(req.query).length > 0) {
-    // Ensure all query parameters are strings (not arrays)
+    // Tham số trùng tên có thể thành mảng; lấy giá trị đầu tiên.
     webhookData = Object.keys(req.query).reduce((acc, key) => {
       const value = req.query[key];
       acc[key] = Array.isArray(value) ? value[0] : value;
@@ -266,9 +270,9 @@ const handleWebhook = asyncHandler(async (req, res) => {
     }, {});
   }
 
-  // Merge với body nếu có
+  // Hợp nhất thêm dữ liệu trong body nếu có.
   if (req.body && Object.keys(req.body).length > 0) {
-    // Ensure all body parameters are strings (not arrays)
+    // Chuẩn hóa body giống query, lấy giá trị đầu nếu là mảng.
     const bodyData = Object.keys(req.body).reduce((acc, key) => {
       const value = req.body[key];
       acc[key] = Array.isArray(value) ? value[0] : value;
@@ -282,14 +286,13 @@ const handleWebhook = asyncHandler(async (req, res) => {
                   req.body?.vnp_SecureHash ||
                   req.headers['x-vnpay-signature'];
 
-  // Ensure signature is string (Express may parse it as array if duplicate param)
+  // Express có thể parse signature trùng tên thành mảng.
   if (Array.isArray(signature)) {
     signature = signature[0];
   }
 
   if (!signature || signature === undefined) {
-    // IMPORTANT: Trả về 200 để VNPAY biết webhook đã được nhận
-    // Nếu trả về 4xx/5xx, VNPAY sẽ tiếp tục gửi lại webhook
+    // Trả 200 để VNPAY xác nhận đã nhận callback; mã lỗi có thể khiến gateway gửi lại.
     res.status(200).json({
       success: false,
       code: 'PAYMENT_WEBHOOK_SIGNATURE_MISSING',
@@ -299,15 +302,12 @@ const handleWebhook = asyncHandler(async (req, res) => {
     return;
   }
 
-  // Lấy io instance từ app
   const io = req.app.get('io');
 
-  // Xử lý webhook
   const result = await paymentService.handleWebhook(gateway, webhookData, signature, io, req.lang);
 
   if (!result.success) {
-    // Vẫn trả về 200 để gateway biết webhook đã được nhận
-    // (tuy nhiên không xử lý được)
+    // Trả 200 theo ràng buộc của gateway; kết quả xử lý được phản ánh trong response.
     const code = result.code || 'PAYMENT_WEBHOOK_PROCESSING_FAILED';
     res.status(200).json({
       success: false,
@@ -318,7 +318,6 @@ const handleWebhook = asyncHandler(async (req, res) => {
     return;
   }
 
-  // Webhook xử lý thành công
   console.log(`✅ Webhook processed: ${gateway} - Order ${result.orderId} - ${result.transactionStatus}`);
 
   res.status(200).json({
@@ -330,7 +329,7 @@ const handleWebhook = asyncHandler(async (req, res) => {
 });
 
 /**
- * Lịch sử thanh toán của một order
+ * Lịch sử thanh toán của một đơn hàng.
  * @route GET /api/payments/history/:orderId
  * @access Private
  */
@@ -356,7 +355,7 @@ const getPaymentHistory = asyncHandler(async (req, res) => {
 });
 
 /**
- * Hoàn tiền
+ * Hoàn tiền.
  * @route POST /api/payments/:paymentId/refund
  * @access Private (admin only)
  */
@@ -364,14 +363,12 @@ const refundPayment = asyncHandler(async (req, res) => {
   const { paymentId } = req.params;
   const { reason } = req.body;
 
-  // Tìm payment
   const payment = await Payment.findById(paymentId);
   if (!payment) {
     res.status(404);
     throw createPaymentError({ code: 'PAYMENT_NOT_FOUND' }, req.lang);
   }
 
-  // Hoàn tiền
   const result = await paymentService.refundPayment(payment.orderId, reason);
 
   if (!result.success) {
@@ -391,7 +388,7 @@ const refundPayment = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get payment details
+ * Lấy chi tiết payment.
  * @route GET /api/payments/:paymentId
  * @access Private
  */
@@ -411,7 +408,7 @@ const getPaymentDetails = asyncHandler(async (req, res) => {
 });
 
 /**
- * Get all payments (admin only)
+ * Lấy danh sách payment (chỉ dành cho admin).
  * @route GET /api/payments
  * @access Private (admin only)
  */

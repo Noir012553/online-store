@@ -1,16 +1,7 @@
-/**
- * Input validation middleware using express-validator
- * Validates request body fields and returns errors if validation fails
- */
-
 const { body, param, query, validationResult } = require('express-validator');
 const { getMessage } = require('../i18n/messages');
 const { normalizePhone } = require('../utils/phone');
 
-/**
- * Middleware to check validation errors and return 400 if any
- * Used after validation middlewares in routes
- */
 const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -27,10 +18,7 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-/**
- * Validation rules for user registration
- * Note: username không được gửi - backend tự tạo từ email
- */
+// Backend tự tạo username từ email, nên không yêu cầu trường này khi đăng ký.
 const validateRegister = [
   body('email')
     .trim()
@@ -53,9 +41,6 @@ const validateRegister = [
     .withMessage((value, { req }) => getMessage(req.lang, 'validation.name.lengthRange')),
 ];
 
-/**
- * Validation rules for user login
- */
 const validateLogin = [
   body('email')
     .trim()
@@ -70,9 +55,6 @@ const validateLogin = [
     .withMessage((value, { req }) => getMessage(req.lang, 'validation.password.required')),
 ];
 
-/**
- * Validation rules for updating user profile
- */
 const validateUpdateProfile = [
   body('name')
     .optional()
@@ -100,10 +82,7 @@ const validateUpdateProfile = [
     .withMessage((value, { req }) => getMessage(req.lang, 'validation.address.maxLength')),
 ];
 
-/**
- * Validation rules for creating an order
- * Frontend gửi cartItems (từ giỏ hàng) - Backend sẽ tự tính giá từ Database
- */
+// Giá đơn hàng được backend tính từ cơ sở dữ liệu, không tin giá do client gửi.
 const validateCartItems = [
   body('cartItems')
     .isArray({ min: 1 })

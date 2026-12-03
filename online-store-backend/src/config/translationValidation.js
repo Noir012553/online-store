@@ -17,7 +17,6 @@ module.exports = {
 
   // ========== LANGUAGE DETECTION ==========
   ENABLE_LANGUAGE_CHECK: true,
-  // DEFAULT_LANGUAGES: Imported dynamically from languageInventory (see utils/translationValidator.js)
 
   // ========== INCONSISTENCY CHECK ==========
   ENABLE_INCONSISTENCY_CHECK: true,
@@ -66,10 +65,6 @@ module.exports = {
   VIETNAMESE_DOMAIN_PHRASES: validationData.vietnameseDomainPhrases,
   LANGUAGE_ALIASES: validationData.languageAliases,
 
-  // Per-locale word-stem hints for the vocabulary fallback used when
-  // language-detect returns 'unknown' (short/token-heavy strings). A
-  // translation must contain >= 2 words starting with one of these stems,
-  // otherwise it is flagged wrong_language. Locales absent here keep the old
-  // silent-skip behaviour.
+  // Khi bộ nhận diện không xác định được ngôn ngữ, bản dịch cần ít nhất hai từ khớp gợi ý tiền tố; locale thiếu gợi ý sẽ bỏ qua kiểm tra.
   TARGET_LANGUAGE_HINTS: validationData.targetLanguageHints || {},
 };

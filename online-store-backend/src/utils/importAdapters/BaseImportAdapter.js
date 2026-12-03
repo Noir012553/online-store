@@ -1,17 +1,17 @@
 /**
- * Base Import Adapter
- * Abstract base class cho tất cả import adapters
- * 
- * Architecture:
- * - Mỗi format (JSON, CSV, Excel, API) có riêng adapter
- * - Tất cả adapters implement cùng interface
- * - Dễ add module import mới mà không ảnh hưởng existing code
+ * Adapter cơ sở cho việc nhập dữ liệu.
+ * Lớp trừu tượng dùng chung cho các adapter nhập dữ liệu.
+ *
+ * Kiến trúc:
+ * - Mỗi định dạng (JSON, CSV, Excel, API) có adapter riêng.
+ * - Các adapter triển khai cùng một giao diện.
+ * - Có thể thêm module nhập mới mà không ảnh hưởng code hiện có.
  */
 
 class BaseImportAdapter {
   /**
-   * Constructor
-   * @param {Object} config - Configuration cho adapter
+   * Khởi tạo adapter.
+   * @param {Object} config - Cấu hình cho adapter.
    */
   constructor(config = {}) {
     this.config = config;
@@ -20,39 +20,39 @@ class BaseImportAdapter {
   }
 
   /**
-   * Check xem adapter có hỗ trợ format này không
-   * @param {String} format - Format type (json, csv, excel, etc.)
-   * @returns {Boolean}
+   * Kiểm tra adapter có hỗ trợ định dạng này không.
+   * @param {String} format - Loại định dạng (json, csv, excel, v.v.).
+   * @returns {Boolean} `true` nếu được hỗ trợ.
    */
   supports(format) {
     return this.supportedFormats.includes(format.toLowerCase());
   }
 
   /**
-   * Parse raw data thành standardized format
-   * MUST override trong subclass
-   * @param {Any} data - Raw input data
-   * @returns {Promise<Array>} Mảng products
+   * Phân tích dữ liệu thô thành định dạng chuẩn.
+   * Lớp con phải ghi đè phương thức này.
+   * @param {*} data - Dữ liệu đầu vào thô.
+   * @returns {Promise<Array>} Danh sách sản phẩm.
    */
   async parse(data) {
     throw new Error(`${this.name}.parse() must be implemented`);
   }
 
   /**
-   * Validate parsed data
-   * MUST override trong subclass
-   * @param {Array} products - Parsed products
-   * @returns {Promise<Object>} { isValid, errors, warnings }
+   * Kiểm tra dữ liệu đã phân tích.
+   * Lớp con phải ghi đè phương thức này.
+   * @param {Array} products - Danh sách sản phẩm đã phân tích.
+   * @returns {Promise<Object>} Kết quả gồm `isValid`, `errors` và `warnings`.
    */
   async validate(products) {
     throw new Error(`${this.name}.validate() must be implemented`);
   }
 
   /**
-   * Normalize field names
-   * Helper method cho subclasses
-   * @param {Object} product - Single product object
-   * @returns {Object} Normalized product
+   * Chuẩn hóa tên trường của sản phẩm.
+   * Phương thức hỗ trợ các lớp con.
+   * @param {Object} product - Đối tượng sản phẩm.
+   * @returns {Object} Sản phẩm đã chuẩn hóa.
    */
   normalizeFieldNames(product) {
     const fieldMapping = {
@@ -218,8 +218,8 @@ class BaseImportAdapter {
   }
 
   /**
-   * Get adapter info
-   * @returns {Object}
+   * Lấy thông tin adapter.
+   * @returns {Object} Thông tin adapter.
    */
   getInfo() {
     return {

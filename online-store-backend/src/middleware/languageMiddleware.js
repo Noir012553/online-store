@@ -1,7 +1,4 @@
-/**
- * Language middleware - extract lang from query, body, or headers
- * Priority: query.lang > body.lang > Accept-Language header > default language from config
- */
+// Ưu tiên locale trong query/body, rồi đến lang trong query/body và Accept-Language.
 
 const { getActiveLangCodes, getDefaultLanguage } = require('../config/languageInventory');
 

@@ -1,7 +1,7 @@
 /**
  * Model giao dịch thanh toán
- * Quản lý: lịch sử thanh toán, gateway info, transaction ID
- * Hỗ trợ kiểm tra chữ ký (signature verification) và tracking
+ * Quản lý lịch sử thanh toán, thông tin cổng và mã giao dịch.
+ * Hỗ trợ xác minh chữ ký và theo dõi giao dịch.
  */
 
 const mongoose = require('mongoose');
@@ -9,31 +9,31 @@ const mongoose = require('mongoose');
 /**
  * Schema cho giao dịch thanh toán
  *
- * @field {ObjectId} orderId - ID đơn hàng (ref: Order)
- * @field {String} gateway - Cổng thanh toán (vnpay, momo, stripe, paypal, etc.)
+ * @field {ObjectId} orderId - ID đơn hàng (tham chiếu đến Order).
+ * @field {String} gateway - Cổng thanh toán (vnpay, momo, stripe, paypal, v.v.).
  * @field {Number} amount - Số tiền thanh toán (VND)
- * @field {String} currency - Đơn vị tiền tệ (VND, USD, etc.)
- * @field {String} status - Trạng thái thanh toán (pending, success, failed, cancelled)
- * @field {String} gatewayTransactionId - ID giao dịch từ gateway (e.g., VNPay TxnRef)
- * @field {String} gatewayOrderId - ID đơn hàng từ gateway (nếu có)
- * @field {Object} rawRequest - Dữ liệu gửi đi (tối ưu: không lưu sensitive data)
- * @field {Object} rawResponse - Dữ liệu response từ gateway
- * @field {String} redirectUrl - URL redirect cho gateway (VNPAY, MoMo...)
- * @field {String} callbackUrl - URL mà gateway gọi lại webhook
- * @field {Object} webhookData - Dữ liệu nhận từ webhook
- * @field {String} webhookSignature - Chữ ký webhook để verify (HMAC-SHA256/512)
- * @field {Boolean} webhookVerified - Chữ ký đã được xác thực
- * @field {Object} metadata - Dữ liệu bổ sung từng gateway
- * @field {String} failureReason - Lý do thất bại nếu status = failed
- * @field {Date} paidAt - Thời điểm thanh toán thành công
- * @field {Date} expiredAt - Thời điểm hết hạn thanh toán
- * @field {Date} createdAt - Thời điểm tạo (auto)
- * @field {Date} updatedAt - Thời điểm cập nhật (auto)
+ * @field {String} currency - Đơn vị tiền tệ (VND, USD, v.v.).
+ * @field {String} status - Trạng thái thanh toán (pending, processing, success, failed, cancelled, expired).
+ * @field {String} gatewayTransactionId - Mã giao dịch từ cổng (ví dụ: VNPay TxnRef).
+ * @field {String} gatewayOrderId - ID đơn hàng từ cổng thanh toán (nếu có).
+ * @field {Object} rawRequest - Dữ liệu gửi đi; không lưu thông tin nhạy cảm.
+ * @field {Object} rawResponse - Dữ liệu phản hồi từ cổng thanh toán.
+ * @field {String} redirectUrl - URL chuyển hướng đến cổng thanh toán (VNPAY, MoMo...).
+ * @field {String} callbackUrl - URL mà cổng thanh toán gọi để gửi webhook.
+ * @field {Object} webhookData - Dữ liệu nhận từ webhook.
+ * @field {String} webhookSignature - Chữ ký webhook để xác minh (HMAC-SHA256/512).
+ * @field {Boolean} webhookVerified - Chữ ký webhook đã được xác minh.
+ * @field {Object} metadata - Dữ liệu bổ sung riêng cho từng cổng thanh toán.
+ * @field {String} failureReason - Lý do thất bại khi status là failed.
+ * @field {Date} paidAt - Thời điểm thanh toán thành công.
+ * @field {Date} expiredAt - Thời điểm hết hạn thanh toán.
+ * @field {Date} createdAt - Thời điểm tạo (tự động).
+ * @field {Date} updatedAt - Thời điểm cập nhật (tự động).
  *
- * @index {orderId} - Tìm payment theo order
- * @index {gatewayTransactionId} - Tìm payment theo transaction ID từ gateway
- * @index {status} - Filter theo trạng thái
- * @index {gateway} - Filter theo gateway
+ * @index {orderId} - Tra cứu thanh toán theo đơn hàng.
+ * @index {gatewayTransactionId} - Tra cứu theo mã giao dịch từ cổng thanh toán.
+ * @index {status} - Lọc theo trạng thái.
+ * @index {gateway, status} - Lọc theo cổng thanh toán và trạng thái.
  */
 const paymentSchema = mongoose.Schema(
   {
@@ -77,15 +77,15 @@ const paymentSchema = mongoose.Schema(
       default: 'pending',
       lowercase: true,
     },
-    // Gateway Transaction Info
+    // Thông tin giao dịch từ cổng thanh toán.
     gatewayTransactionId: {
       type: String,
-      sparse: true, // cho phép NULL nhưng unique
+      sparse: true, // Chỉ index document có trường này; không áp đặt tính duy nhất.
       index: true,
     },
     gatewayOrderId: String,
     
-    // Request/Response Data
+    // Dữ liệu request/response.
     rawRequest: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
@@ -95,11 +95,11 @@ const paymentSchema = mongoose.Schema(
       default: null,
     },
     
-    // Redirect & Callback
+    // Điều hướng và callback.
     redirectUrl: String,
     callbackUrl: String,
     
-    // Webhook Verification
+    // Xác minh webhook.
     webhookData: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
@@ -110,17 +110,17 @@ const paymentSchema = mongoose.Schema(
       default: false,
     },
     
-    // Gateway-specific metadata
+    // Metadata riêng của từng cổng thanh toán.
     metadata: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
     
-    // Error/Status Info
+    // Thông tin lỗi và trạng thái.
     failureReason: String,
     failureCode: String,
     
-    // Timing
+    // Các mốc thời gian.
     paidAt: Date,
     expiredAt: Date,
   },
@@ -129,7 +129,7 @@ const paymentSchema = mongoose.Schema(
   }
 );
 
-// gatewayTransactionId is indexed in its field definition; avoid a duplicate index.
+// gatewayTransactionId đã được index trong định nghĩa field; không khai báo lại để tránh index trùng.
 paymentSchema.index({ orderId: 1 });
 paymentSchema.index({ gateway: 1, status: 1 });
 paymentSchema.index({ status: 1 });

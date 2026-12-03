@@ -179,6 +179,21 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Đơn hàng và xác thực:** `online-store-backend/src/controllers/orderController.js`, `online-store-backend/src/controllers/customerController.js`, `online-store-backend/src/services/orderCustomerRepairService.js`, `online-store-backend/src/controllers/userController.js`, `online-store-backend/src/utils/generateToken.js`.
 - **Email và chỉ mục đa ngôn ngữ:** `online-store-backend/src/services/emailService.js`, `online-store-backend/scripts/setup-i18n-indexes.js`.
 - **Cache, middleware lỗi và blacklist token:** `online-store-backend/src/utils/cacheUtils.js`, `online-store-backend/src/middleware/errorMiddleware.js`, `online-store-backend/src/models/TokenBlacklist.js`.
+- **Ngôn ngữ và validation:** `online-store-backend/src/config/languageInventory.js`, `online-store-backend/src/middleware/languageMiddleware.js`, `online-store-backend/src/middleware/validationMiddleware.js`.
+- **Kiểm tra dịch thuật, dọn file và tài liệu API:** `online-store-backend/src/config/translationValidation.js`, `online-store-backend/src/config/swagger.js`, `online-store-backend/src/utils/fileCleanup.js`, `online-store-backend/src/utils/jsonFlattener.js`.
+- **Tải lên và xác thực file:** `online-store-backend/src/utils/fileUtils.js`.
+- **Thanh toán:** `online-store-backend/src/controllers/paymentController.js`, `online-store-backend/src/routes/paymentRoutes.js`.
+- **Dịch thuật:** `online-store-backend/src/services/productCatalogRetranslationService.js`, `online-store-backend/src/services/translationShadowWriteService.js`.
+- **Báo cáo dịch thuật:** `online-store-backend/src/utils/translationReporter.js`.
+- **Tiền tệ:** `online-store-backend/src/models/Currency.js`, `online-store-backend/src/services/currencyService.js`.
+- **Đăng ký bản tin và nhật ký dịch thuật:** `online-store-backend/src/models/Newsletter.js`, `online-store-backend/src/models/TranslationAuditLog.js`.
+- **Nhập dữ liệu:** `online-store-backend/src/utils/importAdapters/ImportAdapterManager.js`, `online-store-backend/src/utils/importAdapters/CSVAdapter.js`, `online-store-backend/src/utils/importAdapters/BaseImportAdapter.js`, `online-store-backend/src/utils/importAdapters/JSONAdapter.js`.
+- **Giao dịch thanh toán:** `online-store-backend/src/models/Payment.js`.
+- **Đăng ký bản tin:** `online-store-backend/src/controllers/newsletterController.js`, `online-store-backend/src/routes/newsletterRoutes.js`.
+- **Người dùng:** `online-store-backend/src/models/User.js`.
+- **Đơn hàng:** `online-store-backend/src/models/Order.js`.
+- **Cache bản dịch nội dung người dùng:** `online-store-backend/src/models/UserContentTranslationCache.js`.
+- **Đánh giá sản phẩm:** `online-store-backend/src/models/Review.js`, `online-store-backend/src/controllers/reviewController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
