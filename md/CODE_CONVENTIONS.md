@@ -257,6 +257,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
 - **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
 - **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`, `online-store-backend/src/controllers/exchangeRateController.js`.
+- **API tiền tệ:** `online-store-backend/src/controllers/currencyController.js`, `online-store-backend/src/routes/currencyRoutes.js`.
 - **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`.
 - **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.
