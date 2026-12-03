@@ -1,8 +1,3 @@
-/**
- * Middleware xử lý 404 Not Found
- * Được gọi khi request đến route không tồn tại
- * Chuyển sang error handler middleware
- */
 const { getMessage } = require('../i18n/messages');
 
 const sendApiError = (res, req, statusCode, code, messageKey = 'common.error_request_title', params = {}) => {
@@ -16,6 +11,7 @@ const sendApiError = (res, req, statusCode, code, messageKey = 'common.error_req
   });
 };
 
+/** Chuyển request không khớp route sang middleware xử lý lỗi toàn cục. */
 const notFound = (req, res, next) => {
   console.warn('[ROUTE_NOT_FOUND]', {
     method: req.method,
@@ -29,12 +25,8 @@ const notFound = (req, res, next) => {
 };
 
 /**
- * Middleware xử lý lỗi toàn cục
- * Trả về JSON response với error message
- * Trong development mode: bao gồm stack trace
- * Trong production mode: chỉ message mà thôi
- *
- * Logging được gửi tới stderr để dễ debug trên Cloudflare Tunnel
+ * Xử lý lỗi toàn cục; response không chứa stack trace.
+ * Chi tiết lỗi chỉ được ghi log trong development (trừ lỗi 401 và 403).
  */
 const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || err.status || (res.statusCode === 200 ? 500 : res.statusCode);

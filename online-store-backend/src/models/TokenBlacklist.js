@@ -1,27 +1,27 @@
 const mongoose = require('mongoose');
 
 /**
- * Schema để lưu danh sách token đã bị revoke (logout)
- * 
- * @field {String} token - JWT token đã bị revoke
- * @field {String} userId - ID của user (để dễ dàng tra cứu)
- * @field {Date} expiresAt - Thời điểm token hết hạn (dùng cho TTL index)
- * @field {Date} revokedAt - Thời điểm token bị revoke (tức lúc logout)
- * @field {String} reason - Lý do revoke (logout, password-change, etc.)
- * 
- * @index {expiresAt} - TTL index để tự động xóa expired tokens sau 7 ngày
+ * Schema lưu các token đã bị thu hồi.
+ *
+ * @field {String} token - JWT đã bị thu hồi
+ * @field {String} userId - ID người dùng để tra cứu token
+ * @field {Date} expiresAt - Thời điểm token hết hạn, dùng cho TTL index
+ * @field {Date} revokedAt - Thời điểm thu hồi token
+ * @field {String} reason - Lý do thu hồi: logout, password-change, security hoặc manual
+ *
+ * @index {expiresAt} - MongoDB dọn bản ghi TTL sau thời điểm hết hạn; việc dọn có thể không diễn ra ngay lập tức
  */
 const TokenBlacklistSchema = new mongoose.Schema({
   token: {
     type: String,
     required: true,
     unique: true,
-    index: true, // Để tìm kiếm nhanh
+    index: true, // Tăng tốc tra cứu token.
   },
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    index: true, // Để tìm tất cả tokens của 1 user
+    index: true, // Hỗ trợ tra cứu token theo người dùng.
   },
   revokedAt: {
     type: Date,
@@ -30,7 +30,7 @@ const TokenBlacklistSchema = new mongoose.Schema({
   expiresAt: {
     type: Date,
     required: true,
-    index: { expires: 0 }, // TTL index - tự động xóa sau expiry time
+    index: { expires: 0 }, // TTL index để MongoDB dọn bản ghi sau thời điểm hết hạn.
   },
   reason: {
     type: String,
