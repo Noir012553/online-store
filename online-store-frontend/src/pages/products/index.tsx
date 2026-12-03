@@ -151,7 +151,7 @@ export default function AllProductsPage() {
           />
         </div>
 
-        {/* Products Top Banner */}
+
         <div className="mb-8">
           <BannerSlot slot="products_top" variant="strip" limit={1} />
         </div>
@@ -167,7 +167,7 @@ export default function AllProductsPage() {
           </div>
         ) : isSearching || isFilteringByBrand ? (
           <>
-            {/* Filtered Results */}
+
             <div className="mb-6 sm:mb-8">
               <h1 className="text-2xl sm:text-3xl font-bold mb-1 sm:mb-2">
                 {isFilteringByBrand ? brandFilter : t('search_results_title')}
@@ -211,7 +211,7 @@ export default function AllProductsPage() {
           </>
         ) : (
           <>
-            {/* Hero Banner */}
+
             <div className="rounded-lg bg-linear-to-r from-red-600 to-red-800 text-white px-4 sm:px-8 py-8 sm:py-16 mb-8 sm:mb-12">
               <div className="max-w-2xl">
                 <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-2 sm:mb-4">{t('hero_title')}</h1>
@@ -220,7 +220,7 @@ export default function AllProductsPage() {
               </div>
             </div>
 
-            {/* Statistics Section */}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 mb-8 sm:mb-12">
               <div className="bg-linear-to-br from-blue-50 to-blue-100 rounded-lg p-4 sm:p-6 border border-blue-200">
                 <div className="flex items-center justify-between gap-3">
@@ -253,7 +253,7 @@ export default function AllProductsPage() {
               </div>
             </div>
 
-            {/* Categories Section */}
+
             {!Array.isArray(categories) || categories.length === 0 ? (
               <div className="text-center py-8 sm:py-16">
                 <PackageSearch className="w-12 h-12 sm:w-16 sm:h-16 text-gray-400 mx-auto mb-4" />

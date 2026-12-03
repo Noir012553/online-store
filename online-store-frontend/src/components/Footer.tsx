@@ -32,7 +32,7 @@ export function Footer() {
     ]);
   }, [loadNamespace]);
 
-  // Cleanup thank you timer on unmount
+
   useEffect(() => {
     return () => {
       if (thankYouTimerRef.current) {
@@ -104,7 +104,7 @@ export function Footer() {
       setEmail("");
       setPhone("");
 
-      // Auto hide thank you message after 5 seconds
+
       if (thankYouTimerRef.current) {
         clearTimeout(thankYouTimerRef.current);
       }
@@ -122,14 +122,14 @@ export function Footer() {
 
   return (
     <footer className="relative bg-black text-white overflow-hidden">
-      {/* Gradient Overlay */}
+
       <div className="absolute inset-0 bg-linear-to-br from-black via-gray-900 to-red-950/30" />
 
-      {/* Content */}
+
       <div className="relative z-10">
         <div className="container mx-auto py-8 sm:py-12">
           <div className="flex flex-col md:flex-row gap-8 sm:gap-12 mb-8 sm:mb-12">
-            {/* Left Column: Brand, Inputs, Social Icons (3/10) */}
+
             <div className="md:flex-3">
               <Link href="/" className="mb-4 inline-flex">
                 <Image
@@ -143,7 +143,7 @@ export function Footer() {
               <p className="text-sm sm:text-base text-gray-400 mb-4 sm:mb-6 leading-relaxed">
                 {t('description', 'footer')}</p>
 
-              {/* Newsletter */}
+
               <div className="mb-4 sm:mb-6">
                 {showThankYou ? (
                   <div className="bg-green-500/20 border border-green-500/50 rounded-lg p-3 sm:p-4">
@@ -221,12 +221,12 @@ export function Footer() {
               </div>
             </div>
 
-            {/* Right Column: 6 Menu Items (7/10) */}
+
             <div className="md:flex-7">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                {/* Row 1: Products, Support, Contact */}
 
-                {/* Products Column */}
+
+
                 <div>
                   <h3 className="mb-3 sm:mb-4 relative inline-block font-bold text-sm sm:text-base">
                     {t('products', 'footer')}
@@ -260,7 +260,7 @@ export function Footer() {
                   )}
                 </div>
 
-                {/* Support Column */}
+
                 <div>
                   <h3 className="mb-3 sm:mb-4 relative inline-block font-bold text-sm sm:text-base">
                     {t('support', 'footer')}
@@ -310,7 +310,7 @@ export function Footer() {
                   </ul>
                 </div>
 
-                {/* Contact Column */}
+
                 <div>
                   <h3 className="mb-3 sm:mb-4 relative inline-block font-bold text-sm sm:text-base">
                     {t('contactTitle', 'footer')}
@@ -342,7 +342,7 @@ export function Footer() {
                   </ul>
                 </div>
 
-                {/* Shipping Units Column */}
+
                 <div>
                   <h3 className="mb-3 sm:mb-4 relative inline-block font-bold text-sm sm:text-base">
                     {t('shippingPartners', 'footer')}
@@ -361,7 +361,7 @@ export function Footer() {
                   </div>
                 </div>
 
-                {/* Payment Methods Column */}
+
                 <div>
                   <h3 className="mb-3 sm:mb-4 relative inline-block font-bold text-sm sm:text-base">
                     {t('paymentMethods', 'footer')}
@@ -384,7 +384,7 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Bottom Bar */}
+
           <div className="border-t border-white/10 pt-6 sm:pt-8 flex flex-col md:flex-row justify-center items-center gap-4 text-xs sm:text-sm">
             <div className="text-gray-400 text-center">
               <p>{t('copyright', 'footer')}</p>

@@ -168,7 +168,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               : 'Payment arrived after the stock hold expired. Review before fulfillment.'}
           </div>
         )}
-        {/* Customer Info */}
+
         <div className="space-y-4">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <MapPin className="w-4 h-4 text-blue-600" />
@@ -204,7 +204,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </div>
         </div>
 
-        {/* Order Items */}
+
         <div className="space-y-4">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <Package className="w-4 h-4 text-blue-600" />
@@ -250,7 +250,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </div>
         </div>
 
-        {/* Status Cards */}
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className={`p-4 rounded-lg text-center transition-colors ${order.isPaid ? 'bg-green-50 border border-green-200' : 'bg-yellow-50 border border-yellow-200'}`}>
             <div className="flex items-center justify-center mb-2">
@@ -292,7 +292,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </div>
         </div>
 
-        {/* Action Buttons */}
+
         {!order.isDeleted && !order.isPaid && !order.isDelivered
           && (!order.shipmentStatus || order.shipmentStatus === 'pending')
           && !order.shippingProvider && !order.shippingService && !order.trackingNumber && !order.ghnOrderCode && (

@@ -1,5 +1,5 @@
 /**
- * Re-run the translation migration without overwriting existing cache entries
+ * Chạy lại migration bản dịch mà không ghi đè các mục cache hiện có.
  */
 
 require('dotenv').config();

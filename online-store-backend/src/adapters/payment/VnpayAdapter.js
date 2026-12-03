@@ -1,5 +1,5 @@
 /**
- * VNPAYAdapter - VNPAY Payment Gateway Implementation (2026 Compliance)
+ * VNPAYAdapter - Triển khai cổng thanh toán VNPAY (tuân thủ 2026)
  *
  * Tuân thủ VNPAY 2026 Documentation: https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html
  *
@@ -27,15 +27,15 @@ class VnpayAdapter extends BasePaymentGateway {
      *                            // VD: 5G8P0VEL
      *   partnerKey: String,      // vnp_HashSecret (Secret key từ VNPAY email)
      *                            // VD: A6RUZCM16RI19H8M63R0H6SCQEJPBX94
-     *   endpoint: String,        // VNPAY Payment Gateway URL (VNPAY 2026)
+     *   endpoint: String,        // URL cổng thanh toán VNPAY (VNPAY 2026)
      *                            // Sandbox: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
      *                            // Production: https://pay.vnpay.vn/vpcpay.html
      *   returnUrl: String,       // URL để VNPAY redirect lại sau thanh toán
      *                            // VD: https://manln.online/return
-     *   callbackUrl: String,     // URL webhook IPN (server-to-server callback)
+     *   callbackUrl: String,     // URL webhook IPN (callback giữa các máy chủ)
      *                            // PHẢI config tại VNPAY dashboard
      *                            // VD: https://backend.manln.online/api/payments/webhook/vnpay
-     *   version: String          // API version (mặc định 2.1.0)
+     *   version: String          // Phiên bản API (mặc định 2.1.0)
      * }
      */
     super(config);
@@ -71,7 +71,7 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Validate VNPAY config
+   * Kiểm tra cấu hình VNPAY
    */
   validateConfig() {
     const required = ['partnerId', 'partnerKey', 'endpoint', 'returnUrl'];
@@ -119,8 +119,8 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Creates a signed VNPay redirect URL.
-   * TxnRef must be unique; amounts use VND minor units and OrderInfo spaces use '+'.
+   * Tạo URL chuyển hướng VNPAY có chữ ký.
+   * TxnRef phải là duy nhất; số tiền dùng đơn vị nhỏ nhất của VND và khoảng trắng trong OrderInfo được biểu diễn bằng '+'.
    * @param {Object} paymentData
    * @returns {Promise<Object>}
    */
@@ -259,7 +259,7 @@ class VnpayAdapter extends BasePaymentGateway {
       const { vnp_SecureHash, vnp_SecureHashType, ...dataToVerify } = webhookData;
 
       // ============================================
-      // BƯỚC 2: Validate provider fields and remove fields excluded from hash
+      // BƯỚC 2: Kiểm tra trường từ nhà cung cấp và loại bỏ các trường không tham gia hash
       // ============================================
       if (String(dataToVerify.vnp_TmnCode || '') !== String(this.config.partnerId)) {
         return { valid: false, error: 'Invalid VNPAY terminal code' };
@@ -275,7 +275,7 @@ class VnpayAdapter extends BasePaymentGateway {
       const { vnp_Email, vnp_PhoneNumber, ...dataForVerify } = dataToVerify;
 
       // ============================================
-      // BƯỚC 3: Sắp xếp theo alphabet A-Z (VNPAY 2026 requirement)
+      // BƯỚC 3: Sắp xếp theo alphabet A-Z (yêu cầu VNPAY 2026)
       // ============================================
       const sortedData = this.sortObject(dataForVerify);
 
@@ -412,13 +412,13 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Query transaction status từ VNPAY
+   * Truy vấn trạng thái giao dịch từ VNPAY
    * Lưu ý: VNPAY không cung cấp query API công khai, phải dùng IPN
-   * Cái này là mock/placeholder
+   * Phương thức này chỉ trả kết quả báo chưa hỗ trợ.
    */
   async queryTransaction(transactionId) {
     try {
-      // TODO: Nếu VNPAY hỗ trợ query API, implement ở đây
+      // Nếu VNPAY cung cấp query API, cần bổ sung xử lý tại đây.
       // Hiện tại VNPAY chỉ hỗ trợ IPN callback, không có query API
       return {
         success: false,
@@ -447,8 +447,8 @@ class VnpayAdapter extends BasePaymentGateway {
         };
       }
 
-      // TODO: Implement VNPAY refund API call
-      // Hiện tại return placeholder
+      // Cần bổ sung lời gọi API hoàn tiền của VNPAY khi được hỗ trợ.
+      // Hiện tại phương thức trả về trạng thái chưa triển khai.
       return {
         success: false,
         error: 'VNPAY refund API not yet implemented',
@@ -501,7 +501,7 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * ✅ VNPAY 2026 Signature String Formatter - For Creating Payment URL
+   * ✅ VNPAY 2026 Định dạng chuỗi chữ ký để tạo URL thanh toán
    *
    * Dùng cho việc TẠO URL thanh toán (tính signature để gửi cho VNPAY)
    *
@@ -534,7 +534,7 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * ✅ VNPAY IPN Signature String Formatter - For Verifying IPN Callback (FIXED)
+   * ✅ Định dạng chuỗi chữ ký IPN VNPAY để xác minh callback (FIXED)
    *
    * Dùng cho việc KIỂM TRA chữ ký từ IPN callback (dữ liệu đã được decode)
    *
@@ -580,7 +580,7 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Format ngày tháng theo YYYYMMDDHHMMSS (định dạng VNPAY)
+   * Định dạng ngày giờ theo YYYYMMDDHHMMSS (định dạng VNPAY)
    */
   formatDate(date) {
     // Format theo Vietnam timezone (GMT+7) cho VNPAY
@@ -613,7 +613,7 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Parse VNPAY date format (YYYYMMDDHHMMSS) thành Date object
+   * Phân tích định dạng ngày giờ VNPAY (YYYYMMDDHHMMSS) thành đối tượng Date
    */
   parseVnpayDate(dateString) {
     if (!dateString || dateString.length !== 14) {
@@ -629,7 +629,7 @@ class VnpayAdapter extends BasePaymentGateway {
   }
 
   /**
-   * Extract orderId từ vnp_TxnRef
+   * Trích xuất orderId từ vnp_TxnRef
    * TxnRef format: orderId-timestamp
    */
   extractOrderIdFromTxnRef(txnRef) {

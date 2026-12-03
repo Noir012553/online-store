@@ -1,8 +1,4 @@
-/**
- * Interpolate variables in translated strings
- * Supports {varName} and {{varName}} syntax
- * Example: "Hello {{name}}" with { name: "John" } => "Hello John"
- */
+
 export function interpolateTranslation(
   text: string,
   variables?: Record<string, string | number>

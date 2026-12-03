@@ -5,17 +5,6 @@ import { getSafeReturnPath, isLoginPath } from '../lib/utils';
 import { useRouter } from 'next/router';
 import { getLocalUiFallback, useTranslation } from '../lib/i18n';
 
-/**
- * Hook quản lý logout confirmation
- * Hiển thị dialog xác nhận trước khi logout
- *
- * Usage:
- * const { handleLogoutClick, ConfirmDialog } = useLogoutConfirm();
- *
- * Trong JSX:
- * <button onClick={handleLogoutClick}>Logout</button>
- * <ConfirmDialog />
- */
 
 export const useLogoutConfirm = () => {
   const { logout } = useAuth();
@@ -38,18 +27,15 @@ export const useLogoutConfirm = () => {
     logoutInFlightRef.current = true;
     try {
       setIsLoggingOut(true);
-      // Capture the current path BEFORE logout clears the route context.
+      // Lưu đường dẫn hiện tại trước khi đăng xuất xóa ngữ cảnh route.
       const currentPath = router?.isReady ? (router.asPath || '/') : returnTo;
       await logout();
       setShowConfirm(false);
-      // Success feedback — a distinct message, NOT the login one.
+      // Dùng thông báo thành công riêng để không nhầm với thông báo đăng nhập.
       toast.dismiss('auth-login-success');
       toast.success(getLocalUiFallback(locale, 'logout_successful'), { id: 'auth-logout-success' });
-      // Always land on /login after logging out. The page we were on is
-      // preserved as ?from= so login can bring the user back to it.
-      // Never push the user back to the page itself: non-admin pages have no
-      // guard to bounce them to /login, and admin pages may hang on their
-      // signed-out "Loading…" shell if the /login chunk is slow to fetch.
+      // Sau khi đăng xuất luôn tới /login và giữ trang hiện tại trong tham số from để có thể quay lại sau khi đăng nhập.
+      // Không điều hướng thẳng về trang cũ: trang thường không tự chặn người chưa đăng nhập, còn trang quản trị có thể kẹt ở màn hình tải khi chunk /login tải chậm.
       const target = getSafeReturnPath(currentPath);
       if (router?.isReady && !router.pathname.startsWith('/admin')) {
         void router.push(isLoginPath(target) ? target : `/login?from=${encodeURIComponent(target)}`);
@@ -57,7 +43,6 @@ export const useLogoutConfirm = () => {
         window.location.assign(isLoginPath(currentPath) ? '/login' : `/login?from=${encodeURIComponent(currentPath)}`);
       }
     } catch (error) {
-      // Silent fail
     } finally {
       logoutInFlightRef.current = false;
       setIsLoggingOut(false);
@@ -68,10 +53,6 @@ export const useLogoutConfirm = () => {
     setShowConfirm(false);
   }, []);
 
-  /**
-   * Component Dialog - hiển thị confirmation
-   * Dùng HTML native dialog thay vì Modal phức tạp để keep it simple
-   */
   const ConfirmDialog = () => {
     if (!showConfirm) return null;
 

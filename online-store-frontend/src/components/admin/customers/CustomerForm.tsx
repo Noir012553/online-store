@@ -36,7 +36,7 @@ export function CustomerForm({ mode, customerId, onSuccess, onCancel }: Customer
     address: '',
   });
 
-  // Fetch customer data for edit mode
+
   useEffect(() => {
     if (mode === 'edit' && customerId) {
       const fetchCustomer = async () => {
@@ -91,7 +91,7 @@ export function CustomerForm({ mode, customerId, onSuccess, onCancel }: Customer
       setIsSubmitting(true);
 
       if (mode === 'edit' && customerId) {
-        // Update customer
+
         await customerAPI.updateCustomer(customerId, {
           name: `${form.firstName} ${form.lastName}`.trim(),
           email: form.email,
@@ -100,7 +100,7 @@ export function CustomerForm({ mode, customerId, onSuccess, onCancel }: Customer
         });
         toast.success(t('toast_update_success', 'common'));
       } else {
-        // Create customer
+
         await customerAPI.createCustomer({
           name: `${form.firstName} ${form.lastName}`.trim(),
           email: form.email,
@@ -148,7 +148,7 @@ export function CustomerForm({ mode, customerId, onSuccess, onCancel }: Customer
       </div>
 
       <div className="bg-white rounded-lg border space-y-6 p-4 sm:p-6">
-        {/* Customer Info Section */}
+
         <div className="space-y-4">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <MapPin className="w-4 h-4 text-blue-600" />
@@ -219,7 +219,7 @@ export function CustomerForm({ mode, customerId, onSuccess, onCancel }: Customer
           </div>
         </div>
 
-        {/* Action Buttons */}
+
         <div className="flex flex-col gap-3 pt-6 border-t sm:flex-row">
           <Button
             onClick={handleSubmit}

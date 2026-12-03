@@ -1,6 +1,6 @@
 /**
- * Email Service - Gửi email xác minh, reset password, etc.
- * Sử dụng Nodemailer hoặc service khác
+ * Dịch vụ gửi email xác minh, đặt lại mật khẩu, v.v.
+ * Sử dụng Nodemailer hoặc dịch vụ tương tự
  */
 
 const fs = require('fs');
@@ -43,8 +43,8 @@ const getAuthEmailMessages = (lang, type) => {
 };
 
 /**
- * Email transporter configuration
- * Hỗ trợ nhiều providers: Gmail, SendGrid, AWS SES, etc.
+ * Cấu hình bộ gửi email
+ * Hỗ trợ nhiều nhà cung cấp như Gmail, SendGrid và AWS SES.
  */
 const getEmailFrom = () => {
   const service = getProviderRuntimeValues('email');
@@ -96,16 +96,16 @@ const createTransporter = async () => {
 
 /**
  * Gửi email xác minh đến người dùng mới
- * @param {String} email - Email người nhận
- * @param {String} verificationUrl - URL xác minh với token
- * @param {String} lang - Language code (VI, EN, etc.) - defaults to 'VI'
- * @returns {Promise} Email sent result
+ * @param {String} email - Địa chỉ email người nhận
+ * @param {String} verificationUrl - URL xác minh có token
+ * @param {String} lang - Mã ngôn ngữ (VI, EN, v.v.), mặc định là 'VI'
+ * @returns {Promise} Kết quả gửi email
  */
 const sendVerificationEmail = async (email, verificationUrl, lang) => {
   try {
     const transporter = await createTransporter();
 
-    // If email is not configured, skip sending but log the link
+
     if (!transporter) {
       return { code: 'EMAIL_DISABLED' };
     }
@@ -160,16 +160,16 @@ const sendVerificationEmail = async (email, verificationUrl, lang) => {
 
 /**
  * Gửi email reset password
- * @param {String} email - Email người nhận
- * @param {String} resetUrl - URL reset password với token
- * @param {String} lang - Language code (VI, EN, etc.) - defaults to 'VI'
- * @returns {Promise} Email sent result
+ * @param {String} email - Địa chỉ email người nhận
+ * @param {String} resetUrl - URL đặt lại mật khẩu có token
+ * @param {String} lang - Mã ngôn ngữ (VI, EN, v.v.), mặc định là 'VI'
+ * @returns {Promise} Kết quả gửi email
  */
 const sendResetPasswordEmail = async (email, resetUrl, lang) => {
   try {
     const transporter = await createTransporter();
 
-    // If email is not configured, skip sending but log the link
+
     if (!transporter) {
       return { code: 'EMAIL_DISABLED' };
     }
@@ -223,11 +223,11 @@ const sendResetPasswordEmail = async (email, resetUrl, lang) => {
 };
 
 /**
- * Gửi email chứa OTP (để tương lai nếu implement 2FA)
- * @param {String} email - Email người nhận
- * @param {String} otp - One-time password
- * @param {String} lang - Language code (VI, EN, etc.) - defaults to 'VI'
- * @returns {Promise} Email sent result
+ * Gửi email chứa OTP (mã dùng một lần) cho xác thực hai yếu tố (2FA).
+ * @param {String} email - Địa chỉ email người nhận
+ * @param {String} otp - Mật khẩu dùng một lần
+ * @param {String} lang - Mã ngôn ngữ (VI, EN, v.v.), mặc định là 'VI'
+ * @returns {Promise} Kết quả gửi email
  */
 const sendOTPEmail = async (email, otp, lang) => {
   try {
@@ -290,9 +290,9 @@ const sendOTPEmail = async (email, otp, lang) => {
 
 /**
  * Gửi email cảm ơn + hứa hẹn ưu đãi cho newsletter subscriber
- * @param {String} email - Email người nhận
- * @param {String} lang - Language code (VI, EN, etc.) - defaults to 'VI'
- * @returns {Promise} Email sent result
+ * @param {String} email - Địa chỉ email người nhận
+ * @param {String} lang - Mã ngôn ngữ (VI, EN, v.v.), mặc định là 'VI'
+ * @returns {Promise} Kết quả gửi email
  */
 const sendNewsletterConfirmationEmail = async (email, lang) => {
   try {

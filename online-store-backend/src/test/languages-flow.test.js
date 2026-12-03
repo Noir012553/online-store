@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Script kiểm tra luồng thêm ngôn ngữ mới và dịch tự động
- * Sử dụng: node languages-flow.test.js
+ * Kiểm thử luồng thêm ngôn ngữ mới và dịch tự động.
+ * Cách chạy: node languages-flow.test.js
  */
 
 require('dotenv').config();
@@ -19,18 +19,14 @@ async function testLanguagesFlow() {
   try {
     await mongoose.connect(MONGO_URI);
 
-    // 1. Check existing languages
     const existingLanguages = await Language.find();
 
-    // 2. Check system default language
     const defaultLang = await Language.findOne({ isSystemDefault: true });
     assert.equal(defaultLang?.code, getDefaultLanguage().code);
 
-    // 3. Check available products
     const totalProducts = await Product.countDocuments({ isDeleted: false });
     assert.ok(totalProducts > 0, 'No active products are available');
 
-    // 4. Check translation cache
     const cacheStats = await LiveTranslationCache.aggregate([
       {
         $group: {
@@ -43,12 +39,6 @@ async function testLanguagesFlow() {
       },
     ]);
 
-    // 5. Validate SUPPORTED_LANGUAGES in controller
-    if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
-    } else {
-    }
-
-    // 6. Test supported languages list
     const activeLangs = getActiveLangCodes();
     const existingLanguageCodes = new Set(existingLanguages.map(({ code }) => code));
     const missingLanguages = activeLangs.filter((code) => !existingLanguageCodes.has(code));

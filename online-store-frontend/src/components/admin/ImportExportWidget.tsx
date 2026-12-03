@@ -134,7 +134,7 @@ export default function ImportExportWidget() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* Import Card */}
+
       <div className="bg-white rounded-lg border p-6 hover:shadow-md transition-shadow">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-12 h-12 bg-blue-50 rounded-lg flex items-center justify-center">
@@ -171,7 +171,7 @@ export default function ImportExportWidget() {
         </div>
       </div>
 
-      {/* Export Card */}
+
       <div className="bg-white rounded-lg border p-6 hover:shadow-md transition-shadow">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-12 h-12 bg-green-50 rounded-lg flex items-center justify-center">

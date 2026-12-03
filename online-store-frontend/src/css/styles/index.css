@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ===== Root Variables ===== */
+
 :root {
   --font-size: 16px;
   --background: #ffffff;
@@ -122,7 +122,7 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* ===== Base Styles ===== */
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -187,7 +187,7 @@
   }
 }
 
-/* ===== Container Styles ===== */
+
 html body .container {
   width: 100%;
   max-width: none;
@@ -226,7 +226,7 @@ html body .container {
   }
 }
 
-/* ===== Form Input Styles ===== */
+
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -237,7 +237,7 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* ===== Toast Notifications (Sonner) ===== */
+
 .toaster {
   --normal-bg: #ffffff;
   --normal-text: #000000;

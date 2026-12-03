@@ -53,7 +53,7 @@ function HeaderComponent() {
     return () => { active = false; };
   }, []);
 
-  // Handle navigation safely after router is ready
+  // Chỉ điều hướng sau khi router sẵn sàng để tránh truy cập trạng thái chưa khởi tạo.
   const handleNavigate = (path: string) => {
     if (router.isReady) {
       router.push(path);
@@ -62,14 +62,14 @@ function HeaderComponent() {
 
   return (
     <>
-      {/* Sitewide Top Banner */}
+
       <div className="relative z-[99]">
         <BannerSlot slot="sitewide_top" variant="strip" className="w-full" limit={1} />
       </div>
 
       <header className="sticky top-0 z-[100] bg-white border-b shadow-sm h-20">
         <div className="container mx-auto h-full flex items-center justify-between">
-          {/* Left: Logo */}
+
           <Link href="/" className="flex items-center shrink-0">
             <img
               src={branding?.logoUrl || '/assets/branding/logo-cropped.png'}
@@ -80,13 +80,13 @@ function HeaderComponent() {
             />
           </Link>
 
-          {/* Center: Desktop Navigation */}
+
           <nav className="hidden lg:flex items-center gap-6 flex-1 justify-center text-sm">
             <Link href="/" className="transition-colors hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
               {t('home', 'common')}
             </Link>
 
-            {/* Products Dropdown - Opens on Hover */}
+
             <div
               className="relative group"
               onMouseEnter={() => setProductDropdownOpen(true)}
@@ -103,7 +103,7 @@ function HeaderComponent() {
                 <ChevronDown className="w-4 h-4" />
               </button>
 
-              {/* Dropdown Content */}
+
               <div
                 role="menu"
                 className={`absolute left-1/2 -translate-x-1/2 top-full mt-0 w-56 bg-white border border-gray-200 rounded-lg shadow-lg z-50 transition-opacity duration-200 ${
@@ -147,7 +147,7 @@ function HeaderComponent() {
             )}
           </nav>
 
-          {/* Right: Search, Cart, User, Language, Mobile Menu */}
+
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="hidden lg:block">
               <SearchDropdown inputId="desktop-site-search" />
@@ -252,7 +252,7 @@ function HeaderComponent() {
               </Button>
             )}
 
-            {/* Mobile Hamburger Menu */}
+
             <button
               className="inline-flex h-11 w-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 lg:hidden"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -265,7 +265,7 @@ function HeaderComponent() {
         </div>
       </header>
 
-      {/* Mobile Menu Drawer */}
+
       {mobileMenuOpen && (
         <div className="sticky top-20 z-[90] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain lg:hidden bg-white border-b shadow-md">
           <div className="container mx-auto py-4">
@@ -281,7 +281,7 @@ function HeaderComponent() {
                 {t('home', 'common')}
               </Link>
 
-              {/* Mobile Products Dropdown */}
+
               <div>
                 <button
                   onClick={() => setMobileProductsOpen(!mobileProductsOpen)}

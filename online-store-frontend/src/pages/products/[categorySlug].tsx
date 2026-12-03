@@ -38,7 +38,7 @@ export default function CategoryProductsPage() {
   }, [loadNamespace]);
 
   useEffect(() => {
-    // Find category by slug from context
+
     if (categorySlug && typeof categorySlug === 'string' && categories.length > 0) {
       const found = findCategoryBySlug(categories, categorySlug);
       if (found) {
@@ -122,7 +122,7 @@ export default function CategoryProductsPage() {
         <h1 className="text-3xl font-bold">{translatedCategoryName}</h1>
       </div>
 
-      {/* Category Top Banner */}
+
       <div className="mb-8">
         <BannerSlot slot="category_top" variant="strip" limit={1} />
       </div>

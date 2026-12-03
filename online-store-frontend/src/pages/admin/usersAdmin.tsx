@@ -63,7 +63,7 @@ function UsersAdminContent() {
   const [viewDeletedTab, setViewDeletedTab] = useState(false);
   const itemsPerPage = 10;
 
-  // Fetch users
+
   useEffect(() => {
     if (viewDeletedTab) {
       fetchDeletedUsers();
@@ -118,7 +118,7 @@ function UsersAdminContent() {
   };
 
   const handleOpenEditDialog = (user: User) => {
-    // Navigate to edit page instead of opening modal
+
     router.push(`/admin/editUser/${user._id}`);
   };
 
@@ -139,7 +139,7 @@ function UsersAdminContent() {
       toast.success(t('user_deleted_success'));
       setDeleteConfirmUser(null);
       
-      // Refresh users list
+
       if (viewDeletedTab) {
         fetchDeletedUsers();
       } else {
@@ -208,7 +208,7 @@ function UsersAdminContent() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Header */}
+
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold text-gray-900">{t('users')}</h1>
         <div className="flex gap-2 items-center">
@@ -224,7 +224,7 @@ function UsersAdminContent() {
         </div>
       </div>
 
-      {/* Tabs */}
+
       <div className="flex gap-2 border-b">
         <button
           onClick={() => {
@@ -248,7 +248,7 @@ function UsersAdminContent() {
         </button>
       </div>
 
-      {/* Search & Filter */}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="relative">
           <Search className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
@@ -276,7 +276,7 @@ function UsersAdminContent() {
         )}
       </div>
 
-      {/* Users Table */}
+
       <div className="bg-white rounded-lg border overflow-hidden">
         {isLoading ? (
         <div className="p-8 text-center text-gray-500">{t('loading')}</div>
@@ -407,7 +407,7 @@ function UsersAdminContent() {
         )}
       </div>
 
-      {/* Pagination */}
+
       {displayedUsers.length > 0 && (
         <Pagination
           currentPage={viewDeletedTab ? deletedCurrentPage : currentPage}
@@ -430,7 +430,7 @@ function UsersAdminContent() {
         />
       )}
 
-      {/* Soft Delete Confirmation Dialog */}
+
       <Dialog open={!!deleteConfirmUser} onOpenChange={() => setDeleteConfirmUser(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -467,7 +467,7 @@ function UsersAdminContent() {
         </DialogContent>
       </Dialog>
 
-      {/* Hard Delete Confirmation Dialog */}
+
       <Dialog open={!!hardDeleteConfirmUser} onOpenChange={() => setHardDeleteConfirmUser(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

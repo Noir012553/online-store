@@ -129,7 +129,7 @@ const validateMultiLanguage = (banner: BannerFormState, hasCTA: boolean): string
   const isHeroSlot = banner.slot === 'homepage_hero';
   const completeLanguages = getCompleteLanguages(banner, hasCTA && isHeroSlot);
 
-  // Flexible validation: require at least ONE complete language
+  // Chỉ cần có ít nhất một ngôn ngữ được điền đầy đủ.
   if (completeLanguages.length === 0) {
     if (isHeroSlot && hasCTA) {
       return 'banner_error_lang_at_least_one_complete_cta';
@@ -268,7 +268,7 @@ function BannerEditPageContent() {
     let imageUrl = '';
     let imageAsset: Record<string, unknown> | null = null;
 
-    // Handle image upload to R2 if a new image file is provided
+
     if (imageFile) {
       try {
         setIsSubmitting(true);
@@ -278,7 +278,7 @@ function BannerEditPageContent() {
           return;
         }
 
-        // Validate the uploaded image
+
         const isValid = validateUploadedAsset(uploadResult);
         if (!isValid) {
           setIsSubmitting(false);

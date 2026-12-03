@@ -118,7 +118,7 @@ export default function OrderSuccess() {
       try {
         setNewOrder(JSON.parse(storedOrder));
       } catch (error) {
-        // Error parsing stored order
+
       }
     }
   }, []);
@@ -149,7 +149,7 @@ export default function OrderSuccess() {
         ]}
       />
 
-      {/* Success Header */}
+
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
@@ -165,9 +165,9 @@ export default function OrderSuccess() {
           </p>
         </div>
 
-        {/* Statistics Cards */}
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          {/* Total Orders */}
+
           <div className="bg-white rounded-lg border shadow-sm p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-gray-600 text-sm font-medium">{t('stats_total_orders', 'order-success')}</span>
@@ -177,7 +177,7 @@ export default function OrderSuccess() {
             <p className="text-xs text-gray-500 mt-1">{t('stats_orders_label', 'order-success')}</p>
           </div>
 
-          {/* Total Spent */}
+
           <div className="bg-white rounded-lg border shadow-sm p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-gray-600 text-sm font-medium">{t('stats_total_spent', 'order-success')}</span>
@@ -191,7 +191,7 @@ export default function OrderSuccess() {
             <p className="text-xs text-gray-500 mt-1">{t('stats_all_orders_label', 'order-success')}</p>
           </div>
 
-          {/* Delivered Orders */}
+
           <div className="bg-white rounded-lg border shadow-sm p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-gray-600 text-sm font-medium">{t('stats_delivered', 'order-success')}</span>
@@ -201,7 +201,7 @@ export default function OrderSuccess() {
             <p className="text-xs text-gray-500 mt-1">{t('stats_orders_label', 'order-success')}</p>
           </div>
 
-          {/* Pending Orders */}
+
           <div className="bg-white rounded-lg border shadow-sm p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-gray-600 text-sm font-medium">{t('stats_pending', 'order-success')}</span>
@@ -212,7 +212,7 @@ export default function OrderSuccess() {
           </div>
         </div>
 
-        {/* New Order Details */}
+
         {newOrder && (
           <div className="bg-linear-to-r from-green-50 to-blue-50 rounded-lg border border-green-200 p-6 mb-8">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('new_order_title', 'order-success')}</h2>
@@ -242,7 +242,7 @@ export default function OrderSuccess() {
               </div>
             </div>
 
-            {/* Order Items Summary */}
+
             <div className="mt-4 pt-4 border-t border-gray-200">
               <p className="text-sm font-medium text-gray-900 mb-3">{t('new_order_items_title', 'order-success')} ({newOrder.orderItems.length})</p>
               <div className="space-y-2">
@@ -261,7 +261,7 @@ export default function OrderSuccess() {
           </div>
         )}
 
-        {/* Recent Orders */}
+
         <div className="bg-white rounded-lg border shadow-sm p-6 mb-8">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('recent_orders_title', 'order-success')}</h2>
 
@@ -298,7 +298,7 @@ export default function OrderSuccess() {
           )}
         </div>
 
-        {/* Action Buttons */}
+
         <div className="flex gap-3 flex-col sm:flex-row mb-8">
           <Button
             onClick={() => router.push('/my-orders')}
@@ -315,7 +315,7 @@ export default function OrderSuccess() {
           </Button>
         </div>
 
-        {/* Next Steps */}
+
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
           <h3 className="font-semibold text-blue-900 mb-3">{t('next_steps_title', 'order-success')}</h3>
           <ul className="space-y-2 text-blue-800 text-sm">

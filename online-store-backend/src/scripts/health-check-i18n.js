@@ -1,7 +1,7 @@
 /**
- * Phase 4 Task #11c: Health check & monitoring for i18n
- * Monitors: error rates, cache hit rates, API latency
- * Usage: node scripts/health-check-i18n.js
+ * Phase 4 Task #11c: Kiểm tra sức khỏe và giám sát i18n.
+ * Theo dõi tỷ lệ lỗi, tỷ lệ cache hit và độ trễ API.
+ * Cách chạy: node scripts/health-check-i18n.js
  */
 
 const mongoose = require('mongoose');
@@ -18,7 +18,7 @@ async function checkHealth() {
 
     await mongoose.connect(process.env.MONGO_URI);
 
-    // Check 1: Old schema (LiveTranslationCache)
+    // Kiểm tra 1: Schema cũ (LiveTranslationCache).
     console.log(`${CLI_SYMBOLS.chart} OLD SCHEMA: LiveTranslationCache`);
     const oldTotal = await LiveTranslationCache.countDocuments();
     const oldByLang = await LiveTranslationCache.aggregate([
@@ -33,7 +33,7 @@ async function checkHealth() {
     console.log(`  Error rate: ${oldErrorRate}%`);
     console.log('');
 
-    // Check 2: New schema - ProductCatalog
+    // Kiểm tra 2: Schema mới - ProductCatalog.
     console.log(`${CLI_SYMBOLS.chart} NEW SCHEMA: ProductCatalogTranslationCache`);
     const newProdTotal = await ProductCatalogTranslationCache.countDocuments();
     const newProdByLang = await ProductCatalogTranslationCache.aggregate([
@@ -48,7 +48,7 @@ async function checkHealth() {
     console.log(`  Error rate: ${newProdErrorRate}%`);
     console.log('');
 
-    // Check 3: New schema - UserContent
+    // Kiểm tra 3: Schema mới - UserContent.
     console.log(`${CLI_SYMBOLS.chart} NEW SCHEMA: UserContentTranslationCache`);
     const newUserTotal = await UserContentTranslationCache.countDocuments();
     const newUserByLang = await UserContentTranslationCache.aggregate([
@@ -63,7 +63,7 @@ async function checkHealth() {
     console.log(`  Error rate: ${newUserErrorRate}%`);
     console.log('');
 
-    // Check 4: Alert thresholds
+    // Kiểm tra 4: Ngưỡng cảnh báo.
     console.log(`${CLI_SYMBOLS.warning}  ALERTS`);
     const alerts = [];
 
@@ -79,7 +79,7 @@ async function checkHealth() {
       alerts.push(`  ${CLI_SYMBOLS.error} HIGH ERROR RATE in UserContent: ${newUserErrorRate}% (threshold: 5%)`);
     }
 
-    // Cache hit rate heuristic: if new schema has decent coverage, old is not needed
+    // Nếu schema mới đã có đủ dữ liệu, có thể xem xét ngừng dùng schema cũ.
     const migrationProgress = newProdTotal > 0 ? ((newProdTotal / oldTotal) * 100).toFixed(2) : 0;
     if (migrationProgress < 70) {
       alerts.push(`  ${CLI_SYMBOLS.warning}  Migration incomplete: ${migrationProgress}% of data in new schema`);

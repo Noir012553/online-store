@@ -1,12 +1,7 @@
 /**
- * API Client - Kết nối frontend trực tiếp tới backend runtime
- * Quản lý tất cả API calls, xác thực, interceptors
- *
- * API origin production được suy ra từ hostname cửa hàng; preview dùng cấu hình override.
- *
- * Optimizations:
- * - Request deduplication: Nếu request đang pending, reuse result thay vì gửi lại
- * - AbortController: Cancel request khi component unmounts
+ * Client API kết nối frontend trực tiếp tới backend runtime, đồng thời tập trung xử lý xác thực và interceptors.
+ * Origin production được suy ra từ hostname cửa hàng; preview có thể ghi đè bằng cấu hình.
+ * Gộp request đang chờ để tránh gọi trùng và hỗ trợ hủy request khi component bị tháo.
  */
 
 import { getBackendOrigin, getApiBaseUrl } from '../config';
@@ -17,8 +12,8 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from './i18n/types';
 
 export { getBackendOrigin };
 
-// Get current language from localStorage (SSR-safe)
-// Must match key used in LanguageContext (laptopstore_lang)
+// Lấy ngôn ngữ hiện tại từ localStorage và an toàn khi render phía máy chủ.
+// Phải dùng cùng khóa với LanguageContext (laptopstore_lang).
 function getCurrentLang(): Locale {
   if (typeof window === 'undefined') return DEFAULT_LOCALE;
   try {
@@ -33,9 +28,8 @@ function getCurrentLang(): Locale {
 }
 
 /**
- * Wrapper để tự động thêm ?lang=currentLang vào dynamic data requests
- * Cơ chế: Intercept tất cả fetch calls tới /products, /categories, /orders
- * Tự động append ?lang=${getCurrentLang()} nếu chưa có
+ * Thêm `lang` vào request dữ liệu động để API trả nội dung theo ngôn ngữ hiện tại.
+ * Chỉ áp dụng cho endpoint hỗ trợ bản địa hóa và không ghi đè tham số `lang` có sẵn.
  */
 function buildLocalizedUrl(endpoint: string): string {
   const localizableEndpoints = [
@@ -121,15 +115,15 @@ const describeResponse = (data: unknown) => ({
 
 const isFeaturedProductsEndpoint = (endpoint: string) => endpoint.includes('/products/featured/list');
 
-// Custom fetch options type that includes timeout
+// Kiểu tùy chọn fetch mở rộng, có thêm timeout.
 interface FetchOptions extends RequestInit {
   timeout?: number;
-  skipCache?: boolean; // Option to skip deduplication for specific requests
-  skipAuthRecovery?: boolean; // Auth endpoints handle their own 401 response
-  skipErrorToast?: boolean; // Optional requests render their own error state
-  retry?: boolean; // Internal flag to prevent infinite retry loops
-  skipRetry?: boolean; // Skip automatic retry for expensive endpoints
-  adapter?: (data: any) => any; // Optional adapter to transform response data
+  skipCache?: boolean; // Bỏ gộp request cho những request được chỉ định.
+  skipAuthRecovery?: boolean; // Endpoint xác thực tự xử lý phản hồi 401.
+  skipErrorToast?: boolean; // Request tùy chọn tự hiển thị trạng thái lỗi.
+  retry?: boolean; // Cờ nội bộ ngăn vòng lặp thử lại vô hạn.
+  skipRetry?: boolean; // Bỏ thử lại tự động với endpoint tốn tài nguyên.
+  adapter?: (data: any) => any; // Adapter tùy chọn để chuyển đổi dữ liệu phản hồi.
 }
 
 interface ExportJobResponse {
@@ -140,19 +134,19 @@ interface ExportJobResponse {
   errorMessage?: string | null;
 }
 
-// Cache for pending requests - prevent duplicate API calls
-// Key: request signature (method + endpoint + body)
-// Value: Promise that resolves to response data
+// Lưu request đang chờ để tránh gọi API trùng lặp.
+// Khóa là chữ ký request (method + endpoint + body).
+// Giá trị là Promise trả về dữ liệu phản hồi.
 const pendingRequests = new Map<string, Promise<any>>();
 
-// Track request start times to invalidate old cache entries after timeout
+// Ghi thời điểm bắt đầu request để vô hiệu hóa cache cũ sau timeout.
 const requestTimestamps = new Map<string, number>();
-const REQUEST_CACHE_TTL = 5000; // 5 seconds - cache dedupe window
+const REQUEST_CACHE_TTL = 5000; // Cửa sổ gộp request kéo dài 5 giây.
 
-// Access tokens remain in memory instead of browser storage.
+
 let inMemoryAccessToken: string | null = null;
 
-// Flag to prevent multiple simultaneous refresh attempts
+
 let isHandlingUnauthorized = false;
 let isRefreshing = false;
 let refreshPromise: Promise<boolean | 'rate_limited'> | null = null;
@@ -226,7 +220,6 @@ const requestAuthRefresh = async () => {
   return authRefreshPromise;
 };
 
-// Create a signature for deduplication
 const createRequestSignature = (endpoint: string, options: FetchOptions): string => {
   const method = options.method || 'GET';
   const body = options.body ? String(options.body) : '';
@@ -235,27 +228,15 @@ const createRequestSignature = (endpoint: string, options: FetchOptions): string
 };
 
 /**
- * Get JWT token từ Memory (XSS Protection)
- *
- * Tại sao Memory thay vì localStorage?
- * - localStorage: Nếu dính XSS, hacker có thể JSON.parse() và lấy token
- * - Memory: Token chỉ ở RAM, F5 trang sẽ mất (nhưng refresh token ở httpOnly cookie sẽ lấy token mới)
- *
- * Flow:
- * 1. User login → token lưu vào inMemoryAccessToken (RAM)
- * 2. API call → lấy token từ inMemoryAccessToken
- * 3. Token hết hạn → auto-refresh token mới (từ refresh token httpOnly cookie)
- * 4. F5 trang → AuthContext lấy access token mới từ refresh token trong cookie HttpOnly
+ * Lấy JWT lưu trong bộ nhớ để hạn chế nguy cơ lộ token khi xảy ra XSS.
+ * Khi tải lại trang, access token trong bộ nhớ mất đi; AuthContext lấy token mới từ refresh token trong cookie httpOnly.
  */
 export const getAuthToken = () => {
   if (typeof window === 'undefined') return null;
   return inMemoryAccessToken || null;
 };
 
-/**
- * Export function để set token từ AuthContext
- * (Phải export để AuthContext có thể gọi)
- */
+/** AuthContext gọi hàm này để cập nhật access token trong bộ nhớ. */
 export const setInMemoryAccessToken = (token: string | null) => {
   inMemoryAccessToken = token;
   if (token) isHandlingUnauthorized = false;
@@ -265,26 +246,15 @@ export const clearInMemoryAccessToken = () => {
   inMemoryAccessToken = null;
 };
 
-/**
- * Clear the persisted 429 refresh cooldown (localStorage).
- * Called on logout/login so a stale cooldown from a previous session
- * cannot block the next login's token refresh.
- */
+
 export const clearPersistedRefreshBlockState = () => {
   refreshBlockedUntil = 0;
   clearPersistedRefreshBlock();
 };
 
 /**
- * Refresh access token bằng refresh token (stored in httpOnly cookie)
- * Called khi access token hết hạn (401 response)
- *
- * Flow:
- * 1. Nếu đang refresh, chờ promise hiện tại thay vì refresh lại
- * 2. Gọi /users/refresh endpoint (refresh token tự động gửi từ httpOnly cookie)
- * 3. Nếu thành công, cập nhật token trong memory để retry request cũ
- * 4. Return true để retry request cũ
- * 5. Nếu thất bại, logout ngay lập tức
+ * Làm mới access token từ refresh token trong cookie httpOnly sau phản hồi 401.
+ * Dùng chung Promise nếu thao tác refresh đang chạy; thành công cho phép thử lại request, thất bại sẽ đăng xuất.
  */
 const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
   if (typeof window === 'undefined' || isHandlingUnauthorized) return false;
@@ -320,7 +290,7 @@ const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
     try {
       // Gọi refresh endpoint (refresh token tự động gửi từ cookie nhờ credentials: 'include')
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(new Error('refresh_token_timeout')), 5000); // 5 second timeout
+      const timeoutId = setTimeout(() => controller.abort(new Error('refresh_token_timeout')), 5000);
 
       try {
         const response = await fetch(`${API_URL()}/users/refresh`, {
@@ -342,7 +312,7 @@ const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
         }
 
         if (!response.ok) {
-          // Refresh failed → logout
+
           handleUnauthorized();
           return false;
         }
@@ -356,7 +326,7 @@ const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
           return false;
         }
 
-        inMemoryAccessToken = newAccessToken; // Update memory token (if using in-memory storage)
+        inMemoryAccessToken = newAccessToken;
         clearPersistedRefreshBlock();
         return true;
       } finally {
@@ -374,10 +344,7 @@ const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
   return refreshPromise;
 };
 
-/**
- * Handle 401 Unauthorized responses
- * Clears auth state and redirects to login
- */
+
 const handleUnauthorized = () => {
   if (typeof window === 'undefined' || isHandlingUnauthorized) return;
 
@@ -394,16 +361,8 @@ const handleUnauthorized = () => {
 };
 
 
-/**
- * Generic API fetch wrapper with deduplication & AbortController
- * @param endpoint - API endpoint (e.g., /products, /users/login)
- * @param options - Fetch options (method, body, headers, etc., timeout, skipCache)
- *
- * Features:
- * - Request deduplication: Reuse pending requests (prevent 429 errors)
- * - AbortController: Cancel long-running requests on unmount
- * - Timeout: Auto-abort after specified time (default 15s)
- */
+
+/** Gửi request API, gộp GET đang chờ và hủy request theo signal do caller cung cấp. */
 export async function apiCall<T = any>(
   endpoint: string,
   options: FetchOptions = {}
@@ -425,7 +384,7 @@ export async function apiCall<T = any>(
     skipCache: Boolean(options.skipCache),
   });
 
-  // Build headers properly to handle all HeadersInit types
+
   const headers = new Headers();
   headers.set('Content-Type', 'application/json');
 
@@ -447,7 +406,7 @@ export async function apiCall<T = any>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  // Extract custom options
+
   const {
     timeout: customTimeout,
     skipCache = false,
@@ -458,9 +417,9 @@ export async function apiCall<T = any>(
     signal: externalSignal,
     ...fetchOptions
   } = options;
-  const timeout = customTimeout || 30000; // Increased from 15s to 30s to allow for slower operations
+  const timeout = customTimeout || 30000; // Tăng timeout lên 30 giây để các thao tác chậm hơn có đủ thời gian hoàn tất.
 
-  // Requests with caller-owned signals must keep their own cancellation lifecycle.
+  // Request dùng signal do caller quản lý phải giữ nguyên vòng đời hủy của caller.
   const isMutation = method !== 'GET';
 
   if (!isMutation && !skipCache && !externalSignal) {
@@ -468,12 +427,12 @@ export async function apiCall<T = any>(
     const now = Date.now();
     const lastRequestTime = requestTimestamps.get(signature) || 0;
 
-    // If request is already pending and within cache TTL, return existing promise
+
     if (pendingRequests.has(signature) && (now - lastRequestTime) < REQUEST_CACHE_TTL) {
       return pendingRequests.get(signature) as Promise<T>;
     }
 
-    // Create new pending request promise
+
     const requestPromise = executeRequest<T>(
       url,
       headers,
@@ -484,18 +443,18 @@ export async function apiCall<T = any>(
       requestId,
     )
       .finally(() => {
-        // Remove from cache when done
+
         pendingRequests.delete(signature);
         requestTimestamps.delete(signature);
       });
 
-    // Store in cache with timestamp
+
     pendingRequests.set(signature, requestPromise);
     requestTimestamps.set(signature, now);
     return requestPromise;
   }
 
-  // For mutations or skipped cache, execute directly
+
   return executeRequest<T>(
     url,
     headers,
@@ -710,9 +669,10 @@ export const providerCatalogAPI = {
 };
 
 /**
- * Execute the actual fetch request with timeout & error handling
- * Includes automatic token refresh on 401
+ * Thực thi fetch với timeout và xử lý lỗi.
+ * Tự làm mới token khi nhận phản hồi 401.
  */
+/** Thực thi fetch với timeout, xử lý lỗi và tự làm mới token khi nhận phản hồi 401. */
 async function executeRequest<T = any>(
   url: string,
   headers: Headers,
@@ -746,7 +706,7 @@ async function executeRequest<T = any>(
     const response = await fetch(url, {
       ...fetchOptions,
       headers,
-      credentials: 'include',  // Include cookies (refresh token in httpOnly cookie)
+      credentials: 'include',  // Gửi kèm cookie chứa refresh token httpOnly.
       signal: controller.signal,
     });
 
@@ -777,7 +737,7 @@ async function executeRequest<T = any>(
       });
     }
 
-    // Handle 401 Unauthorized (token expired or invalid)
+    // Xử lý phản hồi 401 khi token hết hạn hoặc không hợp lệ.
     if (response.status === 401 && !fetchOptions.skipAuthRecovery) {
       const errorCode = await response.clone().json()
         .then((data) => data?.code)
@@ -788,11 +748,11 @@ async function executeRequest<T = any>(
         throw new Error('error_session_expired');
       }
 
-      // Prevent infinite retry loops (check if this is already a retry)
+      // Ngăn vòng lặp thử lại bằng cách kiểm tra request đã được thử lại chưa.
       const isRetry = (fetchOptions as FetchOptions).retry;
 
       if (isRetry) {
-        // This is a retry request → token refresh failed → logout
+        // Nếu request thử lại vẫn thất bại sau khi làm mới token, đăng xuất người dùng.
         handleUnauthorized();
 
         if (!fetchOptions.skipErrorToast) {
@@ -807,7 +767,7 @@ async function executeRequest<T = any>(
         throw new Error('error_session_expired');
       }
 
-      // Try to refresh access token
+
       const refreshResult = await refreshAccessToken();
 
       if (refreshResult === 'rate_limited') {
@@ -823,7 +783,7 @@ async function executeRequest<T = any>(
       }
 
       if (!refreshResult) {
-        // Refresh failed → logout
+
         if (!fetchOptions.skipErrorToast) {
           handleApiError({
             status: 401,
@@ -836,8 +796,8 @@ async function executeRequest<T = any>(
         throw new Error('error_session_expired');
       }
 
-      // Refresh successful → retry the original request with updated token
-      // Update headers with new token
+
+
       const newToken = getAuthToken();
       if (newToken) {
         headers.set('Authorization', `Bearer ${newToken}`);
@@ -880,7 +840,7 @@ async function executeRequest<T = any>(
           ? errorData.errors.map((item: any) => item?.field).filter((field: unknown): field is string => typeof field === 'string')
           : undefined;
       } catch (parseError) {
-        // If response body is not JSON, use status code
+        // Nếu body phản hồi không phải JSON, dùng mã trạng thái HTTP.
         errorMessage = `http_error`;
       }
 
@@ -937,7 +897,7 @@ async function executeRequest<T = any>(
       });
     }
 
-    // Apply adapter if provided
+
     if (fetchOptions.adapter) {
       try {
         const adaptedData = fetchOptions.adapter(data);
@@ -956,7 +916,7 @@ async function executeRequest<T = any>(
           stack: adapterError instanceof Error ? adapterError.stack : undefined,
           payload: data,
         });
-        // Fallback to raw data if adapter fails
+        // Dùng dữ liệu gốc nếu adapter gặp lỗi.
         return data as T;
       }
     }
@@ -985,7 +945,7 @@ async function executeRequest<T = any>(
       throw error;
     }
 
-    // Check if error is an AbortError (either from our timeout or from browser/Next.js)
+    // Kiểm tra lỗi hủy request do timeout hoặc do trình duyệt/Next.js.
     const isAbortError = error && (
       (error as any).name === 'AbortError' ||
       (error as any).name === 'TimeoutError' ||
@@ -1058,7 +1018,7 @@ async function executeRequest<T = any>(
       throw new Error(networkError);
     }
 
-    // Show toast for other network errors
+    // Hiển thị toast cho các lỗi mạng khác.
     if (!fetchOptions.skipErrorToast && error instanceof Error && !error.message.includes('API Error')) {
       if (error.message.includes('Network')) {
         handleApiError({
@@ -1074,20 +1034,18 @@ async function executeRequest<T = any>(
   }
 }
 
-/**
- * Product API endpoints
- */
+
 export const productAPI = {
   /**
    * Lấy danh sách sản phẩm
    * @param page - Trang hiện tại
    * @param keyword - Từ khóa tìm kiếm
-   * @param category - Filter theo danh mục
-   * @param brand - Filter theo hãng
+   * @param category - Lọc theo danh mục
+   * @param brand - Lọc theo hãng
    * @param pageSize - Số sản phẩm trên một trang (mặc định: 9)
    * @param minPrice - Giá tối thiểu
    * @param maxPrice - Giá tối đa
-   * @param inStock - Filter theo trạng thái kho (true: còn hàng, false: hết hàng)
+   * @param inStock - Lọc theo trạng thái kho (true: còn hàng, false: hết hàng)
    * @param minDiscount - Giảm giá tối thiểu (%)
    * @param maxDiscount - Giảm giá tối đa (%)
    * @param lang - Locale hiện tại
@@ -1320,7 +1278,7 @@ export const productAPI = {
   },
 
   /**
-   * Tạo sản phẩm mới (Admin only)
+   * Tạo sản phẩm mới (chỉ dành cho quản trị viên)
    */
   createProduct: async (formData: FormData) => {
     const token = getAuthToken();
@@ -1331,7 +1289,7 @@ export const productAPI = {
       headers: {
         ...(token && { 'Authorization': `Bearer ${token}` }),
       },
-      body: formData, // FormData sẽ tự set Content-Type
+      body: formData, // FormData tự thiết lập Content-Type.
     });
 
     if (!response.ok) {
@@ -1344,7 +1302,7 @@ export const productAPI = {
   },
 
   /**
-   * Cập nhật sản phẩm (Admin only)
+   * Cập nhật sản phẩm (chỉ dành cho quản trị viên)
    */
   updateProduct: async (id: string, formData: FormData) => {
     const token = getAuthToken();
@@ -1367,7 +1325,7 @@ export const productAPI = {
   },
 
   /**
-   * Xóa sản phẩm (Admin only)
+   * Xóa sản phẩm (chỉ dành cho quản trị viên)
    */
   deleteProduct: async (id: string) => {
     return apiCall(`/products/${id}`, { method: 'DELETE', skipErrorToast: true });
@@ -1378,7 +1336,7 @@ export const productAPI = {
   },
 
   /**
-   * Lấy danh sách sản phẩm đã xóa (Admin only)
+   * Lấy danh sách sản phẩm đã xóa (chỉ dành cho quản trị viên)
    */
   getDeletedProducts: async (page = 1, pageSize = 9, lang?: Locale, keyword?: string) => {
     const params = new URLSearchParams();
@@ -1396,7 +1354,7 @@ export const productAPI = {
   },
 
   /**
-   * Khôi phục sản phẩm đã xóa (Admin only)
+   * Khôi phục sản phẩm đã xóa (chỉ dành cho quản trị viên)
    */
   restoreProduct: async (id: string) => {
     return apiCall(`/products/${id}/restore`, {
@@ -1407,10 +1365,9 @@ export const productAPI = {
   },
 
   /**
-   * Export products (JSON/CSV format)
    * @param format - 'json' hoặc 'csv'
-   * @param category - Filter theo danh mục (optional)
-   * @param brand - Filter theo hãng (optional)
+   * @param category - Lọc theo danh mục (không bắt buộc)
+   * @param brand - Lọc theo hãng (không bắt buộc)
    * @param limit - Giới hạn số sản phẩm (mặc định: 10000)
    */
   exportProducts: async (format: 'json' | 'csv' = 'json', category?: string, brand?: string, limit?: number, locale?: string) => {
@@ -1432,13 +1389,13 @@ export const productAPI = {
     });
 
     if (!response.ok) {
-      // Try to parse error message from response
+
       let errorMessage = 'product_export_failed';
       try {
         const errorData = await response.json();
         errorMessage = errorData.message || errorData.error || errorMessage;
       } catch (e) {
-        // If response is not JSON, use status text
+
         errorMessage = response.statusText || errorMessage;
       }
       throw new Error(errorMessage);
@@ -1709,9 +1666,7 @@ export const productTranslationAPI = {
   },
 };
 
-/**
- * User/Auth API endpoints
- */
+
 export const authAPI = {
   /**
    * Đăng nhập
@@ -1754,12 +1709,12 @@ export const authAPI = {
     try {
       return await apiCall('/users/logout', {
         method: 'POST',
-        skipCache: true, // Always send logout request (don't cache)
+        skipCache: true, // Luôn gửi request đăng xuất và không dùng cache.
         skipAuthRecovery: true,
       });
     } catch (error) {
-      // If logout fails, still clear local auth state on client
-      // This prevents security issues where client remains authenticated
+      // Vẫn xóa trạng thái xác thực phía client nếu request đăng xuất thất bại.
+      // Việc này ngăn client tiếp tục giữ trạng thái đã xác thực.
       throw error;
     }
   },
@@ -1806,9 +1761,7 @@ export const authAPI = {
 };
 
 
-/**
- * Category API endpoints
- */
+
 export const categoryAPI = {
   /**
    * Lấy danh sách danh mục
@@ -1846,9 +1799,7 @@ export const categoryAPI = {
 
 };
 
-/**
- * Brand API endpoints
- */
+
 export const brandAPI = {
   /**
    * Lấy danh sách thương hiệu
@@ -1872,9 +1823,7 @@ export const brandAPI = {
   },
 };
 
-/**
- * Coupon API endpoints
- */
+
 export interface CouponData {
   code: string;
   description?: string;
@@ -2052,9 +2001,7 @@ export const couponAPI = {
   },
 };
 
-/**
- * Banner API endpoints
- */
+
 export const bannerAPI = {
   getBanners: async (slot?: string, activeOnly = true, pageNumber = 1, pageSize = 10, lang?: Locale, requestOptions?: Pick<FetchOptions, 'skipErrorToast'>) => {
     const params = new URLSearchParams();
@@ -2138,9 +2085,7 @@ export const bannerAPI = {
   },
 };
 
-/**
- * Review API endpoints
- */
+
 export const reviewAPI = {
   /**
    * Lấy reviews của sản phẩm
@@ -2182,9 +2127,7 @@ export const reviewAPI = {
   },
 };
 
-/**
- * Order API endpoints
- */
+
 export const orderAPI = {
   getSummary: async (
     data: CheckoutSummaryRequest,
@@ -2202,7 +2145,7 @@ export const orderAPI = {
 
 
   /**
-   * Lấy tất cả đơn hàng (Admin only)
+   * Lấy tất cả đơn hàng (chỉ dành cho quản trị viên)
    */
   getAllOrders: async (
     pageNumber?: number,
@@ -2225,7 +2168,7 @@ export const orderAPI = {
   },
 
   /**
-   * Lấy danh sách đơn hàng đã xóa (Admin only)
+   * Lấy danh sách đơn hàng đã xóa (chỉ dành cho quản trị viên)
    */
   getDeletedOrders: async (
     pageNumber?: number,
@@ -2293,7 +2236,7 @@ export const orderAPI = {
   },
 
   /**
-   * Khôi phục đơn hàng đã xóa (Admin only)
+   * Khôi phục đơn hàng đã xóa (chỉ dành cho quản trị viên)
    */
   deleteOrder: async (id: string) => {
     return apiCall(`/orders/${id}`, { method: 'DELETE', skipErrorToast: true });
@@ -2344,9 +2287,7 @@ export const orderAPI = {
   },
 };
 
-/**
- * Customer API endpoints
- */
+
 
 export interface CustomerData {
   name?: string;
@@ -2361,7 +2302,7 @@ export interface CustomerData {
 
 export const customerAPI = {
   /**
-   * Lấy danh sách khách hàng (Admin only)
+   * Lấy danh sách khách hàng (chỉ dành cho quản trị viên)
    */
   getCustomers: async (pageNumber?: number, pageSize = 10, keyword?: string, locale?: string) => {
     const params = new URLSearchParams();
@@ -2373,7 +2314,7 @@ export const customerAPI = {
   },
 
   /**
-   * Lấy danh sách khách hàng đã xóa (Admin only)
+   * Lấy danh sách khách hàng đã xóa (chỉ dành cho quản trị viên)
    */
   getDeletedCustomers: async (pageNumber?: number, locale?: string, pageSize = 10, keyword?: string) => {
     const params = new URLSearchParams();
@@ -2395,7 +2336,7 @@ export const customerAPI = {
   },
 
   /**
-   * Tạo khách hàng mới (Admin only)
+   * Tạo khách hàng mới (chỉ dành cho quản trị viên)
    */
   createCustomer: async (data: CustomerData) => {
     return apiCall('/customers', {
@@ -2406,7 +2347,7 @@ export const customerAPI = {
   },
 
   /**
-   * Cập nhật khách hàng (Admin only)
+   * Cập nhật khách hàng (chỉ dành cho quản trị viên)
    */
   updateCustomer: async (id: string, data: CustomerData) => {
     return apiCall(`/customers/${id}`, {
@@ -2417,7 +2358,7 @@ export const customerAPI = {
   },
 
   /**
-   * Xóa khách hàng (Admin only)
+   * Xóa khách hàng (chỉ dành cho quản trị viên)
    */
   deleteCustomer: async (id: string) => {
     return apiCall(`/customers/${id}`, {
@@ -2427,14 +2368,14 @@ export const customerAPI = {
   },
 
   /**
-   * Khôi phục khách hàng đã xóa (Admin only)
+   * Khôi phục khách hàng đã xóa (chỉ dành cho quản trị viên)
    */
   restoreCustomer: async (id: string) => {
     return apiCall(`/customers/${id}/restore`, { method: 'PUT', skipErrorToast: true });
   },
 
   /**
-   * Xóa cứng khách hàng (Admin only)
+   * Xóa cứng khách hàng (chỉ dành cho quản trị viên)
    */
   hardDeleteCustomer: async (id: string) => {
     return apiCall(`/customers/${id}/hard`, { method: 'DELETE', skipErrorToast: true });
@@ -2442,13 +2383,11 @@ export const customerAPI = {
 };
 
 /**
- * Analytics API endpoints - Optimized for dashboard
  * Sử dụng MongoDB aggregation pipeline để lấy dữ liệu nhanh
  */
 export const analyticsAPI = {
   /**
    * Lấy KPI stats dashboard
-   * Response: { totalProducts, inStockProducts, totalOrders, totalRevenue, totalCustomers }
    */
   getDashboardStats: async (currencyCode: string) => {
     const params = new URLSearchParams({ currencyCode });
@@ -2457,7 +2396,6 @@ export const analyticsAPI = {
 
   /**
    * Lấy doanh thu theo timeline
-   * @param period - 'day' | 'month' | 'quarter' | 'year'
    * @param days - Số ngày quay lại (mặc định 90)
    * @param startDate - Ngày bắt đầu (Date object hoặc ISO string)
    * @param endDate - Ngày kết thúc (Date object hoặc ISO string)
@@ -2737,7 +2675,6 @@ export const analyticsAPI = {
 
 
 /**
- * Shipping API endpoints
  * Quản lý vận chuyển, provider, location data từ GHN
  */
 export const shippingAPI = {
@@ -2809,7 +2746,6 @@ export const shippingAPI = {
 };
 
 /**
- * Shipment API endpoints
  * Quản lý tạo vận đơn, in nhãn, tracking
  */
 export const shipmentAPI = {
@@ -2870,9 +2806,7 @@ export const shipmentAPI = {
   },
 };
 
-/**
- * Location API endpoints
- */
+
 export const locationAPI = {
   /**
    * Lấy danh sách tất cả tỉnh/thành phố Việt Nam

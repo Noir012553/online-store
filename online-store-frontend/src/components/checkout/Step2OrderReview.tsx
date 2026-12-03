@@ -114,7 +114,7 @@ export function Step2OrderReview() {
 
   return (
     <div className="space-y-6">
-      {/* Customer Info Section */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <User className="w-6 h-6 text-blue-600" />
@@ -146,7 +146,7 @@ export function Step2OrderReview() {
         </div>
       </div>
 
-      {/* Shipping Address Section */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <MapPin className="w-6 h-6 text-green-600" />
@@ -181,7 +181,7 @@ export function Step2OrderReview() {
         </div>
       </div>
 
-      {/* Shipping Option Section */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <Truck className="w-6 h-6 text-purple-600" />
@@ -225,7 +225,7 @@ export function Step2OrderReview() {
         </div>
       </div>
 
-      {/* Coupon Section */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <TicketPercent className="w-6 h-6 text-red-600" />
@@ -286,7 +286,7 @@ export function Step2OrderReview() {
         )}
       </div>
 
-      {/* Order Items Section */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <ShoppingCart className="w-6 h-6 text-orange-600" />
@@ -316,7 +316,7 @@ export function Step2OrderReview() {
           ))}
         </div>
 
-        {/* Price Summary */}
+
         <div className="mt-6 pt-6 border-t border-gray-200 space-y-3">
           <div className="flex justify-between text-gray-700">
             <span>{t('items_total', 'checkout')}</span>
@@ -339,7 +339,7 @@ export function Step2OrderReview() {
         </div>
       </div>
 
-      {/* Action Buttons */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button

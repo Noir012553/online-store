@@ -27,7 +27,7 @@ export default function ResetPassword() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const redirectTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Cleanup redirect timer on unmount
+
   useEffect(() => {
     return () => {
       if (redirectTimerRef.current) {
@@ -36,7 +36,7 @@ export default function ResetPassword() {
     };
   }, []);
 
-  // Validate token exists
+
   useEffect(() => {
     if (router.isReady && !token) {
       toast.error(t('reset_password_invalid_token', 'login'));
@@ -88,7 +88,7 @@ export default function ResetPassword() {
       setIsSuccess(true);
       toast.success(t('reset_password_success_toast', 'login'));
 
-      // Redirect to login after 2 seconds
+
       if (redirectTimerRef.current) {
         clearTimeout(redirectTimerRef.current);
       }

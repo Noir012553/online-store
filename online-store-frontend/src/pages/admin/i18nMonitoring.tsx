@@ -70,14 +70,14 @@ const I18nMonitoringContent = () => {
   const [health, setHealth] = useState<SystemHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [refreshInterval, setRefreshInterval] = useState(10000); // 10 seconds
+  const [refreshInterval, setRefreshInterval] = useState(10000);
   const [message, setMessage] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
   } | null>(null);
 
   const [metricsHistory, setMetricsHistory] = useState<HealthMetrics[]>([]);
-  const [selectedTimeRange, setSelectedTimeRange] = useState('1h'); // 1h, 6h, 24h
+  const [selectedTimeRange, setSelectedTimeRange] = useState('1h');
 
   const API_BASE = getApiBaseUrl();
   const fetchRequestIdRef = useRef(0);
@@ -104,7 +104,7 @@ const I18nMonitoringContent = () => {
       if (requestId !== fetchRequestIdRef.current) return;
       setHealth(data);
 
-      // Keep last 20 metrics for chart
+
       setMetricsHistory(prev => {
         const updated = [...prev, data.metrics];
         return updated.slice(-20);
@@ -227,7 +227,7 @@ const I18nMonitoringContent = () => {
         </div>
       )}
 
-      {/* System Status Card */}
+
       <div className={styles.monitoringStatusCard} style={{ borderLeftColor: statusColor[health.status] }}>
         <div className={styles.monitoringStatusHeader}>
           <div className={styles.monitoringStatusInfo}>
@@ -249,9 +249,9 @@ const I18nMonitoringContent = () => {
         </div>
       </div>
 
-      {/* Key Metrics Grid */}
+
       <div className={styles.monitoringMetricsGrid}>
-        {/* Error Rate */}
+
         <div className={styles.monitoringMetricCard}>
           <div className={styles.monitoringMetricHeader}>
             <h3>{t('admin_monitoring_error_rate')}</h3>
@@ -281,7 +281,7 @@ const I18nMonitoringContent = () => {
           </div>
         </div>
 
-        {/* Cache Hit Rate */}
+
         <div className={styles.monitoringMetricCard}>
           <div className={styles.monitoringMetricHeader}>
             <h3>{t('admin_monitoring_cache_hit_rate')}</h3>
@@ -311,7 +311,7 @@ const I18nMonitoringContent = () => {
           </div>
         </div>
 
-        {/* API Latency */}
+
         <div className={styles.monitoringMetricCard}>
           <div className={styles.monitoringMetricHeader}>
             <h3>{t('admin_monitoring_api_latency')}</h3>
@@ -341,7 +341,7 @@ const I18nMonitoringContent = () => {
           </div>
         </div>
 
-        {/* Queue Length */}
+
         <div className={styles.monitoringMetricCard}>
           <div className={styles.monitoringMetricHeader}>
             <h3>{t('admin_monitoring_queue_length')}</h3>
@@ -367,7 +367,7 @@ const I18nMonitoringContent = () => {
           </div>
         </div>
 
-        {/* Database Latency */}
+
         <div className={styles.monitoringMetricCard}>
           <div className={styles.monitoringMetricHeader}>
             <h3>{t('admin_monitoring_db_latency')}</h3>
@@ -397,7 +397,7 @@ const I18nMonitoringContent = () => {
           </div>
         </div>
 
-        {/* Memory Usage */}
+
         <div className={styles.monitoringMetricCard}>
           <div className={styles.monitoringMetricHeader}>
             <h3>{t('admin_monitoring_memory_usage')}</h3>
@@ -424,7 +424,7 @@ const I18nMonitoringContent = () => {
         </div>
       </div>
 
-      {/* Request Statistics */}
+
       <div className={styles.monitoringStatsSection}>
         <h2>{t('admin_monitoring_request_stats')}</h2>
         <div className={styles.monitoringStatsGrid}>
@@ -446,7 +446,7 @@ const I18nMonitoringContent = () => {
         </div>
       </div>
 
-      {/* Language Metrics */}
+
       {Object.keys(health.languageMetrics).length > 0 && (
         <div className={styles.monitoringLanguageSection}>
           <h2>{t('admin_monitoring_language_metrics')}</h2>
@@ -479,7 +479,7 @@ const I18nMonitoringContent = () => {
         </div>
       )}
 
-      {/* Alerts */}
+
       {health.alerts.length > 0 && (
         <div className={styles.monitoringAlertsSection}>
           <h2>{t('admin_monitoring_alerts')}</h2>

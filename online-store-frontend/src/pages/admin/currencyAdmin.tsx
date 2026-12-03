@@ -94,7 +94,7 @@ export function CurrencyAdminContent() {
           </p>
         </div>
 
-        {/* Tabs */}
+
         <div className="border-b border-gray-200">
           <div className="flex flex-wrap gap-2 sm:gap-4">
             <button
@@ -120,7 +120,7 @@ export function CurrencyAdminContent() {
           </div>
         </div>
 
-        {/* Content */}
+
         <div className="space-y-6">
           {activeTab === 'currencies' && (
             <>

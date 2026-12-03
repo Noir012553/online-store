@@ -1,19 +1,16 @@
 const Language = require('../models/Language');
 
-// In-memory cache: active language codes with simple TTL
 let cachedLanguages = null;
 let cacheExpiry = null;
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes in milliseconds
+const CACHE_TTL = 5 * 60 * 1000;
 const CACHE_KEY = 'active_languages';
 
 class LanguageService {
   /**
-   * Get all active language codes from DB
-   * Uses in-memory cache (simple TTL) for performance
-   * @returns {Promise<string[]>} Array of language codes like ['vi', 'en', 'pt']
+   * Lấy mã của tất cả ngôn ngữ đang hoạt động trong cơ sở dữ liệu.
+   * @returns {Promise<string[]>} Danh sách mã ngôn ngữ, ví dụ ['vi', 'en', 'pt']
    */
   static async getActiveLanguageCodes({ maxTimeMS } = {}) {
-    // Check if cache is still valid
     if (cachedLanguages && cacheExpiry && Date.now() < cacheExpiry) {
       console.log('[LanguageService] Returning cached active languages:', cachedLanguages);
       return cachedLanguages;
@@ -30,21 +27,20 @@ class LanguageService {
       const codes = languages.map(lang => lang.code);
       console.log('[LanguageService] Fetched active languages from DB:', codes);
 
-      // Cache result with expiry
       cachedLanguages = codes;
       cacheExpiry = Date.now() + CACHE_TTL;
 
       return codes;
     } catch (error) {
       console.error('[LanguageService] Error fetching active languages:', error);
-      // Fallback to all 9 languages from config if DB fails
+      // Dùng danh sách ngôn ngữ từ cấu hình nếu không truy vấn được cơ sở dữ liệu.
       const { getActiveLangCodes } = require('../config/languageInventory');
       return getActiveLangCodes();
     }
   }
 
   /**
-   * Invalidate cache when language is added/removed/updated
+   * Xóa cache sau khi thêm, xóa hoặc cập nhật ngôn ngữ.
    */
   static invalidateCache() {
     cachedLanguages = null;
@@ -53,8 +49,8 @@ class LanguageService {
   }
 
   /**
-   * Check if a language code is supported (active in system)
-   * @param {string} langCode
+   * Kiểm tra mã ngôn ngữ có được hệ thống hỗ trợ và đang hoạt động hay không.
+   * @param {string} langCode - Mã ngôn ngữ cần kiểm tra.
    * @returns {Promise<boolean>}
    */
   static async isSupportedLanguage(langCode) {
@@ -64,8 +60,8 @@ class LanguageService {
   }
 
   /**
-   * Get language by code (with caching)
-   * @param {string} code
+   * Lấy ngôn ngữ theo mã.
+   * @param {string} code - Mã ngôn ngữ.
    * @returns {Promise<Object>}
    */
   static async getLanguageByCode(code) {

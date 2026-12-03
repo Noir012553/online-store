@@ -38,10 +38,8 @@ async function createGhnProvider() {
 
     const ShippingProvider = mongoose.model('ShippingProvider', ShippingProviderSchema);
 
-    // Delete existing if any
     await ShippingProvider.deleteOne({ code: 'ghn' });
 
-    // Create new
     const activeLangs = getActiveLangCodes();
 
     const ghnProvider = await ShippingProvider.create({
@@ -78,7 +76,6 @@ async function createGhnProvider() {
       ],
     });
 
-    // Verify it can be retrieved
     const retrieved = await ShippingProvider.findOne({ code: 'ghn', isDeleted: false, isActive: true }).select('+apiKey');
 
     await mongoose.connection.close();

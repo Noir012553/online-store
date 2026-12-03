@@ -1,6 +1,6 @@
 /**
- * Phase 4 Task #11: Backup LiveTranslationCache before dropping
- * Usage: node scripts/backup-livetranslationcache.js
+ * Phase 4 Task #11: Sao lưu LiveTranslationCache trước khi xóa.
+ * Cách chạy: node scripts/backup-livetranslationcache.js
  */
 
 const fs = require('fs');
@@ -43,7 +43,6 @@ async function backupCache() {
     console.log(`[Backup] ${CLI_SYMBOLS.success} Backup saved to: ${filepath}`);
     console.log(`[Backup] Size: ${fs.statSync(filepath).size} bytes`);
 
-    // Also save metadata
     const metadataPath = path.join(backupDir, timestampedFilename('backup.manifest'));
     const manifest = {
       lastBackup: new Date().toISOString(),

@@ -96,7 +96,7 @@ class ExchangeRateSchedulerService {
       } else if (externalApi === 'exchangerate-api') {
         rates = await this._fetchFromExchangeRateAPI();
       } else {
-        // Cập nhật từ tỷ giá mặc định (demo purposes)
+        // Dùng tỷ giá mặc định cho mục đích minh họa.
         rates = this._getDefaultRates();
       }
 
@@ -204,11 +204,10 @@ class ExchangeRateSchedulerService {
       throw new Error('Fixer.io API error: ' + data.error?.info);
     }
 
-    // Convert từ EUR base sang các tỷ giá cần
+    // Quy đổi tỷ giá lấy EUR làm đồng tiền cơ sở sang các cặp cần dùng.
     const rates = {};
     const eurRates = data.rates;
 
-    // EUR -> USD
     if (eurRates.USD) {
       rates.EUR_USD = eurRates.USD;
       rates.USD_EUR = 1 / eurRates.USD;
@@ -220,7 +219,6 @@ class ExchangeRateSchedulerService {
       rates.VND_EUR = 1 / eurRates.VND;
     }
 
-    // SEK rates
     if (eurRates.SEK) {
       rates.EUR_SEK = eurRates.SEK;
       rates.SEK_EUR = 1 / eurRates.SEK;
@@ -251,7 +249,6 @@ class ExchangeRateSchedulerService {
     const rates = {};
     const usdRates = data.conversion_rates;
 
-    // USD -> currencies
     if (usdRates.VND) {
       rates.USD_VND = usdRates.VND;
       rates.VND_USD = 1 / usdRates.VND;

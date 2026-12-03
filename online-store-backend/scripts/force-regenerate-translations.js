@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 
 /**
- * Force Regenerate Product Translations
- * 
- * Khi backend không hiển thị sản phẩm cho ngôn ngữ khác ngoài Tiếng Việt,
- * script này sẽ:
- * 1. Kiểm tra LiveTranslationCache (bộ dịch chứa raw translations)
- * 2. Gộp các bản ghi còn thiếu từ LiveTranslationCache → ProductCatalogTranslationCache
- * 3. Đảm bảo specTranslationSeeder chạy để aggregate mà không ghi đè cache hiện có
- * 
- * Cách dùng:
+ * Tạo lại bản dịch sản phẩm.
+ *
+ * Khi backend không hiển thị sản phẩm ở ngôn ngữ khác tiếng Việt, script sẽ:
+ * 1. Kiểm tra LiveTranslationCache (bộ nhớ đệm bản dịch thô)
+ * 2. Chuyển các bản ghi còn thiếu sang ProductCatalogTranslationCache
+ * 3. Chạy specTranslationSeeder để tổng hợp mà không ghi đè cache hiện có
+ *
+ * Cách chạy:
  * node scripts/force-regenerate-translations.js
  */
 

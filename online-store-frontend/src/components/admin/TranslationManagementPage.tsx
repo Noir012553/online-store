@@ -24,7 +24,7 @@ interface BulkTranslateResponse {
 }
 const NAMESPACES = ['common', 'checkout', 'products', 'admin'];
 
-// Language configuration - derived from SUPPORTED_LOCALES
+// Cấu hình ngôn ngữ được suy ra từ SUPPORTED_LOCALES.
 const LANGUAGE_CONFIG: Record<string, { labelKey: string; badgeKey: string }> = Object.fromEntries(
   SUPPORTED_LOCALES.map(lang => [
     lang,
@@ -56,7 +56,7 @@ export function TranslationManagementPage() {
 
   const API_BASE = getApiBaseUrl();
 
-  // Cleanup timers on unmount
+
   useEffect(() => {
     return () => {
       if (cacheStatTimerRef.current) {

@@ -45,7 +45,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
   const [categoryChoice, setCategoryChoice] = useState<"existing" | "new" | null>(null);
   const [newCategoryName, setNewCategoryName] = useState("");
 
-  // Fetch product for edit mode
+
   useEffect(() => {
     if (mode === 'edit' && productId) {
       const fetchProduct = async () => {
@@ -76,7 +76,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
       };
       fetchProduct();
     } else {
-      // Create mode
+
       originalTechnicalDescriptionRef.current = '';
       setProduct({
         name: "",
@@ -106,14 +106,14 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         return;
       }
 
-      // Validate price
+
       const numPrice = parseFloat(String(product.price));
       if (isNaN(numPrice) || numPrice <= 0) {
         toast.error(t('admin_price_invalid', 'admin'));
         return;
       }
 
-      // Validate category choice for create
+
       if (!product._id && !categoryChoice) {
         toast.error(t('error_fill_required', 'common'));
         return;
@@ -129,7 +129,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         return;
       }
 
-      // Validate countInStock
+
       let validCountInStock = 0;
       if (product.countInStock !== null && product.countInStock !== undefined) {
         const parsed = parseInt(String(product.countInStock), 10);
@@ -172,7 +172,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
       }
 
       if (product._id) {
-        // Update existing product
+
         const formData = new FormData();
         formData.append("name", product.name);
         formData.append("brand", product.brand);
@@ -200,7 +200,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         await productAPI.updateProduct(product._id, formData);
         toast.success(t('admin_toast_product_updated', 'admin'));
       } else {
-        // Create new product
+
         if (!imageUrl) {
           toast.error(t('invalid_image_error', 'common'));
           return;
@@ -260,7 +260,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+
       <div className="space-y-3 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
           <div className="shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-blue-100">
@@ -275,7 +275,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         </p>
       </div>
 
-      {/* Basic Info Section */}
+
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
           <Package className="w-4 h-4 text-blue-600" />
@@ -395,7 +395,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         </div>
       </div>
 
-      {/* Price & Stock Section */}
+
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
           <DollarSign className="w-4 h-4 text-blue-600" />
@@ -510,7 +510,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         </div>
       </div>
 
-      {/* Description Section */}
+
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-gray-700">{t('description', 'admin')}</h3>
         <div className="rounded-xl border border-blue-100 bg-white p-5 shadow-sm space-y-4">
@@ -758,7 +758,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         </div>
       </div>
 
-      {/* Image Section */}
+
       <div className="space-y-4">
         <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
           <Upload className="w-4 h-4 text-blue-600" />
@@ -850,7 +850,7 @@ export function ProductForm({ mode, productId, onSuccess, onCancel }: ProductFor
         </div>
       </div>
 
-      {/* Action Buttons */}
+
       <div className="flex flex-col gap-2 pt-6 sm:flex-row-reverse border-t border-slate-200">
         <Button
           onClick={handleSave}

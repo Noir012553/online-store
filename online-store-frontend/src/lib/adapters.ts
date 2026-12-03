@@ -16,14 +16,14 @@ const ASSET_REFERENCE_SCHEMA = z.object({
 }).passthrough();
 
 /**
- * Base Adapter class to handle data transformation and validation
+ * Lớp adapter cơ sở để chuyển đổi và xác thực dữ liệu.
  */
 export abstract class BaseAdapter<TInput, TOutput> {
   protected abstract schema: z.ZodType<TOutput>;
 
   /**
-   * Transforms and validates the input data
-   */
+ * Chuyển đổi và xác thực dữ liệu đầu vào.
+ */
   public transform(data: any): TOutput {
     try {
       const normalizedData = this.beforeParse(data);
@@ -37,22 +37,22 @@ export abstract class BaseAdapter<TInput, TOutput> {
   }
 
   /**
-   * Hook for pre-processing data before Zod validation
-   */
+ * Hook xử lý dữ liệu trước khi xác thực bằng Zod.
+ */
   protected beforeParse(data: any): any {
     return data;
   }
 
   /**
-   * Hook for post-processing data after Zod validation
-   */
+ * Hook xử lý dữ liệu sau khi xác thực bằng Zod.
+ */
   protected afterParse(data: TOutput): TOutput {
     return data;
   }
 
   /**
-   * Transforms an array of items
-   */
+ * Chuyển đổi một mảng phần tử.
+ */
   public transformArray(data: any[]): TOutput[] {
     if (!Array.isArray(data)) return [];
     return data.map(item => this.transform(item));
@@ -60,8 +60,8 @@ export abstract class BaseAdapter<TInput, TOutput> {
 }
 
 /**
- * Zod Schema for Product (Laptop)
- * This ensures the data matches the Laptop interface and provides defaults
+ * Schema Zod cho sản phẩm Laptop.
+ * Đảm bảo dữ liệu khớp với interface Laptop và cung cấp giá trị mặc định.
  */
 export const LaptopSchema = z.object({
   id: z.string().or(z.number()).transform(val => String(val)),
@@ -131,7 +131,7 @@ export const LaptopSchema = z.object({
 });
 
 /**
- * Product Adapter to normalize API response into Laptop interface
+ * Adapter chuẩn hóa phản hồi API theo interface Laptop.
  */
 export class ProductAdapter extends BaseAdapter<any, Laptop> {
   protected schema = LaptopSchema;
@@ -147,7 +147,7 @@ export class ProductAdapter extends BaseAdapter<any, Laptop> {
       normalized.name = normalized.name.trim();
     }
 
-    // Handle description
+
     if (normalized.description !== undefined && normalized.description !== null) {
       normalized.description = String(normalized.description);
     }
@@ -210,12 +210,12 @@ export class ProductAdapter extends BaseAdapter<any, Laptop> {
         ))
       : [];
 
-    // Handle specDisplay array
+
     if (!Array.isArray(normalized.specDisplay)) {
       normalized.specDisplay = [];
     }
 
-    // Preserve the category returned by the backend without inventing a value.
+    // Giữ nguyên danh mục backend trả về; không tự tạo giá trị thay thế khi thiếu dữ liệu.
     if (normalized.category && typeof normalized.category === 'object') {
       const categoryName = normalized.category.name
         || normalized.categoryName
@@ -241,7 +241,7 @@ export class ProductAdapter extends BaseAdapter<any, Laptop> {
       delete normalized.category;
     }
 
-    // Map backend field names
+
     if (normalized.numReviews !== undefined) {
       normalized.reviews = Number(normalized.numReviews);
     } else if (Array.isArray(normalized.reviews)) {
@@ -283,5 +283,5 @@ export class ProductAdapter extends BaseAdapter<any, Laptop> {
   }
 }
 
-// Singleton instances for easy use
+
 export const productAdapter = new ProductAdapter();

@@ -1,10 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
 
 interface UseStickyBannerScrollProps {
-  containerSelector: string; // selector for scroll container (banner confined within this)
-  minBannerTopDocument?: number; // min distance from top of page (in px) - banner won't go above this
-  headerHeight?: number; // header height in px (default: 80px for h-20)
-  maxBottomOffset?: number; // offset before footer
+  containerSelector: string;
+  minBannerTopDocument?: number;
+  headerHeight?: number;
+  maxBottomOffset?: number;
   isVisible?: boolean;
 }
 

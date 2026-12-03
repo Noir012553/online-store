@@ -21,11 +21,11 @@ import { formatTechnicalDescription, serializeTechnicalDescription } from "../..
 const INITIAL_TRANSLATION_LOCALE = SUPPORTED_LOCALES.find((code) => code !== DEFAULT_LOCALE) || DEFAULT_LOCALE;
 const RETRANSLATION_LOCALES = SUPPORTED_LOCALES.filter((code) => code !== DEFAULT_LOCALE);
 const RETRANSLATE_TIMEOUT_MS = 5 * 60_000;
-// The Next.js rewrite proxy gives up on a request after ~30s and answers with a
+
 // plain-text 5xx (no JSON body), which surfaced as "Không thể kiểm tra gói dịch."
-// A dry run validates every translated field against the source (~1.2s per
-// record), so a full 51-record file in one request took ~46s. Batches of 10 stay
-// around 14s worst case, and a batch that still times out is halved and retried.
+
+
+
 const ASSISTANT_BATCH_RECORDS_PER_CHUNK = 10;
 const ASSISTANT_BATCH_MIN_RECORDS_PER_CHUNK = 2;
 const ASSISTANT_BATCH_PRODUCTS_PER_EXPORT = 50;
@@ -42,7 +42,7 @@ const getLanguages = (t: (key: string, ns?: string) => string) =>
   SUPPORTED_LOCALES.filter((code) => code !== DEFAULT_LOCALE).map((code: Locale) => {
     const langKey = `language_${code}`;
     const langName = t(langKey, 'productsTranslations');
-    // Fallback to key if translation not found (shouldn't happen)
+
     return {
       code,
       name: langName && langName !== langKey ? langName : code.toUpperCase(),
@@ -109,7 +109,7 @@ export function ProductsTranslationsAdminContent() {
   const assistantBatchInputRef = useRef<HTMLInputElement>(null);
   const itemsPerPage = 10;
 
-  // Fetch products with app locale language (left side follows global language)
+  // Tải sản phẩm theo ngôn ngữ ứng dụng để phần dữ liệu gốc tuân theo ngôn ngữ chung của giao diện.
   useEffect(() => {
     const controller = new AbortController();
     const requestId = ++productsFetchRequestRef.current;
@@ -409,9 +409,9 @@ export function ProductsTranslationsAdminContent() {
         });
         const data = await response.json().catch(() => null);
         if (!response.ok || !data?.data) {
-          // A 5xx/504 with no JSON body comes from the Next.js -> backend
-          // rewrite timing out, not from the file. Retry the same records as
-          // smaller batches before reporting a failure.
+
+
+
           const isProxyFailure = !data && response.status >= 500;
           if (isProxyFailure && recordsChunk.length > ASSISTANT_BATCH_MIN_RECORDS_PER_CHUNK) {
             chunkSize = Math.max(ASSISTANT_BATCH_MIN_RECORDS_PER_CHUNK, Math.floor(recordsChunk.length / 2));
@@ -801,7 +801,7 @@ export function ProductsTranslationsAdminContent() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+
       <div className="space-y-2">
         <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
           <Globe className="w-8 h-8 text-blue-600" />
@@ -810,7 +810,7 @@ export function ProductsTranslationsAdminContent() {
         <p className="text-gray-600">{t('subtitle', 'productsTranslations')}</p>
       </div>
 
-      {/* Search */}
+
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -918,7 +918,7 @@ export function ProductsTranslationsAdminContent() {
         )}
       </section>
 
-      {/* Products List */}
+
       <div className="space-y-4">
         {isLoading ? (
           <div className="flex justify-center py-12">
@@ -1106,7 +1106,7 @@ export function ProductsTranslationsAdminContent() {
         </DialogContent>
       </Dialog>
 
-      {/* Pagination */}
+
       {totalPages > 1 && (
         <Pagination
           currentPage={currentPage}
@@ -1278,7 +1278,7 @@ function ProductTranslationCard({
 
   return (
     <div className="border border-gray-200 rounded-xl bg-white shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-      {/* Header */}
+
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-200 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-1 gap-4">
@@ -1296,7 +1296,7 @@ function ProductTranslationCard({
             </div>
           </div>
 
-          {/* Language Selector & Actions */}
+
           <div className="flex min-w-48 flex-col gap-3 sm:items-end">
             {isEditing && (
               <LanguageSelector
@@ -1337,7 +1337,7 @@ function ProductTranslationCard({
         </div>
       </div>
 
-      {/* Content */}
+
       {isEditing ? (
         <EditView
           product={product}
@@ -1510,7 +1510,7 @@ function EditView({
 
   return (
     <div className="divide-y divide-gray-200">
-      {/* Simple Fields */}
+
       <TranslationField
         label={t('product_name', 'productsTranslations')}
         sourceValue={product?.name || ''}
@@ -1616,7 +1616,7 @@ function EditView({
         </div>
       )}
 
-      {/* Specs */}
+
       {product?.specs && Object.keys(product.specs).length > 0 && (
         <div className="p-5 space-y-4">
           <h4 className="font-semibold text-gray-900">{t('product_specs', 'productsTranslations')}</h4>
@@ -1641,7 +1641,7 @@ function EditView({
         </div>
       )}
 
-      {/* Actions */}
+
       <div className="flex flex-col justify-end gap-3 bg-gray-50 p-5 sm:flex-row">
         <Button
           variant="outline"
@@ -1719,7 +1719,7 @@ function TranslationField({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {/* Source Language Version */}
+
         <div>
           <Label className="text-xs font-semibold text-gray-600">{sourceLanguage}</Label>
           <div className={`mt-1 p-3 bg-gray-100 rounded text-sm text-gray-900 ${isTextarea ? 'whitespace-pre-wrap' : ''}`}>
@@ -1727,7 +1727,7 @@ function TranslationField({
           </div>
         </div>
 
-        {/* Target Language Version */}
+
         <div>
           <Label className="text-xs font-semibold text-gray-600">{targetLanguage}</Label>
           {isTextarea ? (

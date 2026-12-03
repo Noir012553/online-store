@@ -11,7 +11,7 @@ interface Props {
   specLabels?: Record<string, string>;
 }
 
-/** Removes markup and leaked translation prompts from product descriptions. */
+
 const sanitizeDescription = (text: string): string => {
   if (!text) return "";
 

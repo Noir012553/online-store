@@ -2,7 +2,7 @@ import { DEFAULT_LOCALE } from './i18n/types';
 
 import type { Locale } from './i18n/types';
 
-// Data types for the laptop store
+
 
 export interface AssetReference {
   [key: string]: unknown;
@@ -107,19 +107,19 @@ export interface Review {
 }
 
 /**
- * Get translated value from object with locale keys (Rule #2: Dynamic Data Translations)
- * Handles both {vi: ..., en: ...} format and fallbacks
+ * Lấy giá trị đã dịch từ đối tượng chứa khóa locale (quy tắc 2: dịch dữ liệu động).
+ * Hỗ trợ định dạng {vi: ..., en: ...} và các giá trị dự phòng.
  */
 export const getTranslatedValue = (value: any, locale: string = DEFAULT_LOCALE, fallbackToAny: boolean = true): string => {
   if (!value) return '';
 
-  // If it's an object with locale-specific values
+
   if (typeof value === 'object' && value !== null) {
-    // Try exact locale match first
+
     if (value[locale]) {
       return String(value[locale]).trim();
     }
-    // Fallback to any available locale value
+
     if (fallbackToAny) {
       const firstValue = Object.values(value).find(v => v);
       if (firstValue) {
@@ -128,25 +128,22 @@ export const getTranslatedValue = (value: any, locale: string = DEFAULT_LOCALE, 
     }
   }
 
-  // Fallback to string conversion
+
   return String(value).trim();
 };
 
 /**
- * Get the category name returned by the API from a product object.
+ * Lấy tên danh mục do API trả về trong đối tượng sản phẩm.
  *
- * @param product - Product object with category info
- * @returns Category name
+ * @param product - Đối tượng sản phẩm chứa thông tin danh mục
  */
 export const getProductCategoryName = (product: any): string => {
   return getCategoryName(product?.category);
 };
 
 /**
- * Get the category name returned by the API.
+ * Lấy tên danh mục do API trả về.
  *
- * @param categoryValue - Category object or string
- * @returns The category name or an empty string when no category is present
  */
 export const getCategoryName = (categoryValue: any, locale?: string): string => {
   if (!categoryValue) return '';
@@ -159,39 +156,39 @@ export const getCategoryName = (categoryValue: any, locale?: string): string => 
 };
 
 /**
- * Get product name from value - supports both string and object (Rule #2: Dynamic Data Translations)
+ * Lấy tên sản phẩm từ chuỗi hoặc đối tượng có bản dịch theo locale.
  */
 export const getProductName = (productValue: any, locale?: string): string => {
   if (!productValue) return '';
 
   const lang = locale || DEFAULT_LOCALE;
 
-  // If it's an object with locale-specific names
+
   if (typeof productValue === 'object' && productValue !== null) {
-    // Handle product translations object (multilingual: { vi: "...", en: "..." })
+
     if (productValue[lang]) {
       const localizedValue = productValue[lang];
-      // If the localized value is still an object, recursively resolve it
+
       if (typeof localizedValue === 'object') {
         return String(localizedValue.name || localizedValue).trim();
       }
       return String(localizedValue).trim();
     }
-    // Handle product object with name property
+
     if (productValue.name) {
-      // If name is itself a multilingual object, resolve it recursively
+
       if (typeof productValue.name === 'object' && productValue.name !== null) {
-        // Try locale-specific first
+
         if (productValue.name[lang]) {
           return String(productValue.name[lang]).trim();
         }
-        // Fallback to first available value in the object
+
         const firstValue = Object.values(productValue.name).find(v => v);
         if (firstValue) {
           return String(firstValue).trim();
         }
       }
-      // Otherwise treat name as string
+
       const nameValue = productValue.name;
       if (typeof nameValue === 'string') {
         return nameValue.trim();
@@ -199,7 +196,7 @@ export const getProductName = (productValue: any, locale?: string): string => {
     }
   }
 
-  // Fallback to string conversion
+
   return String(productValue).trim();
 };
 

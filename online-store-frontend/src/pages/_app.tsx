@@ -37,12 +37,12 @@ const FloatingCart = dynamicImport(() => import("../components/FloatingCart").th
   ssr: false,
 });
 
-// Create QueryClient once
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 5 * 60 * 1000, // 5 minutes - Data considered fresh for 5 minutes
-      gcTime: 10 * 60 * 1000, // 10 minutes - Cached data kept in memory for 10 minutes
+      staleTime: 5 * 60 * 1000,
+      gcTime: 10 * 60 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,
       refetchOnReconnect: 'always',
@@ -62,8 +62,8 @@ type PageWithAdminMeta = AppProps['Component'] & {
   };
 };
 
-// Clear all cached query data (including admin data) when the user logs out,
-// so sensitive data does not linger in memory (gcTime up to 10 minutes).
+
+
 function useClearQueryCacheOnLogout() {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -101,7 +101,7 @@ function AppContent({ Component, pageProps }: AppContentProps) {
     router = null;
   }
 
-  // Update HTML lang attribute when locale changes
+  // Cập nhật thuộc tính lang của HTML khi locale thay đổi.
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -149,14 +149,14 @@ function AppContent({ Component, pageProps }: AppContentProps) {
     }
   }, [router, maintenanceChecked, isInitialized, isAdminRoute, maintenanceEnabled, isMaintenanceRoute, user?.role]);
 
-  // Track when router is ready
+
   useEffect(() => {
     if (router?.isReady) {
       setIsRouterReady(true);
     }
   }, [router?.isReady]);
 
-  // Smart Loading: Only show animation if navigation takes longer than 200ms
+  // Chỉ hiển thị hiệu ứng tải nếu điều hướng kéo dài hơn 200 ms để tránh nháy ở các lần chuyển trang nhanh.
   useEffect(() => {
     if (!isRouterReady) return;
 
@@ -224,20 +224,20 @@ function AppContent({ Component, pageProps }: AppContentProps) {
     };
   }, [isRouterReady, router]);
 
-  // Hide initial loading overlay as soon as app mounts (Hydration complete)
+
   useEffect(() => {
     setIsFirstLoad(false);
     setIsHydrated(true);
   }, []);
 
-  // Wait for critical translations (common namespace) to load
+  // Chờ namespace common tải xong để không hiển thị khóa dịch trong giao diện ban đầu.
   useEffect(() => {
     if (isHydrated && !isLoadingNamespace('common')) {
       setIsCriticalTranslationsReady(true);
     }
   }, [isHydrated, isLoadingNamespace]);
 
-  // Check if current page is admin page
+
   useEffect(() => {
     if (router?.isReady && router?.pathname) {
       setIsAdminPage(router.pathname.startsWith('/admin'));

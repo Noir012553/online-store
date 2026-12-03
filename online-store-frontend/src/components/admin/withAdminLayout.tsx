@@ -7,18 +7,9 @@ interface AdminPageOptions {
 }
 
 /**
- * Helper to add admin metadata to a page component
- * The _app.tsx will use this metadata to apply AdminLayout + ProtectedAdminPage
+ * Hàm gắn metadata quản trị cho component trang.
  *
- * Usage:
- * ```tsx
- * const DashboardContent = () => <div>...</div>;
  *
- * export default withAdminMeta(DashboardContent, {
- *   permission: 'admin',
- *   featureName: 'Dashboard'
- * });
- * ```
  */
 export function withAdminMeta<P extends object>(
   Component: React.ComponentType<P>,
@@ -33,7 +24,7 @@ export function withAdminMeta<P extends object>(
 }
 
 /**
- * @deprecated Use withAdminMeta instead. This is kept for backwards compatibility.
+ * @deprecated Dùng withAdminMeta thay thế; hàm này được giữ để tương thích ngược.
  */
 export function withAdminLayout<P extends object>(
   Component: React.ComponentType<P>,

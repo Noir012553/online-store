@@ -1,14 +1,11 @@
-/**
- * IndexedDB Service - Offline Translation Caching
- * Phase 3 Task #10: Offline support
- */
+
 
 const DB_NAME = 'laptopstore_i18n';
 const DB_VERSION = 1;
 const STORE_NAME = 'translations';
 
 interface StoredTranslation {
-  key: string; // Format: "lang_namespace" e.g., "en_common"
+  key: string;
   data: Record<string, string>;
   fallbackKeys?: string[];
   timestamp: number;

@@ -1,5 +1,5 @@
 /**
- * ExchangeRateService - Service quản lý tỷ giá quy đổi
+ * ExchangeRateService - Dịch vụ quản lý tỷ giá quy đổi
  * Chức năng:
  * 1. CRUD tỷ giá
  * 2. Tính toán quy đổi tiền tệ
@@ -22,18 +22,16 @@ class ExchangeRateService {
   /**
    * Tạo tỷ giá mới
    * @param {Object} data - { fromCode, toCode, rate, source }
-   * @returns {Object} ExchangeRate object
+   * @returns {Object} Đối tượng ExchangeRate
    */
   async createExchangeRate(data) {
-    // Validate: fromCode != toCode
     if (data.fromCode === data.toCode) {
       throw createExchangeRateError('EXCHANGE_RATE_CURRENCIES_MATCH');
     }
 
-    // Validate: cả hai mệnh giá phải tồn tại
+    // Cả hai mã tiền tệ phải tồn tại trước khi tạo tỷ giá.
     await this._validateCurrencies(data.fromCode, data.toCode);
 
-    // Kiểm tra tỷ giá này đã tồn tại chưa
     const existing = await ExchangeRate.findOne({
       fromCode: data.fromCode,
       toCode: data.toCode,
@@ -49,10 +47,9 @@ class ExchangeRateService {
     const exchangeRate = new ExchangeRate(data);
     await exchangeRate.save();
 
-    // Ghi lịch sử (init)
     await this._recordHistory(data.fromCode, data.toCode, null, data.rate, 'init', data.source);
 
-    // Clear cache
+
     this._clearCache();
 
     return exchangeRate;
@@ -75,7 +72,7 @@ class ExchangeRateService {
   /**
    * Lấy tỷ giá theo ID
    * @param {String} id - MongoDB ID
-   * @returns {Object} ExchangeRate object
+   * @returns {Object} Đối tượng ExchangeRate
    */
   async getExchangeRateById(id) {
     const rate = await ExchangeRate.findById(id);
@@ -89,11 +86,10 @@ class ExchangeRateService {
    * Lấy tỷ giá giữa hai mệnh giá
    * @param {String} fromCode - Mã tiền tệ nguồn
    * @param {String} toCode - Mã tiền tệ đích
-   * @returns {Object} ExchangeRate object
+   * @returns {Object} Đối tượng ExchangeRate
    */
   async getExchangeRate(fromCode, toCode) {
     if (fromCode === toCode) {
-      // Nếu là cùng mệnh giá, tỷ giá = 1
       return { fromCode, toCode, rate: 1 };
     }
 
@@ -114,7 +110,7 @@ class ExchangeRateService {
    * Cập nhật tỷ giá
    * @param {String} id - MongoDB ID
    * @param {Object} updates - Dữ liệu cập nhật
-   * @returns {Object} ExchangeRate object cập nhật
+   * @returns {Object} Đối tượng ExchangeRate cập nhật
    */
   async updateExchangeRate(id, updates) {
     const rate = await ExchangeRate.findById(id);
@@ -122,7 +118,6 @@ class ExchangeRateService {
       throw createExchangeRateError('EXCHANGE_RATE_NOT_FOUND');
     }
 
-    // Nếu cập nhật fromCode hoặc toCode, cần validate
     if (updates.fromCode || updates.toCode) {
       const fromCode = updates.fromCode || rate.fromCode;
       const toCode = updates.toCode || rate.toCode;
@@ -133,7 +128,6 @@ class ExchangeRateService {
 
       await this._validateCurrencies(fromCode, toCode);
 
-      // Kiểm tra tỷ giá mới này đã tồn tại chưa
       const existing = await ExchangeRate.findOne({
         _id: { $ne: id },
         fromCode,
@@ -145,12 +139,10 @@ class ExchangeRateService {
       }
     }
 
-    // Cập nhật rateUpdatedAt khi thay đổi rate
     const oldRate = rate.rate;
     if (updates.rate) {
       updates.rateUpdatedAt = new Date();
 
-      // Ghi lịch sử
       await this._recordHistory(
         rate.fromCode,
         rate.toCode,
@@ -164,7 +156,7 @@ class ExchangeRateService {
     Object.assign(rate, updates);
     await rate.save();
 
-    // Clear cache
+
     this._clearCache();
 
     return rate;
@@ -182,7 +174,7 @@ class ExchangeRateService {
 
     await ExchangeRate.findByIdAndDelete(id);
 
-    // Clear cache
+
     this._clearCache();
   }
 
@@ -200,7 +192,6 @@ class ExchangeRateService {
 
     await this._validateCurrencies(fromCode, toCode);
 
-    // Nếu cùng mệnh giá, không cần quy đổi
     if (fromCode.toUpperCase() === toCode.toUpperCase()) {
       return {
         amount,
@@ -242,7 +233,7 @@ class ExchangeRateService {
   }
 
   /**
-   * Validate hai mệnh giá tồn tại
+   * Xác thực sự tồn tại của hai mệnh giá.
    * @private
    */
   async _validateCurrencies(fromCode, toCode) {
@@ -273,7 +264,7 @@ class ExchangeRateService {
       toCode: toCode.toUpperCase(),
     };
 
-    // Filter theo ngày (mặc định 30 ngày gần nhất)
+    // Giới hạn lịch sử theo khoảng ngày; mặc định lấy 30 ngày gần nhất.
     const days = options.days || 30;
     const startDate = options.startDate || new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const endDate = options.endDate || new Date();
@@ -344,7 +335,7 @@ class ExchangeRateService {
   }
 
   /**
-   * Clear cache
+   * Xóa cache.
    * @private
    */
   _clearCache() {

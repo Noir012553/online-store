@@ -28,7 +28,6 @@ const { CLI_SYMBOLS } = require('../utils/cliSymbols');
     const total = Object.values(map).reduce((a, b) => a + b, 0);
     console.log(`\n  ${CLI_SYMBOLS.chartUp} TỔNG: ${total}`);
     
-    // Check if there's any data for non-default languages
     const { getDefaultLanguage } = require('../config/languageInventory');
     const defaultLang = getDefaultLanguage().code;
     const nonDefaultLangs = LANGS.filter(l => l !== defaultLang);

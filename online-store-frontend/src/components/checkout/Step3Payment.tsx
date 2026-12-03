@@ -42,13 +42,13 @@ export function Step3Payment() {
     return () => { cancelled = true; };
   }, []);
 
-  // Track idempotency keys for each payment method
+
   const codIdempotencyKeyRef = useRef<string | null>(null);
   const vnpayIdempotencyKeyRef = useRef<string | null>(null);
   const paypalIdempotencyKeyRef = useRef<string | null>(null);
   const vnpayTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Handle VNPay redirect timeout (fix for VNPay sandbox timer error)
+
   useEffect(() => {
     return () => {
       if (vnpayTimeoutRef.current) {
@@ -71,7 +71,7 @@ export function Step3Payment() {
 
   const createOrder = async (idempotencyKey: string) => {
     try {
-      // Send product IDs and quantities; the backend recalculates prices.
+
       const orderPayload = {
         cartItems: items.map((item) => {
           const productId = item.laptop.id || item.laptop._id;
@@ -323,16 +323,14 @@ export function Step3Payment() {
 
       sessionStorage.setItem('paymentInProgress', 'true');
 
-      // Add 500ms delay để đảm bảo sessionStorage được save
-      // Trước khi redirect (fix VNPAY sandbox timeout issue)
+      // Chờ 500 ms trước khi chuyển hướng để VNPAY sandbox kịp ghi sessionStorage.
       const redirectTimeout = setTimeout(() => {
         window.location.href = redirectUrl;
       }, 500);
 
-      // Timeout 30s - nếu VNPay không load (lỗi timer is not defined), fallback tới result page
+      // Nếu cổng VNPay không điều hướng trong 30 giây, chuyển tới trang kết quả để tránh checkout bị treo.
       vnpayTimeoutRef.current = setTimeout(() => {
         clearTimeout(redirectTimeout);
-        // Kiểm tra xem có vẫn còn trên trang này không
         if (typeof window !== 'undefined' && !window.location.href.includes('/return')) {
           toast.warning(t('vnpay_timeout_fallback', 'checkout'));
           router.push(`/return?method=vnpay&orderId=${orderId}&status=processing`);
@@ -351,7 +349,7 @@ export function Step3Payment() {
 
   return (
     <div className="space-y-6">
-      {/* Price Summary */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <Wallet className="w-6 h-6 text-blue-600" />
@@ -380,7 +378,7 @@ export function Step3Payment() {
         </div>
       </div>
 
-      {/* Payment Methods */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
           <CreditCard className="w-6 h-6 text-purple-600" />
@@ -392,7 +390,7 @@ export function Step3Payment() {
           {paymentMethodsError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{t('payment_methods_error', 'checkout')}</p>}
           {!paymentMethodsLoading && !paymentMethodsError && paymentMethods.length === 0 && <p role="status" className="text-sm text-gray-500">{t('payment_methods_empty', 'checkout')}</p>}
           {supportsCod && <>
-          {/* COD Option */}
+
           <button
             type="button"
             aria-pressed={selectedMethod === 'cod'}
@@ -469,7 +467,7 @@ export function Step3Payment() {
         </div>
       </div>
 
-      {/* Action Buttons */}
+
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-8">
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button

@@ -1,4 +1,4 @@
-// Re-export all from localeMetadata (single source of truth)
+
 import {
   type Locale,
   type LocaleMetadata,
@@ -17,12 +17,12 @@ export {
   INTL_LOCALES,
 };
 
-// Backend-driven SSOT: Namespace is any string
-// Backend controls all valid namespaces via JSON files
-// Frontend trusts Backend to validate at runtime
+// Namespace do backend quản lý và có thể là bất kỳ chuỗi nào.
+// Backend quyết định các namespace hợp lệ thông qua file JSON.
+// Frontend dựa vào backend để xác thực khi chạy.
 export type Namespace = string;
 
-// DEFAULT_LOCALE: Derived from LOCALE_METADATA order (first is default)
-// Can be overridden via NEXT_PUBLIC_DEFAULT_LOCALE env var
+// DEFAULT_LOCALE được suy ra theo thứ tự LOCALE_METADATA; phần tử đầu tiên là mặc định.
+// Có thể ghi đè bằng biến môi trường NEXT_PUBLIC_DEFAULT_LOCALE.
 const DEFAULT_FROM_METADATA = SUPPORTED_LOCALES[0];
 export const DEFAULT_LOCALE = (process.env.NEXT_PUBLIC_DEFAULT_LOCALE || DEFAULT_FROM_METADATA) as Locale;

@@ -11,7 +11,7 @@ export interface User {
   phone?: string;
   address?: string;
   profileImage?: string;
-  // Access tokens stay in memory; refresh tokens stay in an httpOnly cookie.
+  // Access token chỉ lưu trong bộ nhớ; refresh token nằm trong cookie httpOnly.
 }
 
 interface AuthContextType {
@@ -57,11 +57,12 @@ export const AuthProvider = ({
     const initializeAuth = async () => {
       const initializationVersion = authVersionRef.current;
 
-      // Shared-machine guard: if the previous tab/user logged in but did not log
-      // out, the refresh cookie would silently sign the next visitor back in as
-      // that account. sessionStorage dies with the tab, so its absence means a
-      // NEW browsing session on this device — refuse to auto-restore.
-      // (Login always sets the flag, so normal navigation / F5 keeps working.)
+
+
+
+
+      // Trên máy dùng chung, cookie refresh còn sót có thể đăng nhập nhầm tài khoản người dùng trước. sessionStorage mất khi đóng tab nên thiếu cờ phiên nghĩa là phiên duyệt mới và không được tự khôi phục đăng nhập.
+      // Đăng nhập sẽ đặt cờ này, vì vậy điều hướng thông thường và tải lại trang vẫn hoạt động.
       let hasLocalSessionFlag = false;
       let isGoogleOAuthCallback = false;
       try {
@@ -70,12 +71,12 @@ export const AuthProvider = ({
           && sessionStorage.getItem("google_oauth_pending") === "1";
         if (isGoogleOAuthCallback) sessionStorage.removeItem("google_oauth_pending");
       } catch {
-        // sessionStorage unavailable — fail closed (safer on shared machines)
+        // Nếu sessionStorage không khả dụng, từ chối khôi phục phiên để an toàn trên máy dùng chung.
         hasLocalSessionFlag = false;
         isGoogleOAuthCallback = false;
       }
       if (!hasLocalSessionFlag && !isGoogleOAuthCallback) {
-        await authAPI.logout().catch(() => {}); // revoke the orphaned cookie server-side
+        await authAPI.logout().catch(() => {}); // Thu hồi cookie phiên còn sót ở phía máy chủ.
         clearInMemoryAccessToken();
         setUser(null);
         setIsInitialized(true);
@@ -83,9 +84,10 @@ export const AuthProvider = ({
       }
 
       try {
-        // Hard deadline: if refresh/getMe hang (e.g. Atlas connection stalls),
-        // fail closed as signed-out instead of leaving the app stuck on
-        // "Loading…" forever. getMe gets the remaining budget after refresh.
+
+
+
+        // Đặt thời hạn cứng để tránh kẹt ở màn hình tải nếu refresh/getMe bị treo; getMe chỉ dùng phần thời gian còn lại sau refresh.
         const withDeadline = <T,>(p: Promise<T>, ms: number): Promise<T> =>
           Promise.race([
             p,
@@ -143,14 +145,14 @@ export const AuthProvider = ({
       const accessToken = response.accessToken || response.token;
 
       authVersionRef.current += 1;
-      // Mark this browsing session as active (dies with the tab). Without it,
-      // the next visitor on a shared machine would be silently signed in as
-      // this account via the leftover refresh cookie.
+
+
+
       try { sessionStorage.setItem("auth_session_active", "1"); } catch {}
-      // Start the new session with a clean refresh cooldown (in case a stale
-      // 429 block survived in localStorage from before).
+
+
       clearPersistedRefreshBlockState();
-      // Store access token in Memory (RAM) - XSS Protection
+      // Giữ access token trong bộ nhớ thay vì storage phía trình duyệt để hạn chế rủi ro khi xảy ra XSS.
       setInMemoryAccessToken(accessToken);
 
       const userData: User = {
@@ -219,7 +221,7 @@ export const AuthProvider = ({
       authVersionRef.current += 1;
       try { sessionStorage.setItem("auth_session_active", "1"); } catch {}
       clearPersistedRefreshBlockState();
-      // Store access token in Memory (RAM) - XSS Protection
+      // Giữ access token trong bộ nhớ thay vì storage phía trình duyệt để hạn chế rủi ro khi xảy ra XSS.
       setInMemoryAccessToken(accessToken);
 
       const userData: User = {
@@ -242,15 +244,8 @@ export const AuthProvider = ({
   };
 
   /**
-   * SECURE Logout Flow:
-   * 1. Call backend API to invalidate refresh token (removes httpOnly cookie)
-   * 2. Clear access token from Memory (RAM)
-   * 3. Clear user state
-   * 4. Emit logout event for other contexts (CartContext, etc)
-   *
-   * IMPORTANT: Always clear local state even if API call fails
-   * This prevents security issues where client remains authenticated if API fails
-   */
+ * Luồng đăng xuất an toàn: gọi backend để vô hiệu hóa refresh token, xóa access token và trạng thái người dùng, rồi phát sự kiện đăng xuất cho các context liên quan. Luôn xóa trạng thái phía client kể cả khi request thất bại để tránh giữ phiên đã xác thực.
+ */
   const updateUserProfileImage = (profileImage: string | null) => {
     setUser((currentUser) => currentUser ? {
       ...currentUser,
@@ -261,28 +256,28 @@ export const AuthProvider = ({
   const logout = async () => {
     setIsLoading(true);
     try {
-      // Call backend to invalidate refresh token
+      // Gọi backend để vô hiệu hóa refresh token và xóa cookie httpOnly.
       await authAPI.logout();
     } catch (error) {
-      // Log but continue with logout - client-side security is critical
+      // Tiếp tục đăng xuất dù request backend thất bại để không giữ trạng thái xác thực ở client.
     } finally {
-      // Step 2-5: Always clear all auth state (even if API fails)
-      // Step 2: Clear memory token (XSS Protection)
+      // Luôn xóa toàn bộ trạng thái xác thực kể cả khi request backend thất bại.
+      // Xóa access token khỏi bộ nhớ để giảm rủi ro khi xảy ra XSS.
       setInMemoryAccessToken(null);
 
-      // Clear the shared-machine session marker so the next visitor on this
-      // device is never auto-restored into this account.
+
+
       try { sessionStorage.removeItem("auth_session_active"); } catch {}
 
-      // Clear any persisted 429 refresh cooldown so it cannot leak into the
-      // next login session on this device.
+
+
       clearPersistedRefreshBlockState();
 
-      // Step 4: Clear React state
+      // Xóa trạng thái React.
       setUser(null);
 
-      // Step 5: Emit logout event for other contexts to cleanup their state
-      // This ensures CartContext, etc also clear any session-specific data
+
+
       const event = new CustomEvent('auth:logout');
       window.dispatchEvent(event);
 

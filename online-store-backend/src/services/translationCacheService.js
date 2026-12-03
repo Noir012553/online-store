@@ -1,16 +1,13 @@
 /**
- * Translation Cache Service
- * Simple in-memory cache với TTL (Time-To-Live)
- * Caches fallback endpoint responses + health check responses
+ * Dịch vụ cache bản dịch
+ * Cache trong bộ nhớ với TTL (Time-To-Live)
+ * Lưu phản hồi của endpoint dự phòng và kiểm tra tình trạng dịch vụ.
  */
 
-const CACHE_TTL = 3600 * 1000; // 1 hour in milliseconds
+const CACHE_TTL = 3600 * 1000;
 const cache = new Map();
 
 class TranslationCacheService {
-  /**
-   * Generate cache key
-   */
   static getCacheKey(type, lang, namespace = null) {
     if (type === 'fallback') {
       return `fallback_${lang}_${namespace}`;
@@ -20,9 +17,6 @@ class TranslationCacheService {
     return null;
   }
 
-  /**
-   * Get from cache
-   */
   static get(type, lang, namespace = null) {
     const key = this.getCacheKey(type, lang, namespace);
     if (!key) return null;
@@ -30,7 +24,6 @@ class TranslationCacheService {
     const cached = cache.get(key);
     if (!cached) return null;
 
-    // Check if expired
     if (Date.now() > cached.expiresAt) {
       cache.delete(key);
       console.log(`[TranslationCacheService] Cache expired: ${key}`);
@@ -40,9 +33,6 @@ class TranslationCacheService {
     return cached.value;
   }
 
-  /**
-   * Set to cache
-   */
   static set(type, lang, value, namespace = null) {
     const key = this.getCacheKey(type, lang, namespace);
     if (!key) return;
@@ -54,9 +44,6 @@ class TranslationCacheService {
     console.log(`[TranslationCacheService] Cache set: ${key} (TTL: 1h)`);
   }
 
-  /**
-   * Invalidate specific cache entry
-   */
   static invalidate(type, lang, namespace = null) {
     const key = this.getCacheKey(type, lang, namespace);
     if (!key) return;
@@ -67,9 +54,6 @@ class TranslationCacheService {
     }
   }
 
-  /**
-   * Invalidate all cache for a language
-   */
   static invalidateLanguage(lang) {
     let count = 0;
     for (const [key] of cache) {
@@ -81,18 +65,12 @@ class TranslationCacheService {
     console.log(`[TranslationCacheService] Invalidated ${count} entries for lang: ${lang}`);
   }
 
-  /**
-   * Invalidate all cache
-   */
   static invalidateAll() {
     const size = cache.size;
     cache.clear();
     console.log(`[TranslationCacheService] Cleared all cache (${size} entries)`);
   }
 
-  /**
-   * Get cache stats
-   */
   static getStats() {
     const now = Date.now();
     let expired = 0;

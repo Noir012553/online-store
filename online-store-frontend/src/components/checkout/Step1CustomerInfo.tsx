@@ -13,14 +13,14 @@ export function Step1CustomerInfo() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate required fields
+
     if (!formData.name || !formData.phone) {
       setError(t('validation_name_phone_required', 'checkout'));
       return;
     }
 
     setError(null);
-    // Move to next step since validation passed
+
     setCurrentStepDirect(2);
     toast.success(t('shipping_info_saved_success', 'checkout'));
   };
