@@ -15,15 +15,9 @@ const ASSET_REFERENCE_SCHEMA = z.object({
   bytes: z.number(),
 }).passthrough();
 
-/**
- * Lớp adapter cơ sở để chuyển đổi và xác thực dữ liệu.
- */
 export abstract class BaseAdapter<TInput, TOutput> {
   protected abstract schema: z.ZodType<TOutput>;
 
-  /**
- * Chuyển đổi và xác thực dữ liệu đầu vào.
- */
   public transform(data: any): TOutput {
     try {
       const normalizedData = this.beforeParse(data);
@@ -50,9 +44,6 @@ export abstract class BaseAdapter<TInput, TOutput> {
     return data;
   }
 
-  /**
- * Chuyển đổi một mảng phần tử.
- */
   public transformArray(data: any[]): TOutput[] {
     if (!Array.isArray(data)) return [];
     return data.map(item => this.transform(item));
