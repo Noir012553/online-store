@@ -234,6 +234,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Schema sản phẩm:** `online-store-backend/src/models/Product.js`.
 - **Schema bản dịch tĩnh:** `online-store-backend/src/models/StaticTranslation.js`.
 - **Cache bản dịch trực tiếp:** `online-store-backend/src/models/LiveTranslationCache.js`.
+- **Lịch sử tỷ giá:** `online-store-backend/src/models/ExchangeRateHistory.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

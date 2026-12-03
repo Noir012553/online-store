@@ -1,6 +1,6 @@
 /**
- * Model lưu lịch sử tỷ giá quy đổi
- * Tracking mỗi lần tỷ giá thay đổi để phân tích xu hướng
+ * Model lưu lịch sử tỷ giá quy đổi.
+ * Ghi nhận các lần lưu tỷ giá để phân tích xu hướng.
  */
 
 const mongoose = require('mongoose');
@@ -14,7 +14,7 @@ const mongoose = require('mongoose');
  * @field {Number} newRate - Tỷ giá mới
  * @field {Number} rateChange - Thay đổi % ((newRate - oldRate) / oldRate * 100)
  * @field {String} changeType - 'increase' | 'decrease' | 'init'
- * @field {String} source - Nguồn tỷ giá (manual, api, etc.)
+ * @field {String} source - Nguồn tỷ giá: manual, api hoặc import.
  * @field {Date} recordedAt - Thời điểm ghi nhận
  */
 const exchangeRateHistorySchema = mongoose.Schema(
