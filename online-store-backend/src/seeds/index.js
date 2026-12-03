@@ -1,6 +1,5 @@
 /**
- * Database Seeder - Khởi tạo dữ liệu test/demo
- * Dùng factories để tạo dữ liệu động với relationships
+ * Điều phối các module seed và pipeline sản phẩm.
  */
 
 require('dotenv').config();
@@ -15,52 +14,37 @@ const validationConfig = require('../config/translationValidation');
 const { runProductSeedPipeline, runScraper } = require('./productSeedPipeline');
 
 /**
- * ==================== SEEDS - Database Initialization ====================
- *
- * Script để khởi tạo database với dữ liệu test/demo
- * ⚡ LAYER 1 (i18n) được ưu tiên chạy trước tất cả entities khác
+ * Điều phối quy trình seed dữ liệu nền và sản phẩm.
  *
  * Cách dùng:
- * npm run seed                                  - Cào dữ liệu trước, sau đó seed, import, dịch và post-products
- * npm run seed -- --dry-run                     - Seed nền và preview import, không ghi Product hoặc gọi crawler
- * npm run seed -- --incremental                 - Only translate missing items
- * npm run seed -- --skip-translate              - Skip translation API calls across seed modules
- * npm run seed -- --skip-reviewer-avatars      - Skip remote reviewer avatar uploads
- * npm run seed:post-products                    - Seed dữ liệu phụ thuộc sau khi import Product
- * npm run seed -- --i18n-only                   - Seed ONLY i18n (Layer 1: languages + translations)
- * npm run seed -- --shutdown-machine            - Shutdown Windows after report generation
+ * npm run seed -- --dry-run              - Chạy thử, không ghi Product hoặc gọi crawler
+ * npm run seed -- --incremental          - Chỉ dịch các mục còn thiếu
+ * npm run seed -- --skip-translate       - Tắt các lệnh gọi dịch thuật
+ * npm run seed -- --skip-reviewer-avatars - Bỏ qua tải ảnh đại diện người đánh giá
+ * npm run seed:post-products             - Seed dữ liệu phụ thuộc sau khi nhập Product
+ * npm run seed -- --i18n-only            - Chỉ seed ngôn ngữ và bản dịch
+ * npm run seed -- --shutdown-machine     - Tắt Windows sau khi tạo báo cáo
  *
- * Environment Variables:
- * DRY_RUN=true                 - Test without AI calls
- * INCREMENTAL_SEED=true        - Skip already-translated items
+ * DRY_RUN=true cho phép chạy thử mà không gọi dịch vụ AI.
+ * INCREMENTAL_SEED=true bỏ qua các mục đã được dịch.
  *
- * Thứ tự seeding (LAYER 1 i18n luôn ưu tiên đầu tiên):
- * LAYER 1 (i18n - ⚡ ưu tiên cao nhất)
- *   0. Languages (vi as default, en as secondary)
- *   1. Static Translations (Load từ JSON files)
- *
- * LAYER 2 (Core entities - chỉ chạy nếu không --i18n-only)
- *   2. Users (admin, user1, user2)
- *   3. Categories (6 danh mục)
- *   5. Customers (30 khách hàng)
- *
- * Sau khi admin import Product, chạy seed:post-products để tạo reviews, orders, coupons và spec translations.
+ * LAYER 1 khởi tạo ngôn ngữ và bản dịch trước các module khác.
+ * LAYER 2 khởi tạo các thực thể cốt lõi.
+ * Sau khi nhập Product, chạy seed:post-products để tạo dữ liệu liên quan.
  */
 
-// ==================== Import Registry & Utilities ====================
+// ==================== Nạp registry và tiện ích ====================
 
 const { SEED_MODULES, SEED_PHASES, resolveModules, listModules } = require('./seedRegistry');
 const CategoryFactory = require('../factories/categoryFactory');
 
-// ==================== Main Seed Function ====================
+// ==================== Hàm seed chính ====================
 
-/**
- * Parse CLI arguments
- */
+/** Phân tích các tham số dòng lệnh. */
 function parseCliArgs() {
   const args = process.argv.slice(2);
 
-  // Extract --modules=foo,bar or --only-module=foo
+  // Đọc danh sách module hoặc module chạy độc lập từ tham số dòng lệnh.
   let modules = null;
   let onlyModule = null;
   let phase = null;
@@ -156,21 +140,18 @@ const finalizeSeed = ({ cliArgs, status, exitCode }) => {
   return reports;
 };
 
-/**
- * Main seed orchestrator
- * Thực thi seeding tuần tự theo thứ tự dependencies
- */
+/** Điều phối các module seed theo thứ tự phụ thuộc. */
 const seed = async () => {
   try {
     const cliArgs = parseCliArgs();
 
-    // ==================== Handle --list flag ====================
+    // ==================== Xử lý cờ --list ====================
     if (cliArgs.list) {
       listModules();
       process.exit(0);
     }
 
-    // ==================== Validate Modes ====================
+    // ==================== Thiết lập chế độ chạy ====================
 
     if (cliArgs.dryRun) {
       seedLogger.log(`${CLI_SYMBOLS.test} DRY RUN MODE: Using mock data, skipping AI translations\n`);
@@ -202,7 +183,7 @@ const seed = async () => {
       scrapedBeforeSeed = true;
     }
 
-    // ==================== Resolve modules to run ====================
+    // ==================== Xác định các module cần chạy ====================
     let modulesToRun = [];
 
     if (cliArgs.phase) {
@@ -216,11 +197,11 @@ const seed = async () => {
       modulesToRun = [...phaseModules];
       seedLogger.log(`${CLI_SYMBOLS.target} PHASE mode: Running ${cliArgs.phase} [${modulesToRun.join(', ')}]\n`);
     } else if (cliArgs.onlyModule) {
-      // --only-module=foo: Run ONLY foo, skip dependencies
+      // --only-module=foo chỉ chạy module được chỉ định, không chạy dependency.
       modulesToRun = [cliArgs.onlyModule];
       seedLogger.log(`${CLI_SYMBOLS.target} ONLY-MODULE mode: Running ${cliArgs.onlyModule} (no dependencies)\n`);
     } else if (cliArgs.modules) {
-      // --modules=foo,bar: Run foo and bar WITH dependencies
+      // --modules=foo,bar chạy các module được chọn cùng dependency của chúng.
       modulesToRun = resolveModules(cliArgs.modules);
       seedLogger.log(`${CLI_SYMBOLS.package} MODULES mode: Running [${modulesToRun.join(', ')}]\n`);
     } else if (cliArgs.i18nOnly) {
@@ -238,24 +219,19 @@ const seed = async () => {
       }
     }
 
-    // ==================== Database Connection ====================
+    // ==================== Kết nối cơ sở dữ liệu ====================
 
-    /**
-     * Kết nối MongoDB
-     * Sử dụng MONGO_URI từ .env file
-     */
+    // Kết nối MongoDB bằng MONGO_URI.
     if (!process.env.MONGO_URI) {
       throw new Error('MONGO_URI environment variable is not set');
     }
 
     await connectMongo();
 
-    // ==================== Start Seeding ====================
-
-    // ==================== Modular Seeding ====================
+    // ==================== Chạy seed theo module ====================
     seedLogger.log(`\n${CLI_SYMBOLS.package} Executing ${modulesToRun.length} modules...\n`);
 
-    // Cache context for passing data between seeders
+    // Lưu kết quả để truyền dữ liệu giữa các seeder.
     const seedContext = {
       users: null,
       categories: null,
@@ -290,7 +266,7 @@ const seed = async () => {
       try {
         seedLogger.log(`${CLI_SYMBOLS.run}  Running: ${module.name}`);
 
-        // Call seeder with context (for accessing previous results)
+        // Truyền context để seeder dùng kết quả từ module trước.
         const seederFn = module.seeder;
         let result = null;
 
@@ -304,7 +280,7 @@ const seed = async () => {
           }
         }
 
-        // Handle seeders that need context/params
+        // Truyền tham số riêng cho các seeder cần dữ liệu đầu vào.
         if (moduleName === 'aboutMedia') {
           result = await seederFn({ dryRun: cliArgs.dryRun });
         } else if (moduleName === 'addresses') {
@@ -346,7 +322,7 @@ const seed = async () => {
           result = await seederFn({ skipTranslate: cliArgs.skipTranslate });
         } else if (moduleName === 'locations') {
           if (!seedContext.shippingProviders) {
-            // locations depends on shippingProviders being configured
+            // Cần cấu hình shippingProviders trước khi khởi tạo locations.
             if (!modulesToRun.includes('shippingProviders')) {
               seedLogger.warn(`locations requires shippingProviders to run first`);
               continue;
@@ -354,11 +330,11 @@ const seed = async () => {
           }
           result = await seederFn();
         } else {
-          // Simple seeders with no parameters
+          // Chạy seeder không cần tham số.
           result = await seederFn();
         }
 
-        // Store in context for next modules
+        // Lưu kết quả để các module tiếp theo sử dụng.
         if (moduleName === 'users' && Array.isArray(result)) seedContext.users = result;
         if (moduleName === 'categories' && Array.isArray(result)) seedContext.categories = result;
         if (moduleName === 'customers' && Array.isArray(result)) seedContext.customers = result;
@@ -376,9 +352,9 @@ const seed = async () => {
     }
 
 
-    // ==================== Seeding Summary ====================
+    // ==================== Tổng kết seed ====================
 
-    // Clear analytics cache after seeding to ensure fresh data
+
     const { clearCache } = require('../utils/cacheUtils');
     clearCache('dashboardStats');
     clearCache('dashboardData');
@@ -390,9 +366,9 @@ const seed = async () => {
     seedLogger.log(`\n${CLI_SYMBOLS.success} Seeding completed successfully!\n`);
     seedLogger.log(`${CLI_SYMBOLS.chart} Modules executed: ${modulesToRun.join(', ')}\n`);
 
-    // Generate translation quality report
+    // Tạo báo cáo chất lượng bản dịch.
     try {
-      // Get overall stats (without targetLang filter for aggregated stats)
+      // Không lọc targetLang để thống kê tổng hợp trên mọi ngôn ngữ.
       const totalStats = await LiveTranslationCache.aggregate([
         {
           $group: {
@@ -407,7 +383,6 @@ const seed = async () => {
         }
       ]);
 
-      // Get error stats
       const errorStats = await LiveTranslationCache.aggregate([
         {
           $match: { validationErrors: { $exists: true, $ne: [] } }
@@ -445,7 +420,7 @@ const seed = async () => {
       seedLogger.warn(`Failed to generate translation report: ${reportError.message}`);
     }
 
-    // Clear analytics cache after seeding to ensure fresh data
+
     try {
       const { clearCache } = require('../utils/cacheUtils');
       clearCache('dashboardStats');
@@ -478,10 +453,6 @@ const seed = async () => {
   }
 };
 
-// ==================== Execute ====================
+// ==================== Thực thi ====================
 
-/**
- * Chạy seed function
- * Được gọi khi chạy: npm run seed
- */
 seed();
