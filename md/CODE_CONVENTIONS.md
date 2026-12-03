@@ -257,6 +257,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
 - **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
 - **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`.
+- **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

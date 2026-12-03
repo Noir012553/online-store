@@ -1491,7 +1491,6 @@ async function handleInsertMode(products) {
 
 /**
  * Update mode: Chỉ cập nhật cũ (lỗi nếu không tìm)
- * OPTIMIZATION: Bulk fetch existing products with $in instead of looping findOne
  * FIX #2: Enrich category trước khi update
  */
 async function handleUpdateMode(productsWithEnrichedIds) {
