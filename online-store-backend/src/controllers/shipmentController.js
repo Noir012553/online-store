@@ -1,6 +1,5 @@
 /**
- * Controller quản lý vận đơn (shipments)
- * Xử lý: tạo vận đơn, lấy thông tin, lấy link in nhãn, hủy vận đơn
+ * Điều phối tạo vận đơn, tra cứu thông tin, in nhãn và hủy vận đơn.
  */
 
 const asyncHandler = require('express-async-handler');
@@ -62,7 +61,6 @@ const createShipment = asyncHandler(async (req, res) => {
   } = req.body;
 
 
-  // Validate input
   if (!orderId || !shippingProvider || !shippingService) {
     res.status(400);
     throw createShipmentError(req.lang, 'SHIPMENT_REQUIRED_FIELDS', 'shipment.requiredFields');
@@ -73,7 +71,6 @@ const createShipment = asyncHandler(async (req, res) => {
     throw createShipmentError(req.lang, 'ORDER_INVALID_ID', 'orders.order_not_found', { orderId });
   }
 
-  // Get order
   const order = await findOrderForRequest(req, orderId);
   if (!order) {
     res.status(404);
@@ -85,7 +82,6 @@ const createShipment = asyncHandler(async (req, res) => {
     throw createShipmentError(req.lang, 'SHIPMENT_ALREADY_CREATED', 'shipment.alreadyCreated', { orderId });
   }
 
-  // Get shipping provider config
   const provider = await withTimeout(
     ShippingProvider.getByCode(shippingProvider),
     8000
@@ -131,8 +127,6 @@ const createShipment = asyncHandler(async (req, res) => {
     throw createShipmentError(req.lang, 'SHIPMENT_RATES_UNAVAILABLE', 'shipment.ratesUnavailable');
   }
 
-  // Prepare shipment data
-
   const recipientName = to_name || order.shippingAddress?.name || order.customer?.name || '';
   const recipientPhone = to_phone || order.shippingAddress?.phone || order.customer?.phone || '';
   const recipientAddress = to_address || order.shippingAddress?.address || '';
@@ -150,16 +144,15 @@ const createShipment = asyncHandler(async (req, res) => {
     throw createShipmentError(req.lang, 'SHIPMENT_RECIPIENT_INFO_INVALID', 'shipment.missingInfo');
   }
 
-  // Temporary estimate: 1 kg per item until product weights are available.
+  // Tạm ước tính mỗi sản phẩm nặng 1 kg cho đến khi có dữ liệu khối lượng thực tế.
   const weight = order.orderItems.length * 1000;
 
-  // Prepare items for shipment
   const items = order.orderItems.map((item) => ({
     name: String(item.name),
     quantity: item.qty,
   }));
 
-  // Fetch services supported for this route.
+  // Lấy các dịch vụ GHN khả dụng trên tuyến giao hàng này.
   const FROM_WAREHOUSE_DISTRICT_ID = Number(getProviderRuntimeValue('ghn', 'GHN_WAREHOUSE_DISTRICT_ID') || process.env.GHN_WAREHOUSE_DISTRICT_ID) || 1458;
   const FROM_WAREHOUSE_WARD_CODE = getProviderRuntimeValue('ghn', 'GHN_WAREHOUSE_WARD_CODE') || process.env.GHN_WAREHOUSE_WARD_CODE || '21905';
 
@@ -170,7 +163,7 @@ const createShipment = asyncHandler(async (req, res) => {
       to_district_id: districtId,
     });
   } catch (error) {
-    // Fallback: if getAvailableServices fails, use hardcoded service IDs as before
+    // Giữ danh sách dịch vụ mặc định nếu GHN không trả được dịch vụ khả dụng.
     availableServices = [
       { service_id: 53321, service_type_id: 2, service_code: 'standard' },
       { service_id: 53322, service_type_id: 2, service_code: 'express' },
@@ -187,7 +180,7 @@ const createShipment = asyncHandler(async (req, res) => {
   );
   const standardService = availableServices.find((service) => service.service_type_id === 2);
 
-  // Prefer the requested service, then standard, then the first available.
+  // Ưu tiên dịch vụ được yêu cầu, tiếp đến dịch vụ tiêu chuẩn rồi dịch vụ đầu tiên GHN trả về.
   const selectedServiceId =
     preferredService?.service_id || standardService?.service_id || availableServices[0].service_id;
 
