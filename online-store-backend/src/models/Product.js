@@ -69,7 +69,7 @@ const assetMetadataSchema = new mongoose.Schema({
  *           description: Tên sản phẩm
  *         price:
  *           type: number
- *           description: Giá sản phẩm (VND)
+ *           description: Giá sản phẩm theo baseCurrencyCode
  *         image:
  *           type: string
  *           description: Đường dẫn ảnh chính
