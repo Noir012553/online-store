@@ -1,7 +1,7 @@
 /**
- * Seed exchangeRateHistory với dữ liệu lịch sử demo
- * Để xem lịch sử và thống kê tỷ giá hoạt động như thế nào
- * Chạy: npm run seed -- --only-module=exchange-rate-history
+ * Seed dữ liệu demo lịch sử tỷ giá để xem xu hướng và thống kê.
+ * Chạy từ thư mục backend sau khi đã seed module currencies:
+ * npm run seed -- --only-module=exchangeRateHistory
  */
 
 const ExchangeRateHistory = require('../models/ExchangeRateHistory');
@@ -11,7 +11,7 @@ const { CLI_SYMBOLS } = require('../utils/cliSymbols');
 const EXCHANGE_RATE_HISTORY_SEED_PHASE = 'EXCHANGE_RATE_HISTORY';
 
 const DEMO_HISTORY = [
-  // VND <-> USD history (10 entries, 3 days back)
+  // Lịch sử VND ↔ USD: 5 bản ghi trải dài 3 ngày.
   {
     fromCode: 'VND',
     toCode: 'USD',
@@ -58,12 +58,12 @@ const DEMO_HISTORY = [
     oldRate: 0.000041,
     newRate: 0.000041,
     rateChange: 0,
-    changeType: 'init', // No change
+    changeType: 'init', // Tỷ giá không đổi.
     source: 'api',
     recordedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
   },
 
-  // USD <-> EUR history (10 entries, 7 days back)
+  // Lịch sử USD ↔ EUR: 8 bản ghi trải dài 7 ngày.
   {
     fromCode: 'USD',
     toCode: 'EUR',
@@ -145,7 +145,7 @@ const DEMO_HISTORY = [
     recordedAt: new Date(Date.now()),
   },
 
-  // EUR <-> SEK history (8 entries, 5 days back)
+  // Lịch sử EUR ↔ SEK: 6 bản ghi trải dài 5 ngày.
   {
     fromCode: 'EUR',
     toCode: 'SEK',
@@ -221,14 +221,11 @@ async function seedExchangeRateHistory() {
       return;
     }
 
-    // Clear old data
     await ExchangeRateHistory.deleteMany({});
 
-    // Insert demo data
     const result = await ExchangeRateHistory.insertMany(DEMO_HISTORY);
     console.log(`[ExchangeRateHistorySeeder] Đã tạo ${result.length} lịch sử tỷ giá`);
 
-    // Mark as completed
     await SeedStatus.updateOne(
       { phase: EXCHANGE_RATE_HISTORY_SEED_PHASE },
       {

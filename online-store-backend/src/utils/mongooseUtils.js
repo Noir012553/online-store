@@ -2,18 +2,19 @@
  * Tiện ích Mongoose giới hạn thời gian chờ thao tác cơ sở dữ liệu.
  */
 
-/**
- * Giới hạn thời gian chờ của thao tác cơ sở dữ liệu.
- * Nếu hết thời gian, Promise bị từ chối.
- * @param {Promise} operation - Promise của thao tác cơ sở dữ liệu
- * @param {number} timeoutMs - Thời gian chờ tính bằng mili giây (mặc định: 30000)
- * @returns {Promise} Kết quả thao tác hoặc lỗi quá thời gian
- */
 const configuredTimeout = Number(process.env.DB_OPERATION_TIMEOUT);
 const DEFAULT_TIMEOUT = Number.isFinite(configuredTimeout) && configuredTimeout > 0
   ? configuredTimeout
   : 30000;
 
+/**
+ * Giới hạn thời gian chờ của thao tác cơ sở dữ liệu.
+ * DEFAULT_TIMEOUT lấy từ DB_OPERATION_TIMEOUT, mặc định 30000 ms.
+ * Khi timeoutMs không hợp lệ, hàm dùng DEFAULT_TIMEOUT.
+ * @param {Promise} operation - Promise của thao tác cơ sở dữ liệu
+ * @param {number} [timeoutMs=DEFAULT_TIMEOUT] - Thời gian chờ tính bằng mili giây
+ * @returns {Promise} Kết quả thao tác hoặc lỗi quá thời gian
+ */
 const withTimeout = (operation, timeoutMs = DEFAULT_TIMEOUT) => {
   const effectiveTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0
     ? timeoutMs

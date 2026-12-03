@@ -13,7 +13,7 @@ const mongoose = require('mongoose');
  * @field {Number} rate - Tỷ giá (1 fromCode = ? toCode)
  * @field {String} source - Nguồn tỷ giá (manual, api, etc.)
  * @field {Boolean} isActive - Tỷ giá có hoạt động không
- * @field {Date} updatedAt - Lần cập nhật gần nhất tỷ giá
+ * @field {Date} rateUpdatedAt - Lần cập nhật gần nhất tỷ giá
  * @field {Date} createdAt - Thời điểm tạo (auto)
  * @field {Date} updatedAt - Thời điểm cập nhật (auto)
  *

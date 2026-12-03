@@ -59,14 +59,15 @@ const CategoryCatalogTranslationCacheSchema = new mongoose.Schema(
   }
 );
 
-// Compound index: entityId + targetLang (unique per category + language)
+// Mỗi danh mục chỉ có một bản dịch cho từng ngôn ngữ đích.
 CategoryCatalogTranslationCacheSchema.index(
   { entityId: 1, targetLang: 1 },
   { unique: true }
 );
 
-// Index for filtering by status
+// Hỗ trợ lọc bản dịch theo trạng thái và ngôn ngữ đích.
 CategoryCatalogTranslationCacheSchema.index({ status: 1, targetLang: 1 });
+// Hỗ trợ truy vấn theo ngôn ngữ đích, trạng thái và danh mục.
 CategoryCatalogTranslationCacheSchema.index({ targetLang: 1, status: 1, entityId: 1 });
 
 

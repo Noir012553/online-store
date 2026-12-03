@@ -193,6 +193,7 @@ const getDeletedBanners = asyncHandler(async (req, res) => {
   res.json({ banners: translatedBanners, page, pages: Math.ceil(count / pageSize), total: count });
 });
 
+// Chuỗi đơn được gán vào ngôn ngữ mặc định; object chỉ lấy các ngôn ngữ được hỗ trợ.
 const parseMultiLanguageField = (field) => {
   const defaultLang = getDefaultLanguage().code;
   const defaultField = Object.fromEntries(SUPPORTED_LANGUAGES.map(lang => [lang, '']));
@@ -299,7 +300,6 @@ const createBanner = asyncHandler(async (req, res) => {
     endDate,
   } = req.body;
 
-  // Support both string (legacy) and { vi, en } format (Rule #2: Dynamic Data with locale)
   const nextTitle = parseMultiLanguageField(title);
   const nextSubtitle = parseMultiLanguageField(subtitle);
   const nextDescription = parseMultiLanguageField(description);
@@ -322,7 +322,7 @@ const createBanner = asyncHandler(async (req, res) => {
     throw new Error(getMessage(lang, 'admin-controllers-messages.missing_invalid_slot'));
   }
 
-  // Validate required fields based on slot type (check VI version)
+  // Banner hero cần đủ trường theo ngôn ngữ mặc định của hệ thống.
   const isHeroSlot = nextSlot === 'homepage_hero';
   if (isHeroSlot) {
     const defaultLang = getDefaultLanguage().code;
@@ -413,7 +413,6 @@ const updateBanner = asyncHandler(async (req, res) => {
     throw new Error(getMessage(lang, 'admin-controllers-messages.banner_not_found'));
   }
 
-  // Support both string (legacy) and { vi, en } format (Rule #2: Dynamic Data with locale)
   const nextTitle = req.body.title !== undefined ? parseMultiLanguageField(req.body.title) : banner.title;
   const nextSubtitle = req.body.subtitle !== undefined ? parseMultiLanguageField(req.body.subtitle) : banner.subtitle;
   const nextDescription = req.body.description !== undefined ? parseMultiLanguageField(req.body.description) : banner.description;
@@ -432,7 +431,7 @@ const updateBanner = asyncHandler(async (req, res) => {
     throw new Error(getMessage(lang, 'admin-controllers-messages.missing_invalid_slot'));
   }
 
-  // Validate required fields based on slot type - check all required languages
+  // Banner hero cần đủ trường cho mọi ngôn ngữ đang hoạt động.
   const isHeroSlot = nextSlot === 'homepage_hero';
   if (isHeroSlot) {
     const { getActiveLangCodes } = require('../config/languageInventory');

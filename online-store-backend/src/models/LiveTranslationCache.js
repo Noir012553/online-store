@@ -109,7 +109,7 @@ const LiveTranslationCacheSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
-    // ========== VERSION CONTROL ==========
+    // ========== KIỂM SOÁT PHIÊN BẢN ==========
     version: {
       type: Number,
       default: 1,
@@ -149,19 +149,18 @@ LiveTranslationCacheSchema.pre('save', function (next) {
   }
 });
 
-// Compound index cho lookup nhanh: entityId + targetLang + entityType
+// Chỉ mục ghép hỗ trợ tra cứu theo thực thể, ngôn ngữ đích và loại thực thể.
 LiveTranslationCacheSchema.index({ entityId: 1, targetLang: 1, entityType: 1 });
-// Index cho admin lọc lỗi
+// Chỉ mục hỗ trợ quản trị viên lọc bản dịch lỗi.
 LiveTranslationCacheSchema.index({ status: 1, targetLang: 1 });
-// Index cho quality status filtering
+// Chỉ mục lọc theo trạng thái chất lượng.
 LiveTranslationCacheSchema.index({ qualityStatus: 1, targetLang: 1 });
 LiveTranslationCacheSchema.index({ qualityStatus: 1, validationErrors: 1 });
-// Index cho version control
+// Chỉ mục hỗ trợ truy vấn phiên bản.
 LiveTranslationCacheSchema.index({ hashKey: 1, version: 1 });
-// TTL Index: Tự động xóa sau 30 ngày
+// Tự động xóa bản ghi sau 30 ngày.
 LiveTranslationCacheSchema.index({ createdAt: 1 }, { expireAfterSeconds: 2592000 });
 
-// Helper method: Get failed translations for retry
 LiveTranslationCacheSchema.statics.getFailedTranslations = async function(targetLang, entityType = null, limit = 100) {
   const query = {
     status: { $in: ['failed_rate_limit', 'failed_error', 'pending_retry'] },
@@ -175,7 +174,6 @@ LiveTranslationCacheSchema.statics.getFailedTranslations = async function(target
   return this.find(query).limit(limit).lean();
 };
 
-// Helper method: Get error statistics
 LiveTranslationCacheSchema.statics.getErrorStats = async function(targetLang) {
   return this.aggregate([
     {
@@ -191,13 +189,11 @@ LiveTranslationCacheSchema.statics.getErrorStats = async function(targetLang) {
   ]);
 };
 
-// Helper method: Get translations needing retranslation
 LiveTranslationCacheSchema.statics.getNeedsRetranslate = async function(filter = {}, limit = 100) {
   const query = { qualityStatus: 'needs_retranslate', ...filter };
   return this.find(query).limit(limit).lean();
 };
 
-// Helper method: Get quality statistics
 LiveTranslationCacheSchema.statics.getQualityStats = async function(targetLang = null, entityType = null) {
   const match = {};
   if (targetLang) match.targetLang = targetLang;
@@ -219,7 +215,6 @@ LiveTranslationCacheSchema.statics.getQualityStats = async function(targetLang =
   ]);
 };
 
-// Helper method: Get validation error statistics
 LiveTranslationCacheSchema.statics.getValidationErrorStats = async function(targetLang = null, entityType = null) {
   const match = { validationErrors: { $exists: true, $ne: [] } };
   if (targetLang) match.targetLang = targetLang;

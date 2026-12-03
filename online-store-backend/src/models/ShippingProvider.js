@@ -16,8 +16,8 @@ const mongoose = require('mongoose');
  * @field {Number} basePrice - Giá cơ bản (VND) - deprecated, sử dụng API thực
  * @field {Array} serviceTypes - Danh sách dịch vụ hỗ trợ:
  *   - {String} code - Mã dịch vụ (e.g., "standard", "express")
- *   - {String} name - Tên dịch vụ
- *   - {Number} estimatedDays - Số ngày giao hàng dự kiến (e.g., 2-3 ngày)
+ *   - {Object} name - Tên dịch vụ theo từng mã ngôn ngữ
+ *   - {String} estimatedDays - Số ngày giao hàng dự kiến (ví dụ: "2-3")
  * @field {String} apiUrl - URL base API của nhà vận chuyển
  * @field {String} apiKey - API key excluded from default query projections
  * @field {String} token - Provider token excluded from default query projections

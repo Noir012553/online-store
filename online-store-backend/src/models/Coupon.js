@@ -35,7 +35,6 @@ const mongoose = require('mongoose');
  * 
  * @validation
  *   - discountValue >= 0 (min: 0)
- *   - currentUses <= maxUses (kiểm tra trong controller)
  *   - startDate < endDate (kiểm tra trong controller)
  */
 const couponSchema = mongoose.Schema(

@@ -9,17 +9,15 @@ const TokenBlacklist = require('../models/TokenBlacklist');
  */
 const revokeToken = async (token, userId, reason = 'logout') => {
   try {
-    // Giải mã token để lấy expiration time
     const decoded = jwt.decode(token);
 
     if (!decoded || !decoded.exp) {
       return null;
     }
 
-    // Convert JWT exp (seconds) to milliseconds
+    // JWT exp tính bằng giây, còn Date nhận mili giây.
     const expiresAt = new Date(decoded.exp * 1000);
 
-    // Lưu token vào blacklist
     const blacklistedToken = await TokenBlacklist.create({
       token,
       userId,
@@ -44,23 +42,19 @@ const isTokenRevoked = async (token) => {
 };
 
 /**
- * Revoke tất cả token của user (khi password change, etc.)
- * @param {String} userId - User ID
- * @param {String} reason - Lý do revoke
+ * Chưa triển khai: hàm hiện không thu hồi token nào.
+ * @param {String} userId - ID người dùng
+ * @param {String} reason - Lý do thu hồi
  */
 const revokeAllUserTokens = async (userId, reason = 'password-change') => {
   try {
-    // Đây chỉ là placeholder - trong thực tế bạn cần track tất cả tokens của user
-    // hoặc dùng Redis cache để lưu danh sách active tokens
     return true;
   } catch (error) {
     return false;
   }
 };
 
-/**
- * Cleanup expired blacklist entries (optional - TTL index sẽ tự động xóa)
- */
+/** Dọn các bản ghi hết hạn; TTL index cũng tự xóa chúng. */
 const cleanupExpiredTokens = async () => {
   try {
     const result = await TokenBlacklist.deleteMany({

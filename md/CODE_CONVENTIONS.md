@@ -223,6 +223,26 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Cache danh mục dịch:** `online-store-backend/src/models/ProductCatalogTranslationCache.js`.
 - **Banner:** `online-store-frontend/src/components/BannerSlot.tsx`.
 - **Quản lý bản dịch:** `online-store-frontend/src/components/admin/TranslationManagementPage.tsx`.
+- **Socket và khởi tạo GHN:** `online-store-backend/src/socket/socketHandler.js`, `online-store-backend/src/seeds/ghnSeeder.js`.
+- **Ngôn ngữ và phân tích:** `online-store-backend/src/controllers/languageController.js`, `online-store-backend/src/controllers/analyticsController.js`.
+- **Blacklist token:** `online-store-backend/src/utils/tokenBlacklist.js`.
+- **Timeout thao tác cơ sở dữ liệu:** `online-store-backend/src/utils/mongooseUtils.js`.
+- **Schema danh mục:** `online-store-backend/src/models/Category.js`.
+- **Schema tỷ giá:** `online-store-backend/src/models/ExchangeRate.js`.
+- **Schema nhà vận chuyển:** `online-store-backend/src/models/ShippingProvider.js`.
+- **Schema địa chỉ:** `online-store-backend/src/models/Address.js`.
+- **Schema sản phẩm:** `online-store-backend/src/models/Product.js`.
+- **Schema bản dịch tĩnh:** `online-store-backend/src/models/StaticTranslation.js`.
+- **Cache bản dịch trực tiếp:** `online-store-backend/src/models/LiveTranslationCache.js`.
+- **Lịch sử tỷ giá:** `online-store-backend/src/models/ExchangeRateHistory.js`.
+- **Schema coupon:** `online-store-backend/src/models/Coupon.js`.
+- **Trạng thái seed:** `online-store-backend/src/models/SeedStatus.js`.
+- **Cache dịch danh mục:** `online-store-backend/src/models/CategoryCatalogTranslationCache.js`.
+- **Bản dịch banner:** `online-store-backend/src/models/BannerTranslation.js`.
+- **Banner backend:** `online-store-backend/src/controllers/bannerController.js`.
+- **Registry seed:** `online-store-backend/src/seeds/seedRegistry.js`.
+- **Seed bản dịch thông số:** `online-store-backend/src/seeds/specTranslationSeeder.js`.
+- **Seed lịch sử tỷ giá:** `online-store-backend/src/seeds/exchangeRateHistorySeeder.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
