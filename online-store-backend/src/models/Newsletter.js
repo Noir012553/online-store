@@ -1,5 +1,5 @@
 /**
- * Newsletter Subscription Model
+ * Model lưu đăng ký nhận bản tin
  * Lưu trữ email và số điện thoại của khách hàng đăng ký newsletter
  * Được sử dụng để gửi thông báo ưu đãi, cập nhật sản phẩm
  */
@@ -7,15 +7,16 @@
 const mongoose = require('mongoose');
 
 /**
- * Schema cho newsletter subscription
+ * Schema đăng ký nhận bản tin
  * 
- * @field {String} email - Email khách hàng (bắt buộc, unique)
+ * @field {String} email - Email khách hàng (bắt buộc; chỉ unique với bản ghi có status 'active')
  * @field {String} phone - Số điện thoại khách hàng (bắt buộc)
  * @field {String} status - Trạng thái: 'active', 'unsubscribed' (mặc định: 'active')
- * @field {Date} subscribedAt - Thời điểm đăng ký (auto)
+ * @field {Date} createdAt - Thời điểm tạo bản ghi (auto); controller trả về trường này dưới tên subscribedAt
  * @field {Date} updatedAt - Thời điểm cập nhật (auto)
  * 
- * @index {email} - Tìm subscription theo email để tránh trùng lặp
+ * @index {email} - Kiểm tra email không trùng trong các đăng ký đang hoạt động
+ * @index {phone} - Tra cứu theo số điện thoại
  */
 const NewsletterSchema = new mongoose.Schema({
     email: {
@@ -39,10 +40,10 @@ const NewsletterSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-// Indexes để tối ưu query
+// Tạo index để tối ưu truy vấn.
 NewsletterSchema.index({ phone: 1 });
 
-// Partial unique index: email unique only for active subscribers
+// Chỉ đăng ký đang hoạt động mới phải có email duy nhất; bản ghi đã hủy có thể trùng email.
 NewsletterSchema.index(
     { email: 1 },
     {
