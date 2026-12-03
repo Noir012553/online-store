@@ -65,7 +65,6 @@ const dateToISOString = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
-// Chuyển ngày ISO YYYY-MM-DD thành giá trị input của date picker.
 const getInputDateValue = (date: Date): string => {
   return dateToISOString(date);
 };

@@ -132,19 +132,11 @@ export const getTranslatedValue = (value: any, locale: string = DEFAULT_LOCALE, 
   return String(value).trim();
 };
 
-/**
- * Lấy tên danh mục do API trả về trong đối tượng sản phẩm.
- *
- * @param product - Đối tượng sản phẩm chứa thông tin danh mục
- */
 export const getProductCategoryName = (product: any): string => {
   return getCategoryName(product?.category);
 };
 
-/**
- * Lấy tên danh mục do API trả về.
- *
- */
+/** Lấy tên từ chuỗi hoặc đối tượng danh mục, ưu tiên bản dịch theo locale. */
 export const getCategoryName = (categoryValue: any, locale?: string): string => {
   if (!categoryValue) return '';
 
