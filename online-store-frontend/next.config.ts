@@ -51,13 +51,9 @@ const nextConfig: NextConfig = {
     formats: ['image/avif', 'image/webp'],
   },
 
-  /**
-   * API & Static Files Proxy Configuration
-   * Chuyển tiếp requests tới backend server thông qua Next.js Rewrite.
-   * Cách này giúp giải quyết vấn đề CORS và CSP một cách triệt để.
-   */
+  // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
-  // Keep production as the default; NEXT_PUBLIC_API_BASE_URL is an explicit override for local/staging.
+  // Giữ backend production làm mặc định; chỉ ghi đè biến này ở local hoặc staging.
   const backendUrl = (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || 'https://backend.manln.online').replace(/\/+$/, '');
 
   return {
@@ -78,9 +74,6 @@ const nextConfig: NextConfig = {
   };
   },
 
-  /**
-   * Security Headers Configuration
-   */
   async headers() {
     return [
       {

@@ -196,6 +196,9 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Đánh giá sản phẩm:** `online-store-backend/src/models/Review.js`, `online-store-backend/src/controllers/reviewController.js`.
 - **Mô tả sản phẩm:** `online-store-frontend/src/components/ProductDescriptionFormatter.tsx`.
 - **Biểu đồ:** `online-store-frontend/src/components/ui/chart.tsx`.
+- **Cấu hình Next.js:** `online-store-frontend/next.config.ts`.
+- **Trang chủ:** `online-store-frontend/src/components/HomeContent.tsx`.
+- **Khóa idempotency:** `online-store-frontend/src/lib/idempotencyKey.ts`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
