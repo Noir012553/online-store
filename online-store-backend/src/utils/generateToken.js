@@ -1,5 +1,5 @@
 /**
- * Utility Functions - Hàm helper cho các chức năng chung
+ * Tiện ích tạo và xác thực token.
  */
 
 const crypto = require('crypto');
@@ -17,9 +17,9 @@ const {
 } = tokenConfig;
 
 /**
- * Tạo JWT access token cho người dùng (short-lived)
- * @param {String} id - User ID
- * @returns {String} JWT access token có thời hạn 60 phút
+ * Tạo JWT access token ngắn hạn cho người dùng.
+ * @param {String} id - ID người dùng.
+ * @returns {String} JWT access token.
  */
 const generateAccessToken = (id, authVersion = '0') => {
   return jwt.sign({ id, type: 'access', authVersion }, ACCESS_TOKEN_SECRET, {
@@ -29,10 +29,10 @@ const generateAccessToken = (id, authVersion = '0') => {
 };
 
 /**
- * Tạo JWT refresh token cho người dùng (long-lived)
- * @param {String} id - User ID
- * @param {String|null} role - User role (embedded in refresh token for cookie policy)
- * @returns {Object} refresh token payload metadata
+ * Tạo JWT refresh token dài hạn cho người dùng.
+ * @param {String} id - ID người dùng.
+ * @param {String|null} role - Vai trò được lưu trong token để chọn chính sách cookie.
+ * @returns {Object} Refresh token và ID phiên.
  */
 const generateRefreshToken = (id, role = null, authVersion = '0') => {
   const jti = crypto.randomUUID();
@@ -48,10 +48,10 @@ const generateRefreshToken = (id, role = null, authVersion = '0') => {
 
 /**
  * Tạo cả access token và refresh token
- * Dùng cho login/register
- * @param {String} id - User ID
- * @param {String|null} role - User role (embedded in refresh token for cookie policy)
- * @returns {Object} { accessToken, refreshToken, refreshTokenId }
+ * Dùng khi đăng nhập hoặc đăng ký.
+ * @param {String} id - ID người dùng.
+ * @param {String|null} role - Vai trò được lưu trong token để chọn chính sách cookie.
+ * @returns {Object} Cặp access/refresh token và ID phiên.
  */
 const generateTokenPair = (id, role = null, authVersion = '0') => {
   const { refreshToken, refreshTokenId } = generateRefreshToken(id, role, authVersion);
@@ -63,7 +63,7 @@ const generateTokenPair = (id, role = null, authVersion = '0') => {
   };
 };
 
-// Keep old generateToken for backward compatibility
+// Giữ export cũ để các module hiện hữu tiếp tục dùng được.
 const generateToken = (id, authVersion = '0') => generateAccessToken(id, authVersion);
 
 module.exports = {
