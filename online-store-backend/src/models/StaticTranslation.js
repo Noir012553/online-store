@@ -34,7 +34,7 @@ StaticTranslationSchema.index({ code: 1, namespace: 1 }, { unique: true });
 StaticTranslationSchema.index({ code: 1 });
 StaticTranslationSchema.index({ isDeleted: 1 });
 
-// Scope query để không lấy deleted records mặc định
+// Chỉ lọc bản ghi chưa xóa khi helper này được gọi.
 StaticTranslationSchema.query.notDeleted = function () {
   return this.where({ isDeleted: false });
 };
