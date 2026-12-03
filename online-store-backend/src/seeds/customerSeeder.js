@@ -1,16 +1,7 @@
-/**
- * Database Seeder - Khởi tạo dữ liệu test/demo
- * Dùng factories để tạo dữ liệu động với relationships
- */
-
 const Customer = require('../models/Customer');
 const { getMessage } = require('../i18n/messages');
 const { getDefaultLanguage } = require('../config/languageInventory');
 
-/**
- * Seed dữ liệu khách hàng
- * Tạo 100 khách hàng động
- */
 const seedCustomers = async () => {
   await Customer.deleteMany({});
 

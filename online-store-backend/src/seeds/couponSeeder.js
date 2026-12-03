@@ -1,17 +1,11 @@
-/**
- * Database Seeder - Khởi tạo dữ liệu test/demo
- * Dùng factories để tạo dữ liệu động với relationships
- */
-
 const Coupon = require('../models/Coupon');
 const Currency = require('../models/Currency');
 const CouponFactory = require('../factories/couponFactory');
 
 /**
- * Seed dữ liệu mã giảm giá
- * Tạo 12 coupons với relationships đến products và categories
- * @param {Array} products - Danh sách products
- * @param {Array} categories - Danh sách categories
+ * Tạo mã giảm giá mẫu gắn với sản phẩm và danh mục.
+ * @param {Array} products - Danh sách sản phẩm.
+ * @param {Array} categories - Danh sách danh mục.
  */
 const seedCoupons = async (products, categories) => {
   await Coupon.deleteMany({});
