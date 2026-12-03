@@ -1,9 +1,3 @@
-/**
- * API Routes - Định tuyến các endpoint
- * Kết nối controllers với HTTP methods (GET, POST, PUT, DELETE)
- * Bao gồm middleware xác thực, phân quyền, validation
- */
-
 const express = require('express');
 const router = express.Router();
 const {
@@ -46,7 +40,7 @@ const {
 
 /**
  * POST /api/users - Đăng ký tài khoản người dùng mới
- * GET /api/users - Lấy danh sách tất cả người dùng (Admin only, phân trang)
+ * GET /api/users - Lấy danh sách người dùng (chỉ super-admin, có phân trang)
  */
 router.route('/')
   .post(registerLimiter, validateRegister, handleValidationErrors, registerUser)
@@ -58,29 +52,29 @@ router.route('/')
 router.post('/login', loginLimiter, validateLogin, handleValidationErrors, authUser);
 
 /**
- * POST /api/users/admin/create - Tạo user mới bởi Admin
- * Admin có thể chỉ định role, username, email, password
+ * POST /api/users/admin/create - Tạo người dùng bởi super-admin
+ * Có thể chỉ định vai trò, username, email và mật khẩu.
  */
 router.post('/admin/create', protect, superAdmin, createUserByAdmin);
 
 /**
- * POST /api/users/logout - Đăng xuất - Clear refresh token cookie
+ * POST /api/users/logout - Đăng xuất và xóa refresh token khỏi cookie.
  */
 router.post('/logout', logoutUser);
 
 /**
  * POST /api/users/refresh - Refresh access token bằng refresh token
- * Rate limited: 30 attempts per hour per user/IP
+ * Có giới hạn tần suất yêu cầu theo người dùng hoặc địa chỉ IP.
  */
 router.post('/refresh', refreshTokenLimiter, refreshAccessToken);
 
 /**
- * POST /api/users/forgot-password - Request password reset token
+ * POST /api/users/forgot-password - Yêu cầu mã đặt lại mật khẩu.
  */
 router.post('/forgot-password', passwordResetLimiter, forgotPassword);
 
 /**
- * POST /api/users/reset-password - Reset password với reset token
+ * POST /api/users/reset-password - Đặt lại mật khẩu bằng mã xác nhận.
  */
 router.post('/reset-password', passwordResetLimiter, resetPassword);
 
@@ -103,17 +97,19 @@ router.route('/profile')
   .put(protect, validateUpdateProfile, handleValidationErrors, updateUserProfile);
 
 /**
- * PUT /api/users/avatar - Attach validated R2 avatar
+ * PUT /api/users/avatar - Cập nhật ảnh đại diện bằng tài nguyên R2 đã xác thực.
  * @body avatarAsset
- * @access Private
+ * @access Yêu cầu đăng nhập
  */
 router.put('/avatar', protect, uploadUserAvatar);
+
+/** PUT /api/users/:id/avatar - Cập nhật ảnh đại diện người dùng (chỉ super-admin). */
 router.put('/:id/avatar', protect, superAdmin, uploadManagedUserAvatar);
 
 /**
- * GET /api/users/:id - Lấy chi tiết người dùng (Admin only)
- * PUT /api/users/:id - Cập nhật người dùng (Admin only)
- * DELETE /api/users/:id - Xóa mềm người dùng (Admin only)
+ * GET /api/users/:id - Lấy chi tiết người dùng (chỉ super-admin)
+ * PUT /api/users/:id - Cập nhật người dùng (chỉ super-admin)
+ * DELETE /api/users/:id - Xóa mềm người dùng (chỉ super-admin)
  */
 router.route('/:id')
   .get(protect, superAdmin, getUserById)
@@ -121,24 +117,24 @@ router.route('/:id')
   .delete(protect, superAdmin, deleteUser);
 
 /**
- * PUT /api/users/:id/restore - Khôi phục người dùng đã xóa mềm (Admin only)
+ * PUT /api/users/:id/restore - Khôi phục người dùng đã xóa mềm (chỉ super-admin)
  */
 router.put('/:id/restore', protect, superAdmin, restoreUser);
 
 /**
- * DELETE /api/users/:id/hard - Xóa cứng người dùng (Admin only)
+ * DELETE /api/users/:id/hard - Xóa cứng người dùng (chỉ super-admin)
  */
 router.delete('/:id/hard', protect, superAdmin, hardDeleteUser);
 
 /**
- * POST /api/users/test-email - Test gửi email xác minh (development only)
+ * POST /api/users/test-email - Gửi email xác minh thử nghiệm (chỉ trong môi trường phát triển).
  * Để test email configuration
  */
 router.post('/test-email', testSendEmail);
 
 /**
  * GET /api/users/auth/google - Chuyển hướng tới trang đăng nhập Google
- * GET /api/users/auth/google/callback - Google OAuth callback endpoint
+ * GET /api/users/auth/google/callback - Endpoint callback đăng nhập OAuth Google.
  */
 router.get('/auth/google', googleAuth);
 router.get('/auth/google/callback', googleAuthCallback);
