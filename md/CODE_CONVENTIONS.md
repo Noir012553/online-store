@@ -167,3 +167,15 @@ React/Next.js thường phù hợp với function component, hook và hàm thu�
 - OOP/SOLID là công cụ, không phải yêu cầu biến mọi hàm thành class.
 - Ưu tiên đơn giản, validate ở ranh giới, xác minh bảo mật ở backend, và kiểm tra hành vi quan trọng bằng test.
 - Với code cũ, giữ pattern cục bộ trừ khi có lý do rõ ràng để thay đổi.
+
+## Ghi nhận phạm vi chuẩn hóa comment
+
+Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc trên tại các file sau:
+
+- **Thanh toán:** `online-store-backend/src/services/paymentService.js`, `online-store-backend/src/adapters/payment/VnpayAdapter.js`.
+- **Middleware, khách hàng và địa chỉ:** `online-store-backend/src/middleware/rateLimitMiddleware.js`, `online-store-backend/src/middleware/authMiddleware.js`, `online-store-backend/src/models/Customer.js`, `online-store-backend/src/seeds/addressSeeder.js`.
+- **Giao nhận GHN:** `online-store-backend/src/services/ghnService.js`, `online-store-backend/src/controllers/shipmentController.js`, `online-store-backend/src/controllers/shippingProviderController.js`.
+- **Sản phẩm và dịch thuật:** `online-store-backend/src/utils/translationValidator.js`, `online-store-backend/src/utils/productImportValidator.js`, `online-store-backend/src/utils/specNormalizer.js`, `online-store-backend/src/services/translationSeederService.js`, `online-store-backend/src/services/translationHelper.js`, `online-store-backend/src/services/translationSeederHelper.js`.
+- **Đơn hàng và xác thực:** `online-store-backend/src/controllers/orderController.js`, `online-store-backend/src/controllers/customerController.js`, `online-store-backend/src/services/orderCustomerRepairService.js`, `online-store-backend/src/controllers/userController.js`, `online-store-backend/src/utils/generateToken.js`.
+
+Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
