@@ -25,7 +25,7 @@ const getShippingProviders = asyncHandler(async (req, res) => {
     .limit(pageSize)
     .skip(pageSize * (page - 1));
 
-  // Overlay shipping service names based on lang (Rule #2: Dynamic Data with locale)
+  // Chuyển tên dịch vụ sang ngôn ngữ được yêu cầu.
   const activeLangs = getActiveLangCodes();
   providers = providers.map(provider => {
     const providerObj = provider.toObject ? provider.toObject() : provider;
@@ -72,7 +72,7 @@ const getShippingProviderById = asyncHandler(async (req, res) => {
     return res.status(404).json({ message: getMessage(req.lang, 'admin-controllers-messages.shipping_provider_not_found') });
   }
 
-  // Overlay shipping service names based on lang (Rule #2: Dynamic Data with locale)
+  // Chuyển tên dịch vụ sang ngôn ngữ được yêu cầu.
   const providerObj = provider.toObject ? provider.toObject() : provider;
   const langUpper = lang.toUpperCase();
   provider = {
@@ -312,23 +312,20 @@ function getDefaultServiceTypes(code) {
 }
 
 /**
- * Admin endpoint để sync location data từ GHN API
+ * Đồng bộ dữ liệu địa giới hành chính từ GHN.
  * @route POST /api/shipping-providers/admin/sync-locations
- * @access Admin only
+ * @access Chỉ quản trị viên.
  */
 const syncLocationData = asyncHandler(async (req, res) => {
 
   try {
-    // Fetch provinces from GHN API
     const provinces = await ghnService.getProvinces();
     if (!provinces || provinces.length === 0) {
       throw new Error('No provinces fetched from GHN API');
     }
 
-    // Clear old provinces
     await Province.deleteMany({ provider: 'ghn' });
 
-    // Save new provinces
     let provinceCount = 0;
     const provinceDocs = provinces.map((p) => ({
       provider: 'ghn',
@@ -340,9 +337,7 @@ const syncLocationData = asyncHandler(async (req, res) => {
     await Province.insertMany(provinceDocs);
     provinceCount = provinceDocs.length;
 
-    // Fetch all districts, collect docs, then batch insert once.
-    // BEFORE: Loop N provinces × 1 insertMany = N DB operations
-    // AFTER: Fetch N in parallel → collect → 1 insertMany = 1 DB operation
+    // Tải quận/huyện song song rồi ghi một lần để tránh phát sinh một truy vấn ghi cho mỗi tỉnh.
     if (process.env.NODE_ENV === 'development') {
       console.log(`${CLI_SYMBOLS.progress} [Step 1/3] Fetching districts for all provinces...`);
       console.time(`  ${CLI_SYMBOLS.duration} Bulk fetch & insert districts`);
@@ -373,11 +368,9 @@ const syncLocationData = asyncHandler(async (req, res) => {
       }
     });
 
-    // Wait for ALL district fetches in parallel
     const districtBatches = await Promise.all(districtFetchPromises);
     districtBatches.forEach(batch => allDistrictDocs.push(...batch));
 
-    // Bulk insert all districts at once
     if (allDistrictDocs.length > 0) {
       await District.insertMany(allDistrictDocs, { ordered: false });
       totalDistricts = allDistrictDocs.length;
@@ -389,9 +382,7 @@ const syncLocationData = asyncHandler(async (req, res) => {
       console.timeEnd(`  ${CLI_SYMBOLS.duration} Bulk fetch & insert districts`);
     }
 
-    // Fetch all wards, collect docs, then batch insert once.
-    // BEFORE: Loop M districts × 1 insertMany = M DB operations
-    // AFTER: Fetch M in parallel → collect → 1 insertMany = 1 DB operation
+    // Tải phường/xã song song rồi ghi một lần để tránh phát sinh một truy vấn ghi cho mỗi quận/huyện.
     if (process.env.NODE_ENV === 'development') {
       console.log(`${CLI_SYMBOLS.progress} [Step 2/3] Fetching wards for all districts...`);
       console.time(`  ${CLI_SYMBOLS.duration} Bulk fetch & insert wards`);
@@ -423,11 +414,9 @@ const syncLocationData = asyncHandler(async (req, res) => {
       }
     });
 
-    // Wait for ALL ward fetches in parallel
     const wardBatches = await Promise.all(wardFetchPromises);
     wardBatches.forEach(batch => allWardDocs.push(...batch));
 
-    // Bulk insert all wards at once
     if (allWardDocs.length > 0) {
       await Ward.insertMany(allWardDocs, { ordered: false });
       totalWards = allWardDocs.length;
