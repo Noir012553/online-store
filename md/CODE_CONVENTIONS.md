@@ -190,6 +190,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Đăng ký bản tin:** `online-store-backend/src/controllers/newsletterController.js`, `online-store-backend/src/routes/newsletterRoutes.js`.
 - **Người dùng:** `online-store-backend/src/models/User.js`.
 - **Đơn hàng:** `online-store-backend/src/models/Order.js`.
+- **Cache bản dịch nội dung người dùng:** `online-store-backend/src/models/UserContentTranslationCache.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
