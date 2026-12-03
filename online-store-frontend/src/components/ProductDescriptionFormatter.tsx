@@ -35,7 +35,7 @@ const sanitizeDescription = (text: string): string => {
 
   cleaned = cleaned.replace(/^\s*(?:here(?:'s| is) the translated text|here is the translation|translated text|translation)\s*:\s*/i, '');
 
-  // Decode entities before stripping encoded tags.
+  // Giải mã entity trước khi loại bỏ các thẻ được mã hóa.
   cleaned = cleaned
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
@@ -45,7 +45,7 @@ const sanitizeDescription = (text: string): string => {
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
 
-  // Preserve paragraph boundaries while stripping markup.
+  // Giữ ranh giới đoạn văn khi loại bỏ markup.
   cleaned = cleaned
     .replace(/<\s*(script|style|iframe|object|embed|template|noscript)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '\n')
     .replace(/<\s*\/?\s*(?:br|hr|p|div|li|tr|section|article|h[1-6]|ul|ol|table|thead|tbody|dl|dt|dd)\b[^>]*>/gi, '\n')
@@ -81,7 +81,6 @@ const DescriptionPoints = ({ paragraphs }: { paragraphs: string[] }) => (
   </ul>
 );
 
-/** Renders product description paragraphs with optional expand/collapse. */
 export const ProductDescriptionFormatter: React.FC<Props> = ({
   text,
   className = "mb-4",
