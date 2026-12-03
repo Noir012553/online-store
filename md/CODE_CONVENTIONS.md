@@ -179,3 +179,5 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Đơn hàng và xác thực:** `online-store-backend/src/controllers/orderController.js`, `online-store-backend/src/controllers/customerController.js`, `online-store-backend/src/services/orderCustomerRepairService.js`, `online-store-backend/src/controllers/userController.js`, `online-store-backend/src/utils/generateToken.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
+
+Ở các lần chuẩn hóa tiếp theo, kiểm tra danh sách trên trước và không rà soát hoặc chỉnh lại các file đã ghi nhận. Chỉ mở lại file khi có yêu cầu cụ thể hoặc comment/hành vi liên quan đã thay đổi; sau khi chuẩn hóa file mới, bổ sung file đó vào danh sách để tránh lặp việc.
