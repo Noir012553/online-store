@@ -7,8 +7,7 @@ const SHADOW_WRITES_ENABLED = process.env.SHADOW_WRITES_ENABLED === 'true';
 
 class TranslationShadowWriteService {
   /**
-   * Write product translation to NEW schema (for Phase 1)
-   * Aggregates specs into a single document
+   * Ghi bản dịch sản phẩm vào schema mới và gom thông số vào một document.
    */
   static async writeShadowProductTranslation(productId, targetLang, translationData) {
     if (!SHADOW_WRITES_ENABLED) return null;
@@ -42,9 +41,6 @@ class TranslationShadowWriteService {
     }
   }
 
-  /**
-   * Write review/comment translation to NEW schema
-   */
   static async writeShadowUserContentTranslation(entityId, entityType, targetLang, translationData) {
     if (!SHADOW_WRITES_ENABLED) return null;
 
@@ -76,9 +72,6 @@ class TranslationShadowWriteService {
     }
   }
 
-  /**
-   * Log audit trail when admin overrides translation
-   */
   static async logAuditTrail(auditData) {
     try {
       const { hashKey: auditHashKey, userId, userName, action, oldValue, newValue, entityId, entityType, targetLang, reason, ipAddress, userAgent } = auditData;
@@ -112,9 +105,6 @@ class TranslationShadowWriteService {
     }
   }
 
-  /**
-   * Get all product translations from NEW schema
-   */
   static async getProductTranslationFromNewSchema(productId, targetLang) {
     try {
       const translation = await ProductCatalogTranslationCache.findOne({
@@ -137,9 +127,6 @@ class TranslationShadowWriteService {
     }
   }
 
-  /**
-   * Get user content translation from NEW schema
-   */
   static async getUserContentTranslationFromNewSchema(entityId, entityType, targetLang) {
     try {
       const translation = await UserContentTranslationCache.findOne({
@@ -159,9 +146,6 @@ class TranslationShadowWriteService {
     }
   }
 
-  /**
-   * Check if shadow writes are enabled
-   */
   static isShadowWriteEnabled() {
     return SHADOW_WRITES_ENABLED;
   }

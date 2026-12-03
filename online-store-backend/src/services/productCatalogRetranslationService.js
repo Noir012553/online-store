@@ -206,9 +206,7 @@ const retranslateProductUnlocked = async (
     if (currentCanonical) return currentCanonical;
 
     const checkpointErrors = checkpointValidation?.validationErrors || [];
-    // Reusing a checkpoint candidate for mixed_language tends to replay the same
-    // leak (the model copies its previous output), so mixed_language always gets
-    // a fresh provider call from the original source instead.
+    // Khi bật retryMixedLanguage, không tái sử dụng checkpoint lỗi này vì thường lặp rò rỉ cũ; hãy dịch lại từ nguồn.
     const hasCheckpointMixedLanguage = retryMixedLanguage
       && checkpointErrors.includes('mixed_language');
     const retryableCheckpointCandidate = Boolean(completed?.payload && !hasCheckpointMixedLanguage
