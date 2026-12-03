@@ -273,7 +273,6 @@ export const AuthProvider = ({
 
       clearPersistedRefreshBlockState();
 
-      // Xóa trạng thái React.
       setUser(null);
 
 

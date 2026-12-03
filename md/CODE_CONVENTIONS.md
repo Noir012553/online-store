@@ -209,6 +209,8 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Dịch thuật động:** `online-store-frontend/src/pages/admin/translationsDynamic.tsx`.
 - **Adapter dữ liệu:** `online-store-frontend/src/lib/adapters.ts`.
 - **Áp dụng bản dịch:** `online-store-frontend/src/lib/translationHelper.ts`.
+- **Cấu hình backend:** `online-store-frontend/src/config.ts`.
+- **Xác thực người dùng:** `online-store-frontend/src/lib/context/AuthContext.tsx`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
