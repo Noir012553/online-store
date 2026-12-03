@@ -11,9 +11,9 @@
 
 const { CLI_SYMBOLS } = require('../utils/cliSymbols');
 
-// Module registry: định nghĩa thứ tự & dependencies
+// Khai báo thông tin và phụ thuộc của từng module seed.
 const SEED_MODULES = {
-  // LAYER 1: i18n (LUÔN chạy đầu tiên, không có dependencies)
+  // LAYER 1: Nhóm module i18n; thứ tự chạy phụ thuộc vào SEED_PHASES và depends.
   languages: {
     name: `System Languages (${require('../config/languageInventory').getActiveLangCodes().join(', ')})`,
     layer: 1,
@@ -64,7 +64,7 @@ const SEED_MODULES = {
     importance: 'CRITICAL',
   },
 
-  // LAYER 2: Core Entities
+  // LAYER 2: Nhóm thực thể cốt lõi.
   users: {
     name: 'Users (admin, user1, user2)',
     layer: 2,
@@ -203,10 +203,10 @@ const SEED_PHASES = {
 };
 
 /**
- * Resolve dependencies recursively
- * @param {string} moduleName
- * @param {Set} visited - track cycles
- * @returns {string[]} - sorted list of modules to run
+ * Phân giải đệ quy các phụ thuộc của module.
+ * @param {string} moduleName - Tên module cần phân giải
+ * @param {Set<string>} visited - Module đã xử lý để tránh lặp vô hạn
+ * @returns {string[]} Danh sách module với phụ thuộc đứng trước
  */
 function resolveDependencies(moduleName, visited = new Set()) {
   if (!SEED_MODULES[moduleName]) {
@@ -214,7 +214,7 @@ function resolveDependencies(moduleName, visited = new Set()) {
   }
 
   if (visited.has(moduleName)) {
-    return []; // Already processed
+    return [];
   }
 
   visited.add(moduleName);
@@ -230,9 +230,9 @@ function resolveDependencies(moduleName, visited = new Set()) {
 }
 
 /**
- * Resolve a list of modules with all dependencies
- * @param {string[]} moduleNames
- * @returns {string[]} - sorted list with all deps
+ * Phân giải danh sách module cùng các phụ thuộc.
+ * @param {string[]} moduleNames - Danh sách module cần chạy
+ * @returns {string[]} Danh sách module với phụ thuộc đứng trước
  */
 function resolveModules(moduleNames) {
   const visited = new Set();
@@ -250,16 +250,14 @@ function resolveModules(moduleNames) {
   return result;
 }
 
-/**
- * List all available modules
- */
+/** Liệt kê các module seed hiện có. */
 function listModules() {
   console.log(`\n${CLI_SYMBOLS.list} Available Seed Modules:\n`);
   
   const layer1 = Object.entries(SEED_MODULES).filter(([_, m]) => m.layer === 1);
   const layer2 = Object.entries(SEED_MODULES).filter(([_, m]) => m.layer === 2);
 
-  console.log(`${CLI_SYMBOLS.globe} LAYER 1 (i18n - Always First):`);
+  console.log(`${CLI_SYMBOLS.globe} LAYER 1 (i18n):`);
   layer1.forEach(([key, mod]) => {
     console.log(`  ${key.padEnd(25)} - ${mod.name} [${mod.importance}]`);
   });
