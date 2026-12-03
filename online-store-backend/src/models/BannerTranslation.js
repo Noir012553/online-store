@@ -41,7 +41,7 @@ const bannerTranslationSchema = mongoose.Schema(
   }
 );
 
-// Ensure unique banner + language combination
+// Mỗi banner chỉ có một bản dịch cho từng ngôn ngữ.
 bannerTranslationSchema.index({ bannerId: 1, language: 1 }, { unique: true });
 bannerTranslationSchema.index({ bannerId: 1 });
 bannerTranslationSchema.index({ language: 1 });
