@@ -101,7 +101,6 @@ function AppContent({ Component, pageProps }: AppContentProps) {
     router = null;
   }
 
-  // Cập nhật thuộc tính lang của HTML khi locale thay đổi.
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);

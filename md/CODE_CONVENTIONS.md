@@ -211,6 +211,8 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Áp dụng bản dịch:** `online-store-frontend/src/lib/translationHelper.ts`.
 - **Cấu hình backend:** `online-store-frontend/src/config.ts`.
 - **Xác thực người dùng:** `online-store-frontend/src/lib/context/AuthContext.tsx`.
+- **Thanh toán checkout:** `online-store-frontend/src/context/CheckoutContext.tsx`.
+- **Khởi tạo ứng dụng:** `online-store-frontend/src/pages/_app.tsx`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
