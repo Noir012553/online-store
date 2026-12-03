@@ -17,19 +17,19 @@ const assetMetadataSchema = new mongoose.Schema({
  * Schema cho người dùng hệ thống
  *
  * @field {String} username - Tên đăng nhập (duy nhất, bắt buộc)
- * @field {String} name - Tên hiển thị người dùng (dùng cho review, profile, etc.)
+ * @field {String} name - Tên hiển thị của người dùng, dùng cho đánh giá, hồ sơ, v.v.
  * @field {String} email - Email (duy nhất, bắt buộc, lowercase)
  * @field {String} password - Mật khẩu (được mã hóa với bcrypt)
  * @field {String} role - Vai trò: 'user' (mặc định) / 'admin' / 'super-admin'
  * @field {String} profileImage - URL hình ảnh avatar/profile người dùng (không bắt buộc)
  * @field {Boolean} isDeleted - Cờ xóa mềm (mặc định: false)
- * @field {Date} createdAt - Thời điểm tạo (auto)
- * @field {Date} updatedAt - Thời điểm cập nhật (auto)
+ * @field {Date} createdAt - Thời điểm tạo (tự động).
+ * @field {Date} updatedAt - Thời điểm cập nhật (tự động).
  *
- * @index {isDeleted} - Filter soft-deleted users
+ * @index {isDeleted} - Lọc người dùng đã xóa mềm.
  *
- * @hook pre('save') - Mã hóa mật khẩu trước khi lưu (nếu có thay đổi)
- * @method matchPassword - So sánh mật khẩu nhập với mật khẩu đã lưu
+ * @hook pre('save') - Mã hóa mật khẩu trước khi lưu nếu mật khẩu thay đổi.
+ * @method matchPassword - So sánh mật khẩu nhập vào với mật khẩu đã lưu.
  */
 const UserSchema = new mongoose.Schema({
     username: {
@@ -89,7 +89,7 @@ const UserSchema = new mongoose.Schema({
         default: '0',
         select: false,
     },
-    // OAuth Provider fields
+    // Thông tin liên kết với nhà cung cấp OAuth.
     provider: {
         type: String,
         enum: ['local', 'facebook', 'github', 'google'],
@@ -138,13 +138,11 @@ const UserSchema = new mongoose.Schema({
 });
 
 /**
- * Pre-save hook: Mã hóa mật khẩu nếu có thay đổi
- * Sử dụng bcrypt với salt round = 10
- *
- * Bỏ qua hash khi password không bị thay đổi
+ * Hook `pre('save')`: mã hóa mật khẩu khi có thay đổi bằng bcrypt với 10 vòng salt.
+ * Bỏ qua bước này nếu mật khẩu không đổi hoặc không có giá trị.
  */
 UserSchema.pre('save', async function() {
-    // Skip password hashing if password not modified or is null/undefined
+    // Bỏ qua mã hóa nếu mật khẩu không đổi hoặc không có giá trị.
     if (!this.isModified('password') || !this.password) {
         return;
     }
@@ -153,9 +151,9 @@ UserSchema.pre('save', async function() {
 });
 
 /**
- * Instance method: So sánh mật khẩu nhập với mật khẩu đã lưu
- * @param {String} enteredPassword - Mật khẩu nhập vào
- * @returns {Promise<Boolean>} true nếu khớp, false nếu không
+ * So sánh mật khẩu nhập vào với mật khẩu đã lưu.
+ * @param {String} enteredPassword - Mật khẩu cần kiểm tra.
+ * @returns {Promise<Boolean>} `true` nếu khớp, `false` nếu không khớp.
  */
 UserSchema.methods.matchPassword = async function(enteredPassword) {
     return await bcrypt.compare(enteredPassword, this.password);

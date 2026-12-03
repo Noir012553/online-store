@@ -188,6 +188,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Nhập dữ liệu:** `online-store-backend/src/utils/importAdapters/ImportAdapterManager.js`.
 - **Giao dịch thanh toán:** `online-store-backend/src/models/Payment.js`.
 - **Đăng ký bản tin:** `online-store-backend/src/controllers/newsletterController.js`, `online-store-backend/src/routes/newsletterRoutes.js`.
+- **Người dùng:** `online-store-backend/src/models/User.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
