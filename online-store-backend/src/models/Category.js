@@ -1,23 +1,20 @@
-/**
- * Model danh mục sản phẩm
- * Quản lý các danh mục: Laptops, Accessories, Peripherals, Software, Storage, Networking
- * Hỗ trợ soft delete, phân trang, tìm kiếm
- */
+/** Schema danh mục sản phẩm với hỗ trợ xóa mềm. */
 
 const mongoose = require('mongoose');
 
 /**
- * Schema cho danh mục sản phẩm
- *
- * @field {String} name - Tên danh mục (duy nhất, bắt buộc)
- *   Ví dụ: Laptops, Accessories, Peripherals, Software, Storage, Networking
- * @field {String} description - Mô tả danh mục
- * @field {String} key - Khóa tham chiếu để dịch (ví dụ: 'gaming_laptop')
- * @field {Boolean} isDeleted - Cờ xóa mềm (mặc định: false)
- * @field {Date} createdAt - Thời điểm tạo (auto)
- * @field {Date} updatedAt - Thời điểm cập nhật (auto)
- *
- * @index {name, isDeleted} - Tìm danh mục theo tên + filter xóa mềm
+ * Schema cho danh mục sản phẩm.
+ * @field {String} name - Tên danh mục, bắt buộc và duy nhất.
+ * @field {String[]} sourceNames - Các tên nguồn của danh mục.
+ * @field {String} description - Mô tả danh mục.
+ * @field {String} key - Khóa duy nhất của danh mục.
+ * @field {String} slug - Đường dẫn thân thiện, duy nhất.
+ * @field {String} translationKey - Khóa dùng để tra bản dịch.
+ * @field {String} icon - Tên biểu tượng.
+ * @field {String} image - URL hình ảnh.
+ * @field {Boolean} isDeleted - Trạng thái xóa mềm, mặc định là false.
+ * @field {Date} createdAt - Thời điểm tạo tự động.
+ * @field {Date} updatedAt - Thời điểm cập nhật tự động.
  */
 const categorySchema = mongoose.Schema(
   {
@@ -64,7 +61,6 @@ const categorySchema = mongoose.Schema(
   }
 );
 
-// Indexes để tối ưu query
 categorySchema.index({ name: 1, isDeleted: 1 });
 categorySchema.index({ isDeleted: 1, _id: 1 });
 
