@@ -1,9 +1,3 @@
-/**
- * API Routes - Định tuyến các endpoint
- * Kết nối controllers với HTTP methods (GET, POST, PUT, DELETE)
- * Bao gồm middleware xác thực, phân quyền
- */
-
 const express = require('express');
 const router = express.Router();
 const asyncHandler = require('express-async-handler');
@@ -46,31 +40,30 @@ const { validateImageUpload, validateImportUpload } = require('../middleware/upl
 
 
 /**
- * GET /api/products/stats/overview - Lấy thống kê chung cửa hàng
+ * GET /api/products/stats/overview - Lấy thống kê tổng quan của cửa hàng.
  */
 router.get('/stats/overview', getStatsOverview);
 router.get('/about/media', getAboutMedia);
 
 /**
- * GET /api/products/testimonials/featured - Lấy testimonials từ reviews
+ * GET /api/products/testimonials/featured - Lấy đánh giá nổi bật từ review sản phẩm.
  */
 router.get('/testimonials/featured', getTestimonials);
 
 /**
- * GET /api/products/top/rated - Lấy sản phẩm được đánh giá cao nhất
+ * GET /api/products/top/rated - Lấy sản phẩm có đánh giá cao nhất.
  */
 router.get('/top/rated', getTopRatedProducts);
 
 /**
- * GET /api/products/featured - Lấy sản phẩm tối ưu (không populate reviews)
- * Dùng cho home page để tránh timeout khi fetch nhiều products
+ * GET /api/products/featured/list - Lấy danh sách sản phẩm nổi bật.
+ * Dùng cho trang chủ để giảm nguy cơ timeout khi tải nhiều sản phẩm.
  */
 router.get('/featured/list', getFeaturedProducts);
 
-/**
- * GET /api/products/admin/translations - Lấy toàn bộ sản phẩm cho trang quản lý bản dịch
- */
 router.get('/admin/list', protect, admin, getAdminProducts);
+
+/** GET /api/products/admin/translations - Lấy sản phẩm cho trang quản lý bản dịch. */
 router.get('/admin/translations', protect, admin, getAdminTranslationProducts);
 router.post('/admin/import-file', protect, admin, uploadLimiter, importConcurrencyLimiter, uploadImport.single('file'), validateImportUpload, importProductsFromFile);
 router.get('/admin/import-guide', protect, admin, getImportGuide);
@@ -99,10 +92,6 @@ router.get('/admin/export-jobs/:id/download', protect, admin, asyncHandler(async
   await downloadExportJob(req.params.id, res, next, req.user._id);
 }));
 
-/**
- * GET /api/products - Lấy danh sách sản phẩm (phân trang, tìm kiếm, lọc)
- * POST /api/products - Tạo sản phẩm mới (Admin only, upload ảnh bắt buộc)
- */
 /**
  * @openapi
  * /api/products:
@@ -135,24 +124,17 @@ router.route('/')
   .get(getProducts)
   .post(protect, admin, uploadLimiter, uploadMemory.single('image'), validateImageUpload, createProduct);
 
-/**
- * GET /api/products/deleted/list - Lấy danh sách sản phẩm đã xóa (Admin only)
- */
+/** GET /api/products/deleted/list - Lấy danh sách sản phẩm đã xóa (dùng middleware admin). */
 router.get('/deleted/list', protect, admin, getDeletedProducts);
 
 /**
- * GET /api/products/:id/translations - Lấy bản dịch sản phẩm theo ngôn ngữ
- * Query params: lang (default: from config DEFAULT_LANGUAGE)
+ * GET /api/products/:id/translations - Lấy bản dịch sản phẩm theo ngôn ngữ.
+ * Query `lang` mặc định theo ngôn ngữ của hệ thống.
  */
 router.get('/:id/translations', getProductTranslations);
 router.get('/sitemap.xml', getProductSitemap);
 router.get('/slug/:slug', getProductBySlug);
 
-/**
- * GET /api/products/:id - Lấy chi tiết sản phẩm
- * PUT /api/products/:id - Cập nhật sản phẩm (Admin only)
- * DELETE /api/products/:id - Xóa mềm sản phẩm (Admin only)
- */
 /**
  * @openapi
  * /api/products/{id}:
@@ -179,21 +161,19 @@ router.route('/:id')
   .delete(protect, admin, deleteProduct);
 
 /**
- * PUT /api/products/:id/restore - Khôi phục sản phẩm đã xóa (Admin only)
+ * PUT /api/products/:id/restore - Khôi phục sản phẩm đã xóa (dùng middleware admin).
  */
 router.put('/:id/restore', protect, admin, restoreProduct);
 
 /**
- * DELETE /api/products/:id/hard - Xóa cứng sản phẩm (Admin only)
- * Xóa vĩnh viễn khỏi database và R2
- * Soft delete (mark isDeleted=true) dành cho regular admin
- * Hard delete (vĩnh viễn xóa + cleanup file) dành cho admin/super-admin
+ * DELETE /api/products/:id/hard - Xóa vĩnh viễn sản phẩm và tài nguyên R2.
+ * Route dùng middleware `admin`, giống các thao tác quản trị sản phẩm khác.
  */
 router.delete('/:id/hard', protect, admin, hardDeleteProduct);
 
 /**
- * POST /api/products/upload - Tải lên ảnh sản phẩm lên R2 (Admin only)
- * Returns: { image: R2 public URL, asset: R2 asset reference }
+ * POST /api/products/upload - Tải ảnh sản phẩm lên R2 (dùng middleware admin).
+ * Trả về URL công khai và thông tin tham chiếu tài nguyên R2.
  */
 router.post('/upload', protect, admin, uploadLimiter, uploadMemory.single('image'), validateImageUpload, asyncHandler(async (req, res) => {
   if (!req.file) {
