@@ -170,7 +170,7 @@ React/Next.js thường phù hợp với function component, hook và hàm thu�
 
 ## Ghi nhận phạm vi chuẩn hóa comment
 
-Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc trên tại các file sau:
+Comment trong backend và frontend đã được rà soát và chuẩn hóa theo các nguyên tắc trên tại các file sau:
 
 - **Thanh toán:** `online-store-backend/src/services/paymentService.js`, `online-store-backend/src/adapters/payment/VnpayAdapter.js`.
 - **Middleware, khách hàng và địa chỉ:** `online-store-backend/src/middleware/rateLimitMiddleware.js`, `online-store-backend/src/middleware/authMiddleware.js`, `online-store-backend/src/models/Customer.js`, `online-store-backend/src/seeds/addressSeeder.js`.
@@ -261,6 +261,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`.
 - **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.
 - **API danh mục và mã giảm giá:** `online-store-backend/src/controllers/categoryController.js`, `online-store-backend/src/controllers/couponController.js`.
+- **API sản phẩm:** `online-store-backend/src/controllers/productController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
