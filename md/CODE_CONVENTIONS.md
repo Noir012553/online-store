@@ -228,6 +228,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Blacklist token:** `online-store-backend/src/utils/tokenBlacklist.js`.
 - **Timeout thao tác cơ sở dữ liệu:** `online-store-backend/src/utils/mongooseUtils.js`.
 - **Schema danh mục:** `online-store-backend/src/models/Category.js`.
+- **Schema tỷ giá:** `online-store-backend/src/models/ExchangeRate.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 
