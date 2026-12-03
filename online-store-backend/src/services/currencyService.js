@@ -1,9 +1,9 @@
 /**
- * CurrencyService - Service quản lý mệnh giá
+ * Dịch vụ quản lý tiền tệ.
  * Chức năng:
- * 1. CRUD mệnh giá (Currency)
- * 2. Validate mã tiền tệ
- * 3. Quản lý mệnh giá mặc định
+ * 1. CRUD đơn vị tiền tệ
+ * 2. Kiểm tra mã tiền tệ
+ * 3. Quản lý đơn vị tiền tệ mặc định
  */
 
 const Currency = require('../models/Currency');
@@ -11,12 +11,12 @@ const ExchangeRate = require('../models/ExchangeRate');
 
 class CurrencyService {
   /**
-   * Tạo mệnh giá mới
+   * Tạo đơn vị tiền tệ mới.
    * @param {Object} data - { code, name, symbol, position, decimalPlaces, isActive, isDefault, description }
-   * @returns {Object} Currency object
+   * @returns {Object} Đối tượng tiền tệ.
    */
   async createCurrency(data) {
-    // Nếu isDefault = true, cần set isDefault = false cho các mệnh giá khác
+    // Khi đặt làm mặc định, bỏ trạng thái mặc định của các đơn vị tiền tệ khác.
     if (data.isDefault) {
       await Currency.updateMany({ isDefault: true }, { isDefault: false });
     }
@@ -27,9 +27,9 @@ class CurrencyService {
   }
 
   /**
-   * Lấy tất cả mệnh giá
+   * Lấy tất cả đơn vị tiền tệ.
    * @param {Object} filter - { isActive, isDefault }
-   * @returns {Array} Danh sách Currency
+   * @returns {Array} Danh sách đơn vị tiền tệ.
    */
   async getCurrencies(filter = {}) {
     const query = {};
@@ -40,9 +40,9 @@ class CurrencyService {
   }
 
   /**
-   * Lấy mệnh giá theo code
+   * Lấy đơn vị tiền tệ theo mã.
    * @param {String} code - Mã tiền tệ (VND, USD, EUR...)
-   * @returns {Object} Currency object
+   * @returns {Object} Đối tượng tiền tệ.
    */
   async getCurrencyByCode(code) {
     const currency = await Currency.findOne({ code: code.toUpperCase() });
@@ -56,9 +56,9 @@ class CurrencyService {
   }
 
   /**
-   * Lấy mệnh giá theo ID
+   * Lấy đơn vị tiền tệ theo ID.
    * @param {String} id - MongoDB ID
-   * @returns {Object} Currency object
+   * @returns {Object} Đối tượng tiền tệ.
    */
   async getCurrencyById(id) {
     const currency = await Currency.findById(id);
@@ -71,10 +71,10 @@ class CurrencyService {
   }
 
   /**
-   * Cập nhật mệnh giá
+   * Cập nhật đơn vị tiền tệ.
    * @param {String} id - MongoDB ID
    * @param {Object} updates - Dữ liệu cập nhật
-   * @returns {Object} Currency object cập nhật
+   * @returns {Object} Đối tượng tiền tệ đã cập nhật.
    */
   async updateCurrency(id, updates) {
     const currency = await Currency.findById(id);
@@ -84,9 +84,9 @@ class CurrencyService {
       throw error;
     }
 
-    // Không được phép xóa mệnh giá mặc định
+    // Không được bỏ trạng thái mặc định nếu không có đơn vị tiền tệ mặc định khác.
     if (currency.isDefault && updates.isDefault === false) {
-      // Kiểm tra xem có mệnh giá mặc định khác không
+      // Kiểm tra xem có đơn vị tiền tệ mặc định khác không.
       const otherDefaults = await Currency.findOne({
         _id: { $ne: id },
         isDefault: true,
@@ -98,7 +98,7 @@ class CurrencyService {
       }
     }
 
-    // Nếu cập nhật isDefault = true, cần set isDefault = false cho các mệnh giá khác
+    // Khi đặt làm mặc định, bỏ trạng thái mặc định của các đơn vị tiền tệ khác.
     if (updates.isDefault === true) {
       await Currency.updateMany(
         { _id: { $ne: id }, isDefault: true },
@@ -112,7 +112,7 @@ class CurrencyService {
   }
 
   /**
-   * Xóa mệnh giá
+   * Xóa đơn vị tiền tệ.
    * @param {String} id - MongoDB ID
    */
   async deleteCurrency(id) {
@@ -123,7 +123,7 @@ class CurrencyService {
       throw error;
     }
 
-    // Không được xóa mệnh giá mặc định
+    // Không cho xóa đơn vị tiền tệ mặc định.
     if (currency.isDefault) {
       const error = new Error('Cannot delete default currency');
       error.code = 'CANNOT_DELETE_DEFAULT_CURRENCY';
@@ -131,7 +131,7 @@ class CurrencyService {
       throw error;
     }
 
-    // Kiểm tra xem có exchange rate nào dùng mệnh giá này không
+    // Không xóa đơn vị tiền tệ đang được tỷ giá sử dụng.
     const relatedRates = await ExchangeRate.findOne({
       $or: [{ fromCode: currency.code }, { toCode: currency.code }],
     });
@@ -147,8 +147,8 @@ class CurrencyService {
   }
 
   /**
-   * Lấy mệnh giá mặc định
-   * @returns {Object} Currency object
+   * Lấy đơn vị tiền tệ mặc định.
+   * @returns {Object} Đối tượng tiền tệ.
    */
   async getDefaultCurrency() {
     const currency = await Currency.findOne({ isDefault: true });
@@ -161,7 +161,7 @@ class CurrencyService {
   }
 
   /**
-   * Kiểm tra mệnh giá tồn tại
+   * Kiểm tra mã tiền tệ có tồn tại.
    * @param {String} code - Mã tiền tệ
    * @returns {Boolean}
    */
@@ -171,7 +171,7 @@ class CurrencyService {
   }
 
   /**
-   * Đếm tổng mệnh giá
+   * Đếm số đơn vị tiền tệ.
    * @returns {Number}
    */
   async countCurrencies(filter = {}) {
