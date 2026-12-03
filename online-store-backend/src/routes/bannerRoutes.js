@@ -22,26 +22,25 @@ const {
 
 const router = express.Router();
 
-// Static routes (no params)
+// Route tĩnh được đặt trước các route có tham số.
 router.get('/slots', getBannerSlots);
 router.get('/deleted/list', protect, admin, getDeletedBanners);
 
-// Collection routes
 router.get('/', getBanners);
 router.post('/', protect, admin, uploadLimiter, uploadMemory.single('image'), validateImageUpload, createBanner);
 
-// Translation routes (specific, must come before /:id routes)
+// Đặt route dịch thuật trước /:id để tránh bị khớp như một ID.
 router.get('/:id/translations', getBannerTranslations);
 router.post('/:id/translations', protect, admin, createBannerTranslation);
 router.post('/:id/auto-translate', protect, admin, autoTranslateBanner);
 router.put('/:id/translations/:translationId', protect, admin, updateBannerTranslation);
 router.delete('/:id/translations/:translationId', protect, admin, deleteBannerTranslation);
 
-// Special routes (before generic /:id routes)
+// Đặt route khôi phục và xóa cứng trước các route /:id.
 router.put('/:id/restore', protect, admin, restoreBanner);
 router.delete('/:id/hard', protect, admin, hardDeleteBanner);
 
-// Generic /:id routes (must be last)
+// Các route /:id tổng quát được đặt cuối.
 router.get('/:id', getBannerById);
 router.put('/:id', protect, admin, uploadLimiter, uploadMemory.single('image'), validateImageUpload, updateBanner);
 router.delete('/:id', protect, admin, deleteBanner);

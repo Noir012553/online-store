@@ -239,7 +239,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Trạng thái seed:** `online-store-backend/src/models/SeedStatus.js`.
 - **Cache dịch danh mục:** `online-store-backend/src/models/CategoryCatalogTranslationCache.js`.
 - **Bản dịch banner:** `online-store-backend/src/models/BannerTranslation.js`.
-- **Banner backend:** `online-store-backend/src/controllers/bannerController.js`.
+- **Banner backend:** `online-store-backend/src/controllers/bannerController.js`, `online-store-backend/src/routes/bannerRoutes.js`.
 - **Registry seed:** `online-store-backend/src/seeds/seedRegistry.js`.
 - **Seed bản dịch thông số:** `online-store-backend/src/seeds/specTranslationSeeder.js`.
 - **Seed lịch sử tỷ giá:** `online-store-backend/src/seeds/exchangeRateHistorySeeder.js`.
@@ -261,7 +261,7 @@ Comment trong backend và frontend đã được rà soát và chuẩn hóa theo
 - **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
 - **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`, `online-store-backend/src/routes/shippingRoutes.js`.
 - **Nhà vận chuyển:** `online-store-backend/src/controllers/shippingProviderController.js`, `online-store-backend/src/routes/shippingProviderRoutes.js`.
-- **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.
+- **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`, `online-store-backend/src/routes/addressRoutes.js`.
 - **API danh mục và mã giảm giá:** `online-store-backend/src/controllers/categoryController.js`, `online-store-backend/src/controllers/couponController.js`.
 - **API sản phẩm:** `online-store-backend/src/controllers/productController.js`.
 
