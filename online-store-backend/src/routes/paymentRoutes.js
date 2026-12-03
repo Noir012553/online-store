@@ -1,16 +1,17 @@
 /**
- * Payment Routes
+ * Các route thanh toán
  *
  * Endpoints:
- * POST   /api/payments/initiate          - Tạo payment session
- * GET    /api/payments/gateways          - Danh sách gateway
- * GET    /api/payments/debug             - Debug status (dev only)
- * GET    /api/payments/confirm/:orderId  - Xác nhận thanh toán
- * POST   /api/payments/webhook/:gateway  - Webhook callback
- * GET    /api/payments/history/:orderId  - Lịch sử thanh toán
- * GET    /api/payments/:paymentId        - Chi tiết payment
- * POST   /api/payments/:paymentId/refund - Hoàn tiền
- * GET    /api/payments                   - Danh sách tất cả payments (admin)
+ * POST /api/payments/initiate và /api/payments/create - Tạo payment session
+ * GET  /api/payments/methods và /api/payments/gateways - Danh sách phương thức thanh toán
+ * GET  /api/payments/debug/status - Trạng thái cấu hình (development, admin)
+ * POST /api/payments/capture/:orderId - Capture đơn PayPal
+ * GET  /api/payments/confirm/:orderId - Xác nhận thanh toán
+ * ALL  /api/payments/webhook/:gateway - Webhook callback tùy gateway
+ * GET  /api/payments/history/:orderId - Lịch sử thanh toán
+ * GET  /api/payments/:paymentId - Chi tiết payment
+ * POST /api/payments/:paymentId/refund - Hoàn tiền
+ * GET  /api/payments - Danh sách payment (admin)
  */
 
 const express = require('express');
@@ -26,17 +27,14 @@ const { getMessage } = require('../i18n/messages');
 
 const getPaymentLanguage = (req) => req.lang;
 
-// Webhook endpoint - không cần auth (nhưng verify signature)
-// PHẢI để trước các route khác để tránh conflict
-// QUAN TRỌNG: Chấp nhận cả GET và POST vì VNPAY gửi GET request callback
+// Webhook không cần đăng nhập nhưng phải xác minh chữ ký; đặt trước các route động để tránh xung đột.
+// VNPAY có thể gửi callback bằng GET hoặc POST.
 router.all('/webhook/:gateway', paymentController.handleWebhook);
 
-// ⚠️ VNPAY Callback Alias - Nếu VNPAY Dashboard cấu hình URL khác
-// VD: https://backend.manln.online/vnpay-api/webhook/vnpay
-// Forward tới /api/payments/webhook/vnpay
+// Dùng cùng handler khi VNPAY Dashboard cấu hình URL có tiền tố `vnpay-api`.
 router.all('/vnpay-api/webhook/:gateway', paymentController.handleWebhook);
 
-// Public endpoints
+// Các route công khai.
 router.get('/methods', paymentController.getAvailablePaymentMethods);
 router.get('/gateways', paymentController.getSupportedGateways);
 
@@ -55,7 +53,7 @@ const requireDevelopment = (req, res, next) => {
 
 router.use('/debug', protect, admin, requireDevelopment);
 
-// Debug endpoint (chỉ cho development)
+// Các route debug chỉ dành cho admin trong môi trường phát triển.
 router.get('/debug/status', asyncHandler(async (req, res) => {
   const paymentLang = getPaymentLanguage(req);
   const supportedGateways = paymentService.getSupportedGateways();
@@ -79,7 +77,7 @@ router.get('/debug/status', asyncHandler(async (req, res) => {
   });
 }));
 
-// Debug endpoint: Complete flow test - Create payment + webhook for specific order
+// Kiểm thử luồng tạo payment và gửi webhook cho order cụ thể.
 router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
   const paymentLang = getPaymentLanguage(req);
 
@@ -104,7 +102,7 @@ router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
   }
 
   try {
-    // Step 1: Create payment session
+    // Tạo payment session.
     const paymentResult = await paymentService.initiatePayment(
       orderId,
       'vnpay',
@@ -127,7 +125,7 @@ router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
     const paymentId = paymentResult.data.paymentId;
     const requestData = paymentResult.data.requestData;
 
-    // Step 2: Create webhook payload
+    // Tạo payload webhook.
     const vnpayAdapter = paymentService.adapters['vnpay'];
 
     const createDate = new Date();
@@ -154,14 +152,14 @@ router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
       vnp_OrderInfo: requestData.vnp_OrderInfo,
       vnp_OrderType: '190000',
       vnp_PayDate: vnpCreateDate,
-      vnp_ResponseCode: '00', // Success
+      vnp_ResponseCode: '00', // Thành công.
       vnp_TmnCode: process.env.VNPAY_TMN_CODE,
       vnp_TransactionNo: 'TEST-' + Date.now(),
-      vnp_TxnRef: requestData.vnp_TxnRef, // Use same TxnRef from payment
+      vnp_TxnRef: requestData.vnp_TxnRef, // Dùng cùng mã giao dịch của payment.
       vnp_Version: '2.1.0',
     };
 
-    // Calculate signature
+    // Tính chữ ký.
     const sortedData = Object.keys(testPayload)
       .sort()
       .reduce((acc, key) => {
@@ -184,7 +182,7 @@ router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
       vnp_SecureHash: signature,
     };
 
-    // Step 3: Send webhook
+    // Gửi webhook.
     const axios = require('axios');
     const backendUrl = `http://localhost:${process.env.PORT || 5000}`;
     const webhookUrl = `${backendUrl}/api/payments/webhook/vnpay`;
@@ -195,7 +193,7 @@ router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
       }
     });
 
-    // Step 4: Verify payment was updated
+    // Đọc lại payment sau khi webhook xử lý.
     if (webhookResponse.data.success) {
       const Payment = require('../models/Payment');
       const updatedPayment = await Payment.findById(paymentId);
@@ -222,7 +220,7 @@ router.post('/debug/test-complete-flow', asyncHandler(async (req, res) => {
   }
 }));
 
-// Debug endpoint: Test VNPAY configuration
+// Kiểm tra cấu hình VNPAY.
 router.get('/debug/vnpay-config', asyncHandler(async (req, res) => {
   const paymentLang = getPaymentLanguage(req);
 
@@ -248,7 +246,7 @@ router.get('/debug/vnpay-config', asyncHandler(async (req, res) => {
   });
 }));
 
-// Debug endpoint: Test VNPAY signature calculation WITHOUT needing a real order
+// Kiểm tra cách tính chữ ký VNPAY mà không cần order có sẵn.
 router.post('/debug/test-signature', asyncHandler(async (req, res) => {
   if (process.env.NODE_ENV !== 'development') {
     const paymentLang = getPaymentLanguage(req);
@@ -262,7 +260,7 @@ router.post('/debug/test-signature', asyncHandler(async (req, res) => {
 
   const { orderId, amount = 1000000 } = req.body;
 
-  // Nếu không provide orderId, lấy từ list orders chưa thanh toán
+  // Nếu không có orderId, lấy một order chưa thanh toán trong cơ sở dữ liệu.
   let testOrderId = orderId;
 
   if (!testOrderId) {
@@ -271,7 +269,7 @@ router.post('/debug/test-signature', asyncHandler(async (req, res) => {
       .lean();
 
     if (!unpaidOrder) {
-      // Tạo test order nếu cần
+      // Tạo order kiểm thử nếu chưa có order phù hợp.
       const testProduct = await Product.findOne().select('_id name price').lean();
       if (testProduct) {
         const testOrder = new Order({
@@ -351,7 +349,7 @@ router.post('/debug/test-signature', asyncHandler(async (req, res) => {
   }
 }));
 
-// Test helper: Test VNPAY webhook with proper signature
+// Gửi webhook VNPAY giả lập kèm chữ ký hợp lệ.
 router.post('/debug/test-webhook', asyncHandler(async (req, res) => {
   const paymentLang = getPaymentLanguage(req);
 
@@ -364,7 +362,7 @@ router.post('/debug/test-webhook', asyncHandler(async (req, res) => {
     });
   }
 
-  // Lấy order chưa thanh toán gần đây
+  // Lấy order chưa thanh toán gần nhất.
   const orders = await Order.find({ isPaid: false, isDeleted: false })
     .select('_id totalPrice')
     .sort({ createdAt: -1 })
@@ -394,7 +392,7 @@ router.post('/debug/test-webhook', asyncHandler(async (req, res) => {
     });
   }
 
-  // Tạo test payload
+  // Tạo payload kiểm thử.
   const createDate = new Date();
   const year = createDate.getFullYear();
   const month = String(createDate.getMonth() + 1).padStart(2, '0');
@@ -427,7 +425,7 @@ router.post('/debug/test-webhook', asyncHandler(async (req, res) => {
     vnp_Version: '2.1.0',
   };
 
-  // Sắp xếp và tính signature
+  // Sắp xếp trường và tính chữ ký.
   const sortedData = Object.keys(testPayload)
     .sort()
     .reduce((acc, key) => {
@@ -450,7 +448,7 @@ router.post('/debug/test-webhook', asyncHandler(async (req, res) => {
     vnp_SecureHash: signature,
   };
 
-  // Send webhook to itself
+  // Gửi webhook giả lập đến chính backend.
   try {
     const axios = require('axios');
     const backendUrl = `http://localhost:${process.env.PORT || 5000}`;
@@ -481,7 +479,7 @@ router.post('/debug/test-webhook', asyncHandler(async (req, res) => {
   }
 }));
 
-// Test helper: Simulate VNPAY webhook callback (get URL instead of POST)
+// Tạo payload callback VNPAY có chữ ký để kiểm tra.
 router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
   const paymentLang = getPaymentLanguage(req);
 
@@ -494,7 +492,7 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
     });
   }
 
-  // Lấy payment hoàn thành gần đây (hoặc tạo test order mới)
+  // Lấy order chưa thanh toán gần nhất; không tự tạo order mới.
   const orders = await Order.find({ isPaid: false, isDeleted: false })
     .select('_id totalPrice')
     .sort({ createdAt: -1 })
@@ -514,8 +512,7 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
   const orderId = order._id.toString();
   const amount = order.totalPrice;
 
-  // Tạo VNPAY payload tương tự như callback từ VNPAY
-  // Tính toán signature
+  // Tạo payload và chữ ký theo định dạng callback VNPAY.
   const vnpayAdapter = paymentService.adapters['vnpay'];
   if (!vnpayAdapter) {
     return res.status(400).json({
@@ -526,7 +523,6 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
     });
   }
 
-  // Tạo test data (giả lập VNPAY callback)
   const createDate = new Date();
   const year = createDate.getFullYear();
   const month = String(createDate.getMonth() + 1).padStart(2, '0');
@@ -539,7 +535,6 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
   const txnRef = `${orderId}-${Date.now()}`;
   const amountForVnpay = Math.round(amount * 100); // VNPAY format
 
-  // Payload giống như VNPAY sẽ gửi
   const testPayload = {
     vnp_Amount: amountForVnpay.toString(),
     vnp_BankCode: 'NCB',
@@ -553,7 +548,7 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
     vnp_OrderInfo: `Payment for order ${orderId}`,
     vnp_OrderType: '190000',
     vnp_PayDate: vnpCreateDate,
-    vnp_ResponseCode: '00', // Success
+    vnp_ResponseCode: '00', // Thành công.
     vnp_ReturnUrl: process.env.VNPAY_RETURN_URL,
     vnp_TmnCode: process.env.VNPAY_TMN_CODE,
     vnp_TransactionNo: '12345678',
@@ -561,7 +556,7 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
     vnp_Version: '2.1.0',
   };
 
-  // Sắp xếp theo alphabet để tính signature
+  // Sắp xếp trường trước khi tính chữ ký.
   const sortedData = Object.keys(testPayload)
     .sort()
     .reduce((acc, key) => {
@@ -569,7 +564,7 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
       return acc;
     }, {});
 
-  // Tính signature bằng cách tương tự như VNPAY
+  // Tính chữ ký theo cách VNPAY yêu cầu.
   const signatureString = Object.keys(sortedData)
     .map(key => `${key}=${sortedData[key]}`)
     .join('&');
@@ -596,7 +591,7 @@ router.get('/debug/simulate-webhook', asyncHandler(async (req, res) => {
   });
 }));
 
-// Test helper: Lấy danh sách order chưa thanh toán
+// Liệt kê các order chưa thanh toán.
 router.get('/debug/orders', asyncHandler(async (req, res) => {
   const { limit = 10, page = 1 } = req.query;
   const skip = (page - 1) * limit;
@@ -630,11 +625,11 @@ router.get('/debug/orders', asyncHandler(async (req, res) => {
   });
 }));
 
-// Test helper: Tạo test order
+// Tạo order kiểm thử.
 router.post('/debug/create-test-order', asyncHandler(async (req, res) => {
   const { amount = 5000000, itemCount = 1 } = req.body;
 
-  // Lấy product đầu tiên từ DB
+  // Lấy sản phẩm đầu tiên trong cơ sở dữ liệu.
   let product = await Product.findOne().lean();
 
   if (!product) {
@@ -645,7 +640,7 @@ router.post('/debug/create-test-order', asyncHandler(async (req, res) => {
     });
   }
 
-  // Tạo test order
+  // Tạo order kiểm thử.
   const testOrder = new Order({
     orderItems: [
       {
@@ -681,17 +676,16 @@ router.post('/debug/create-test-order', asyncHandler(async (req, res) => {
   });
 }));
 
-// Private endpoints (cần auth)
-// Rate limited: 10 payment initiations per hour per user
+// Các route riêng tư yêu cầu đăng nhập; giới hạn 10 lần khởi tạo payment mỗi giờ cho mỗi người dùng.
 router.post('/initiate', protect, initiatePaymentLimiter, paymentController.initiatePayment);
-router.post('/create', protect, initiatePaymentLimiter, paymentController.initiatePayment); // Alias for /initiate
+router.post('/create', protect, initiatePaymentLimiter, paymentController.initiatePayment); // Bí danh của /initiate.
 router.post('/capture/:orderId', protect, paymentController.capturePayPalOrder);
 router.get('/confirm/:orderId', protect, paymentController.confirmPayment);
 router.get('/history/:orderId', protect, paymentController.getPaymentHistory);
 router.get('/:paymentId', protect, paymentController.getPaymentDetails);
 router.post('/:paymentId/refund', protect, admin, paymentController.refundPayment);
 
-// Admin endpoints
+// Các endpoint quản trị.
 router.get('/', protect, admin, paymentController.getAllPayments);
 
 module.exports = router;
