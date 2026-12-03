@@ -1,20 +1,5 @@
 /**
- * Translation Seeder - Đẩy dữ liệu i18n từ JSON files vào Database
- *
- * Mục đích: Backup/persistence - tránh mất dữ liệu i18n nếu:
- *   - File JSON bị xóa nhầm
- *   - Deploy mà quên file
- *   - Version control issue
- *   - File system lỗi
- *
- * Bằng cách seed vào MongoDB, dữ liệu được lưu trữ centralized & persistent,
- * không phụ thuộc vào file system.
- *
- * Dữ liệu lấy từ: online-store-backend/src/locales/[lang]/[namespace].json
- * Lưu vào: StaticTranslation collection
- *
- * Namespaces: ~60 files per language (common, admin, checkout, products, etc.)
- * Languages: vi, en, pt, fr, de, it, es, nl, sv (9 languages)
+ * Đồng bộ bản dịch từ thư mục locales vào collection StaticTranslation.
  */
 
 const StaticTranslation = require('../models/StaticTranslation');
@@ -24,10 +9,7 @@ const path = require('path');
 
 const LOCALES_PATH = path.join(__dirname, '../locales');
 
-/**
- * Dynamically scan and get available namespaces from locales directory
- * by reading files from the default language folder
- */
+/** Lấy namespace từ các file JSON của ngôn ngữ mặc định. */
 function getAvailableNamespaces() {
   const defaultLang = getDefaultLanguage().code;
   const defaultLocalePath = path.join(LOCALES_PATH, defaultLang);
@@ -48,15 +30,7 @@ function getAvailableNamespaces() {
   }
 }
 
-/**
- * Seed static translations từ JSON files vào DB
- *
- * Sử dụng upsert để ensure data persistence:
- * - Nếu translation (lang, namespace) đã tồn tại → update dữ liệu
- * - Nếu chưa tồn tại → tạo mới
- *
- * Kết quả: Dữ liệu i18n được lưu trữ trong database, an toàn khỏi mất file
- */
+/** Nạp bản dịch locale vào cơ sở dữ liệu và trả về kết quả từng namespace. */
 const seedTranslations = async () => {
   try {
     const SUPPORTED_LANGUAGES = getActiveLangCodes();

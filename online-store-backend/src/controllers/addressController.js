@@ -1,7 +1,5 @@
 /**
- * Controller quản lý địa chỉ giao hàng
- * Xử lý: CRUD địa chỉ, set default address, soft/hard delete
- * Validate địa chỉ thông qua GHN API
+ * Điều phối API địa chỉ giao hàng và xác thực địa điểm qua GHN.
  */
 
 const asyncHandler = require('express-async-handler');
@@ -35,7 +33,6 @@ const findAddressForRequest = async (req, addressId) => {
   return Address.findOne(query).populate('customer');
 };
 
-// Helper: Get language from request
 const getAddressLanguage = (req) => {
   const { getActiveLangCodes } = require('../config/languageInventory');
 
@@ -109,7 +106,6 @@ const createAddress = asyncHandler(async (req, res) => {
   const addressLang = getAddressLanguage(req);
   const { customerId, fullName, phone, provinceId, districtId, wardId, street, addressType, isDefault } = req.body;
 
-  // Validate required fields
   if (!customerId || !fullName || !phone || !provinceId || !districtId || !wardId || !street) {
     return res.status(400).json({ message: getMessage(addressLang, 'address.missingFields') });
   }
@@ -119,7 +115,6 @@ const createAddress = asyncHandler(async (req, res) => {
     return res.status(404).json({ message: getMessage(addressLang, 'address.customerNotFound') });
   }
 
-  // Validate province/district/ward với GHN
   const ghnValidation = await ghnService.validateProvincDistrictWard({
     provinceId,
     districtId,
@@ -131,7 +126,6 @@ const createAddress = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: ghnValidation.error });
   }
 
-  // Create address
   const address = new Address({
     customer: customer._id,
     fullName,
@@ -194,7 +188,6 @@ const updateAddress = asyncHandler(async (req, res) => {
     address.wardName = ghnValidation.ward.WardName;
   }
 
-  // Update fields
   if (fullName) address.fullName = fullName;
   if (phone) address.phone = phone;
   if (street) address.street = street;
@@ -292,7 +285,7 @@ const getDeletedAddresses = asyncHandler(async (req, res) => {
 });
 
 /**
- * Restore địa chỉ đã xóa (Admin only)
+ * Khôi phục địa chỉ đã xóa mềm (chỉ dành cho quản trị viên).
  * @route PUT /api/addresses/:id/restore
  * @access Private/Admin
  */

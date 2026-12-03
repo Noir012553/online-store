@@ -1,6 +1,5 @@
 /**
- * Controller quản lý vận chuyển
- * Xử lý: tính phí, lấy danh sách carrier, location data (provinces/districts/wards)
+ * Điều phối API nhà vận chuyển, tính phí và địa điểm GHN.
  */
 
 const asyncHandler = require('express-async-handler');
@@ -54,14 +53,9 @@ const getProviders = asyncHandler(async (req, res) => {
 });
 
 /**
- * Tính phí vận chuyển từ tất cả carriers
- * Trả về danh sách options với giá từ mỗi carrier
+ * Tính phí vận chuyển cho giỏ hàng theo địa chỉ nhận.
  * @route POST /api/shipping/calculate
- * @body {
- *   to: {districtId, wardCode},
- *   weight: number (gram),
- *   value?: number (VND)
- * }
+ * @body {{ to: { districtId, wardCode }, cartItems: Array<{ productId, quantity }>, value?: number }}
  * @access Public
  */
 const calculateShipping = asyncHandler(async (req, res) => {
@@ -133,7 +127,6 @@ const calculateShipping = asyncHandler(async (req, res) => {
       );
     }
 
-    // Merge và sort results theo giá
     const allOptions = [];
     result.carriers.forEach((carrier) => {
       if (carrier.data?.services) {
@@ -206,7 +199,7 @@ const getProvinces = asyncHandler(async (req, res) => {
 /**
  * Lấy danh sách quận/huyện của một tỉnh
  * @route GET /api/shipping/locations/districts
- * @query provinceId - ID tỉnh (bắt buộc)
+ * @query provinceId - ID tỉnh, bắt buộc.
  * @access Public
  */
 const getDistricts = asyncHandler(async (req, res) => {
@@ -250,7 +243,7 @@ const getDistricts = asyncHandler(async (req, res) => {
 /**
  * Lấy danh sách phường/xã của một quận
  * @route GET /api/shipping/locations/wards
- * @query districtId - ID quận (bắt buộc)
+ * @query districtId - ID quận, bắt buộc.
  * @access Public
  */
 const getWards = asyncHandler(async (req, res) => {

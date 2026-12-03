@@ -1,7 +1,5 @@
 /**
- * ExchangeRateSchedulerService - Tự động cập nhật tỷ giá
- * Tích hợp với các API bên ngoài (Fixer.io, OpenExchangeRates, etc.)
- * Cập nhật tỷ giá hàng ngày tự động
+ * Tự động cập nhật tỷ giá theo lịch hoặc từ API bên ngoài được hỗ trợ.
  */
 
 const ExchangeRate = require('../models/ExchangeRate');
@@ -28,7 +26,7 @@ class ExchangeRateSchedulerService {
 
   /**
    * Khởi động scheduler
-   * @param {Object} options - { interval, externalApi }
+   * @param {Object} options Tùy chọn interval và externalApi.
    */
   async startScheduler(options = {}) {
     const interval = options.interval || 24 * 60 * 60 * 1000; // 24 giờ
@@ -51,16 +49,14 @@ class ExchangeRateSchedulerService {
       throw err;
     }
 
-    // Lên lịch chạy định kỳ
     this.schedulerId = setInterval(async () => {
       try {
         await this.updateExchangeRates(externalApi);
-        this.errorCount = 0; // Reset error count nếu thành công
+        this.errorCount = 0; // Đặt lại số lỗi khi cập nhật thành công.
       } catch (err) {
         console.error('[ExchangeRateScheduler] Lỗi cập nhật tỷ giá:', err);
         this.errorCount++;
 
-        // Cảnh báo nếu lỗi quá nhiều lần
         if (this.errorCount >= this.maxErrorsBeforeAlert) {
           console.warn(
             `[ExchangeRateScheduler] CẢNH BÁO: Lỗi cập nhật tỷ giá ${this.errorCount} lần liên tiếp`
@@ -83,7 +79,7 @@ class ExchangeRateSchedulerService {
 
   /**
    * Cập nhật tất cả tỷ giá
-   * @param {String} externalApi - API để fetch tỷ giá (optional)
+   * @param {String|null} externalApi Tên API lấy tỷ giá; nếu không có thì dùng tỷ giá mặc định.
    */
   async updateExchangeRates(externalApi = null) {
     try {
@@ -96,11 +92,10 @@ class ExchangeRateSchedulerService {
       } else if (externalApi === 'exchangerate-api') {
         rates = await this._fetchFromExchangeRateAPI();
       } else {
-        // Dùng tỷ giá mặc định cho mục đích minh họa.
+        // Khi không chọn API, dùng các giá trị mẫu trong DEFAULT_RATES.
         rates = this._getDefaultRates();
       }
 
-      // Cập nhật database
       let updatedCount = 0;
       for (const [pair, newRate] of Object.entries(rates)) {
         const [fromCode, toCode] = pair.split('_');
@@ -128,7 +123,6 @@ class ExchangeRateSchedulerService {
       const existing = await ExchangeRate.findOne({ fromCode, toCode });
 
       if (!existing) {
-        // Tạo mới nếu chưa tồn tại
         const er = new ExchangeRate({
           fromCode,
           toCode,
@@ -138,7 +132,6 @@ class ExchangeRateSchedulerService {
         });
         await er.save();
 
-        // Ghi lịch sử (init)
         await ExchangeRateHistory.create({
           fromCode,
           toCode,
@@ -153,7 +146,6 @@ class ExchangeRateSchedulerService {
         return 1;
       }
 
-      // Nếu tỷ giá thay đổi
       if (existing.rate !== newRate) {
         const oldRate = existing.rate;
         const rateChange = ((newRate - oldRate) / oldRate) * 100;
@@ -164,7 +156,6 @@ class ExchangeRateSchedulerService {
         existing.rateUpdatedAt = new Date();
         await existing.save();
 
-        // Ghi lịch sử
         await ExchangeRateHistory.create({
           fromCode,
           toCode,
@@ -188,7 +179,7 @@ class ExchangeRateSchedulerService {
   }
 
   /**
-   * Fetch từ Fixer.io API
+   * Lấy tỷ giá từ API Fixer.io.
    * @private
    */
   async _fetchFromFixerIO() {
@@ -213,7 +204,7 @@ class ExchangeRateSchedulerService {
       rates.USD_EUR = 1 / eurRates.USD;
     }
 
-    // Nếu có USD rate, tính VND
+    // Quy đổi sang VND nếu API trả về tỷ giá EUR/VND.
     if (eurRates.VND) {
       rates.EUR_VND = eurRates.VND;
       rates.VND_EUR = 1 / eurRates.VND;
@@ -228,7 +219,7 @@ class ExchangeRateSchedulerService {
   }
 
   /**
-   * Fetch từ ExchangeRate-API
+   * Lấy tỷ giá từ ExchangeRate-API.
    * @private
    */
   async _fetchFromExchangeRateAPI() {
@@ -291,7 +282,7 @@ class ExchangeRateSchedulerService {
    * Cập nhật một tỷ giá thủ công
    * @param {String} fromCode
    * @param {String} toCode
-   * @param {Number} newRate
+   * @param {Number} newRate Tỷ giá mới.
    */
   async updateRateManually(fromCode, toCode, newRate) {
     return await this._updateRate(fromCode, toCode, newRate, 'manual');

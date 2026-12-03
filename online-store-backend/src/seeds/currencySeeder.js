@@ -1,16 +1,7 @@
-/**
- * Currency & Exchange Rate Seeder
- * Khởi tạo dữ liệu mệnh giá (VND, USD, EUR, SEK) và tỷ giá quy đổi
- */
-
 const Currency = require('../models/Currency');
 const ExchangeRate = require('../models/ExchangeRate');
 
-/**
- * Seed dữ liệu mệnh giá và tỷ giá
- */
 const seedCurrency = async () => {
-  // 1. Tạo 4 mệnh giá (VND, USD, EUR, SEK)
   const currencies = [
     {
       code: 'VND',
@@ -64,7 +55,6 @@ const seedCurrency = async () => {
     }))
   );
 
-  // 2. Tạo tỷ giá quy đổi chiều (VND-USD-EUR-SEK)
   const exchangeRates = [
     {
       fromCode: 'VND',

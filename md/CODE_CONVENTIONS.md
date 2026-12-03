@@ -243,6 +243,23 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Registry seed:** `online-store-backend/src/seeds/seedRegistry.js`.
 - **Seed bản dịch thông số:** `online-store-backend/src/seeds/specTranslationSeeder.js`.
 - **Seed lịch sử tỷ giá:** `online-store-backend/src/seeds/exchangeRateHistorySeeder.js`.
+- **Seed tiền tệ, ngôn ngữ và nhà vận chuyển:** `online-store-backend/src/seeds/currencySeeder.js`, `online-store-backend/src/seeds/languageSeeder.js`, `online-store-backend/src/seeds/shippingProviderSeeder.js`.
+- **Seed nhãn banner và testimonial:** `online-store-backend/src/seeds/bannerSlotLabelsSeeder.js`, `online-store-backend/src/seeds/testimonialLabelsSeeder.js`.
+- **Seed danh mục và tải bản dịch i18n:** `online-store-backend/src/seeds/categorySeeder.js`, `online-store-backend/src/seeds/i18nOnlySeeder.js`.
+- **Seed lại và đồng bộ bản dịch tĩnh:** `online-store-backend/src/seeds/reseedTranslations.js`, `online-store-backend/src/seeds/translationSeeder.js`.
+- **Seed mã giảm giá và khách hàng:** `online-store-backend/src/seeds/couponSeeder.js`, `online-store-backend/src/seeds/customerSeeder.js`.
+- **Seed người dùng và đánh giá:** `online-store-backend/src/seeds/userSeeder.js`, `online-store-backend/src/seeds/reviewSeeder.js`.
+- **Xử lý seed dịch lại:** `online-store-backend/src/seeds/retranslateSeeder.js`.
+- **Điều phối các module seed:** `online-store-backend/src/seeds/index.js`.
+- **IP client và controller dịch thuật:** `online-store-backend/src/utils/getClientIp.js`, `online-store-backend/src/controllers/translationController.js`.
+- **Registry kiểm thử và gateway thanh toán cơ sở:** `online-store-backend/src/test/test-registry.js`, `online-store-backend/src/adapters/payment/BasePaymentGateway.js`.
+- **Ghi log seed và tạo token đặt lại mật khẩu:** `online-store-backend/src/utils/seedLogger.js`, `online-store-backend/src/utils/resetTokenGenerator.js`.
+- **Chế độ read-only của deployment candidate:** `online-store-backend/src/middleware/deploymentCandidateReadOnly.js`.
+- **Adapter nhà vận chuyển:** `online-store-backend/src/adapters/carrierAdapters.js`.
+- **Giới hạn tốc độ dịch và lịch tỷ giá:** `online-store-backend/src/services/rateLimitHandler.js`, `online-store-backend/src/services/exchangeRateSchedulerService.js`.
+- **Nhập và xuất sản phẩm:** `online-store-backend/src/controllers/productImportController.js`.
+- **API vận chuyển:** `online-store-backend/src/controllers/shippingController.js`.
+- **API địa chỉ giao hàng:** `online-store-backend/src/controllers/addressController.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

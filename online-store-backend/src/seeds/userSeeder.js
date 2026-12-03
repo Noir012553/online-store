@@ -1,15 +1,6 @@
-/**
- * Database Seeder - Khởi tạo dữ liệu test/demo
- * Dùng factories để tạo dữ liệu động với relationships
- */
-
 const User = require('../models/User');
 const UserFactory = require('../factories/userFactory');
 
-/**
- * Seed dữ liệu người dùng
- * Tạo 3 user: super-admin, admin, demouser
- */
 const seedUsers = async () => {
   await User.deleteMany({});
 

@@ -3257,9 +3257,9 @@ exports.getFailedTranslations = async (req, res) => {
 
 /**
  * POST /api/admin/retry-translations/:lang
- * Admin bấn nút "Dịch lại các sản phẩm lỗi"
- * Trigger background job để retry translations bị 429
- * Layer 2 (Products) only - không retry Layer 1 (UI strings)
+ * Quản trị viên yêu cầu chạy lại bản dịch sản phẩm bị lỗi
+ * Kích hoạt xử lý nền để chạy lại bản dịch bị 429
+ * Chỉ xử lý bản dịch sản phẩm, không chạy lại chuỗi giao diện.
  */
 exports.retryFailedTranslations = async (req, res) => {
   try {
@@ -3783,7 +3783,7 @@ exports.verifyTranslationConsistency = async (req, res) => {
       return sendTranslationError(res, 400, resolvedLang, 'TRANSLATION_ENTITY_ID_REQUIRED', 'entity_id_required');
     }
 
-    // Vietnamese is always considered complete (source language)
+    // Ngôn ngữ mặc định được xem là hoàn tất vì đây là ngôn ngữ nguồn.
     const DEFAULT_LANG = getDefaultLanguage().code;
     if (resolvedLang === DEFAULT_LANG) {
       return res.json({
@@ -3806,8 +3806,7 @@ exports.verifyTranslationConsistency = async (req, res) => {
       });
     }
 
-    // For now, return true if any translation cache entry exists
-    // In future, could check for specific fields (name, description, etc.)
+    // Tạm xem bản dịch nhất quán nếu có ít nhất một bản ghi cache cho ngôn ngữ yêu cầu.
     const translationCaches = [
       ProductCatalogTranslationCache,
       CategoryCatalogTranslationCache,
@@ -3852,9 +3851,8 @@ exports.verifyTranslationConsistency = async (req, res) => {
 
 /**
  * GET /api/translations/fallback
- * Return fallback chain for a language + namespace
- * Dynamic fallback: [requestedLang, DEFAULT_LANG, ...otherLanguages]
- * Supports all 9 languages: VI, EN, PT, FR, DE, IT, ES, NL, SV
+ * Trả về chuỗi fallback cho ngôn ngữ và namespace được yêu cầu.
+ * Thứ tự: ngôn ngữ yêu cầu, ngôn ngữ mặc định, rồi các ngôn ngữ đang active khác.
  */
 exports.getFallbackTranslations = async (req, res) => {
   try {

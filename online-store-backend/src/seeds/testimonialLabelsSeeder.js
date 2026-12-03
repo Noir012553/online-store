@@ -56,7 +56,6 @@ const seedTestimonialLabels = async () => {
   try {
     console.log(`${CLI_SYMBOLS.seed} Seeding testimonial labels translations...`);
 
-    // Dynamically build langMap from active languages
     const activeLangs = getActiveLangCodes();
     const langMap = Object.fromEntries(
       activeLangs.map(code => [code.toUpperCase(), code])

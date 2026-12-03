@@ -172,7 +172,7 @@ class GHNAdapter extends BaseCarrierAdapter {
       const result = await ghnService.createShipment(params);
 
       if (result.success) {
-        // Đảm bảo order_code_norm có giá trị, dùng order_code nếu GHN không cung cấp trường này.
+        // Dùng order_code làm giá trị thay thế khi GHN không trả order_code_norm.
         const orderCodeNorm = result.data.order_code_norm || result.data.order_code;
 
         return {

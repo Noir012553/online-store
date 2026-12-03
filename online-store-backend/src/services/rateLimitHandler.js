@@ -1,11 +1,6 @@
 /**
- * Rate Limit Handler Service
- * 
- * Chiến lược xử lý 429 (Too Many Requests) cho Layer 2 (Products)
- * - Chấp nhận dính Rate Limit
- * - Ghi nhận lỗi với status = 'failed_rate_limit'
- * - Tự động retry với exponential backoff
- * - Cho Admin manual override
+ * Xử lý lỗi giới hạn tốc độ khi dịch sản phẩm.
+ * Ghi nhận lỗi, tính thời gian chờ retry và hỗ trợ quản trị viên sửa bản dịch thủ công.
  */
 
 const LiveTranslationCache = require('../models/LiveTranslationCache');
@@ -37,14 +32,17 @@ const getManualOverrideValidation = async (record, translatedText) => {
 class RateLimitHandler {
   /**
    * Xử lý lỗi 429 (Rate Limit) từ Cloudflare AI
-   * Ghi nhận vào DB thay vì crash toàn bộ process
+   * Lưu lỗi vào cơ sở dữ liệu để không làm dừng toàn bộ tiến trình.
    * 
-   * @param {string} originalText - Text gốc cần dịch
-   * @param {string} targetLang - Ngôn ngữ đích
-   * @param {string} entityId - ID sản phẩm/danh mục
-   * @param {string} entityType - product_name, product_description, etc
-   * @param {string} errorMessage - Chi tiết lỗi từ API
-   * @returns {Promise<Object>} Document được lưu vào DB
+   * @param {string} originalText Nội dung nguồn cần dịch.
+   * @param {string} targetLang Mã ngôn ngữ đích.
+   * @param {string} entityId ID sản phẩm hoặc danh mục.
+   * @param {string} entityType Loại thực thể được dịch.
+   * @param {string} errorMessage Chi tiết lỗi từ API.
+   * @param {string} [status='failed_error'] Trạng thái lỗi cần ghi nhận.
+   * @param {string|null} [sourceLang=null] Mã ngôn ngữ nguồn.
+   * @param {string|null} [fieldKey=null] Khóa trường được dịch.
+   * @returns {Promise<Object>} Bản ghi lỗi đã lưu.
    */
   static async recordTranslationError(
     originalText,
@@ -121,30 +119,24 @@ class RateLimitHandler {
   }
 
   /**
-   * Exponential Backoff Retry
-   * Chờ lâu hơn mỗi lần retry để tránh spam API
+   * Tính thời gian chờ tăng dần giữa các lần retry để hạn chế gọi API liên tục.
    * 
-   * @param {number} retryCount - Số lần retry đã cố gắng
+   * @param {number} retryCount Số lần retry đã thực hiện.
    * @returns {number} Thời gian chờ (ms)
    */
   static getBackoffDelay(retryCount) {
-    // Công thức: 2^retryCount * 1000ms (với jitter ngẫu nhiên)
-    // Retry 1: 2000ms
-    // Retry 2: 4000ms
-    // Retry 3: 8000ms
-    // Retry 4: 16000ms
     const baseDelay = Math.pow(2, retryCount) * 1000;
-    const jitter = Math.random() * 0.1 * baseDelay; // Random 0-10%
-    return Math.min(baseDelay + jitter, 60000); // Max 60 seconds
+    const jitter = Math.random() * 0.1 * baseDelay;
+    return Math.min(baseDelay + jitter, 60000);
   }
 
   /**
-   * Lấy danh sách translations lỗi để Admin retry
+   * Lấy danh sách bản dịch lỗi để quản trị viên retry.
    * 
-   * @param {string} targetLang - Language code
-   * @param {string} entityType - Filter by entity type (optional)
-   * @param {number} limit - Giới hạn số records
-   * @returns {Promise<Array>} Danh sách lỗi
+   * @param {string} targetLang Mã ngôn ngữ đích.
+   * @param {string} [entityType] Lọc theo loại thực thể nếu được cung cấp.
+   * @param {number} limit Số bản ghi tối đa cần trả về.
+   * @returns {Promise<Array>} Danh sách bản dịch lỗi.
    */
   static async getFailedTranslations(targetLang, entityType = null, limit = 100) {
     try {
@@ -170,11 +162,10 @@ class RateLimitHandler {
   }
 
   /**
-   * Lấy thống kê lỗi theo từng loại
-   * Dùng để Admin dashboard hiển thị
+   * Lấy thống kê lỗi theo từng trạng thái để hiển thị trên dashboard quản trị.
    * 
-   * @param {string} targetLang - Language code
-   * @returns {Promise<Object>} Statistics
+   * @param {string} targetLang Mã ngôn ngữ đích.
+   * @returns {Promise<Object>} Thống kê lỗi theo trạng thái.
    */
   static async getErrorStatistics(targetLang) {
     try {
@@ -198,7 +189,6 @@ class RateLimitHandler {
         }
       ]);
 
-      // Format response
       const formatted = {
         failed_rate_limit: 0,
         failed_error: 0,
@@ -220,12 +210,11 @@ class RateLimitHandler {
   }
 
   /**
-   * Admin bấn nút "Dịch lại các sản phẩm lỗi"
-   * Reset status về pending_retry để Background Job xử lý tiếp
+   * Đặt lại trạng thái các bản dịch lỗi để tiến trình nền tiếp tục xử lý.
    * 
-   * @param {string} targetLang - Language code
-   * @param {string} entityType - Filter by entity type (optional)
-   * @returns {Promise<Object>} Updated count
+   * @param {string} targetLang Mã ngôn ngữ đích.
+   * @param {string} [entityType] Lọc theo loại thực thể nếu được cung cấp.
+   * @returns {Promise<Object>} Kết quả cập nhật.
    */
   static async resetFailedForRetry(targetLang, entityType = null) {
     try {
@@ -261,12 +250,11 @@ class RateLimitHandler {
   }
 
   /**
-   * Admin sửa tay bản dịch - Manual Override
-   * Cập nhật translatedText và đánh dấu status = 'success'
+   * Cập nhật bản dịch do quản trị viên chỉnh sửa thủ công.
    * 
-   * @param {string} hashKey - Key của translation entry
-   * @param {string} translatedText - Nội dung dịch mới
-   * @returns {Promise<Object>} Updated document
+   * @param {string} hashKey Khóa của bản ghi bản dịch.
+   * @param {string} translatedText Nội dung bản dịch mới.
+   * @returns {Promise<Object>} Bản ghi đã cập nhật.
    */
   static async manualOverride(hashKey, translatedText) {
     try {
@@ -305,10 +293,10 @@ class RateLimitHandler {
   }
 
   /**
-   * Batch update: Admin sửa nhiều translations cùng lúc
+   * Cập nhật hàng loạt các bản dịch được quản trị viên chỉnh sửa.
    * 
-   * @param {Array<{hashKey, translatedText}>} updates - List updates
-   * @returns {Promise<Object>} Bulk update result
+   * @param {Array<{hashKey: string, translatedText: string}>} updates Các bản dịch cần cập nhật.
+   * @returns {Promise<Object>} Kết quả cập nhật hàng loạt.
    */
   static async batchManualOverride(updates) {
     try {
@@ -356,7 +344,7 @@ class RateLimitHandler {
    * Kiểm tra có nên dừng retry hay không (max 3 lần)
    * 
    * @param {number} retryCount - Số lần retry hiện tại
-   * @returns {boolean} True nếu nên bỏ cuộc, False nếu tiếp tục
+   * @returns {boolean} True nếu cần dừng retry, ngược lại là false.
    */
   static shouldGiveUp(retryCount) {
     const MAX_RETRIES = 3;

@@ -1,9 +1,3 @@
-/**
- * Database Seeder - Khởi tạo dữ liệu test/demo
- * Dùng factories để tạo dữ liệu động với relationships
- * Dịch review comments từ VI sang EN
- */
-
 const Review = require('../models/Review');
 const Product = require('../models/Product');
 const translationSeederHelper = require('../services/translationSeederHelper');
@@ -14,10 +8,12 @@ const { ABOUT_MEDIA } = require('../config/aboutMedia');
 const { seedAboutReviewers } = require('./aboutMediaSeeder');
 
 /**
- * Seed dữ liệu đánh giá
- * Tạo một đánh giá động cho mỗi product
- * @param {Array} products - Danh sách products
- * @param {Array} users - Danh sách users
+ * Tạo đánh giá mẫu cho từng sản phẩm và cập nhật điểm đánh giá.
+ * @param {Array} products Danh sách sản phẩm.
+ * @param {Array} users Danh sách người dùng.
+ * @param {Object} [options] Tùy chọn dịch đánh giá và tạo ảnh đại diện.
+ * @param {boolean} [options.skipTranslate=false] Bỏ qua dịch đánh giá.
+ * @param {boolean} [options.skipReviewerAvatars=false] Bỏ qua tạo ảnh đại diện.
  */
 const seedReviews = async (products, users, { skipTranslate = false, skipReviewerAvatars = false } = {}) => {
   if (!Array.isArray(products) || products.length === 0) {
@@ -85,15 +81,11 @@ const seedReviews = async (products, users, { skipTranslate = false, skipReviewe
   });
   const createdReviews = await Review.create(reviews);
 
-  // 🚀 OPTIMIZED: Use MongoDB Aggregation Pipeline to calculate ratings
-  // BEFORE: Loop N products × 1 find = N DB queries + N save = 2N operations
-  // AFTER: 1 Aggregation + 1 bulkWrite = 2 operations total
   console.log(`\n[Step 1/2] Updating product ratings using Aggregation Pipeline...`);
   console.time(`${CLI_SYMBOLS.duration} Bulk rating update`);
 
   let ratingStats = [];
   try {
-    // Aggregation: Group reviews by product, calculate avg rating and count
     ratingStats = await Review.aggregate([
       { $match: { isDeleted: false } },
       { $group: {
@@ -106,7 +98,6 @@ const seedReviews = async (products, users, { skipTranslate = false, skipReviewe
 
     console.log(`${CLI_SYMBOLS.chart} Calculated ratings for ${ratingStats.length} products`);
 
-    // Bulk update products with their ratings (1 DB operation for all)
     if (ratingStats.length > 0) {
       const bulkOps = ratingStats.map(stat => ({
         updateOne: {

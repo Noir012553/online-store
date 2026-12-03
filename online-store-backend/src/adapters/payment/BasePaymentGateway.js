@@ -1,22 +1,13 @@
 /**
  * BasePaymentGateway - Lớp trừu tượng cho mọi cổng thanh toán
  * 
- * Tất cả cổng thanh toán (VNPAY, MoMo, Stripe...) phải implement các method này.
- * Mục đích: Chuẩn hóa interface, đảm bảo mỗi gateway đều có đầy đủ chức năng.
+ * Các cổng thanh toán (VNPAY, MoMo, Stripe...) cần triển khai các phương thức này.
+ * Chuẩn hóa contract để mọi gateway cung cấp đủ chức năng.
  */
 
 class BasePaymentGateway {
+  /** @param {Object} config Cấu hình do gateway cụ thể sử dụng. */
   constructor(config) {
-    /**
-     * config: {
-     *   partnerId: String,      // ID nhà cung cấp (từ gateway)
-     *   partnerKey: String,     // Khóa bí mật (từ gateway)
-     *   endpoint: String,       // điểm cuối API của gateway
-     *   webhookSecret: String,  // Secret để verify webhook signature
-     *   redirectUrl: String,    // URL redirect sau khi thanh toán
-     *   callbackUrl: String,    // URL để gateway gọi webhook
-     * }
-     */
     if (new.target === BasePaymentGateway) {
       throw new TypeError('BasePaymentGateway is an abstract class and cannot be instantiated directly');
     }
@@ -56,8 +47,8 @@ class BasePaymentGateway {
   }
 
   /**
-   * Verify/kiểm tra chữ ký từ webhook callback
-   * Mục đích: Đảm bảo webhook được gửi từ gateway, không phải attacker
+   * Xác minh chữ ký từ webhook callback.
+   * Đảm bảo webhook đến từ gateway thay vì bên giả mạo.
    * 
    * @param {Object} webhookData - Dữ liệu nhận từ webhook
    * @param {String} signature   - Chữ ký (HMAC-SHA256/512 tùy gateway)
@@ -75,7 +66,7 @@ class BasePaymentGateway {
 
   /**
    * Xử lý IPN (Instant Payment Notification) callback
-   * Cập nhật trạng thái đơn hàng dựa trên response từ gateway
+   * Cập nhật trạng thái đơn hàng dựa trên phản hồi từ gateway.
    * 
    * @param {Object} ipnData - Dữ liệu IPN từ webhook
    * 
@@ -99,7 +90,7 @@ class BasePaymentGateway {
 
   /**
    * Kiểm tra trạng thái giao dịch từ gateway
-   * Sử dụng khi cần xác nhận trạng thái (reconciliation)
+   * Dùng để đối soát trạng thái giao dịch khi cần.
    * 
    * @param {String} transactionId - ID giao dịch từ gateway
    * 
@@ -120,11 +111,11 @@ class BasePaymentGateway {
   }
 
   /**
-   * Hoàn tiền / Refund
+   * Hoàn tiền.
    * 
    * @param {Object} refundData
    *   - transactionId: String   // ID giao dịch cần hoàn
-   *   - amount: Number          // Số tiền hoàn (có thể part of transaction)
+   *   - amount: Number          // Số tiền hoàn, có thể là một phần giao dịch
    *   - reason?: String         // Lý do hoàn tiền
    * 
    * @returns {Object}
@@ -140,25 +131,22 @@ class BasePaymentGateway {
   }
 
   /**
-   * Hàm hỗ trợ: Kiểm tra cấu hình
-   * Mỗi gateway kiểm tra config của mình có đầy đủ không
+   * Kiểm tra cấu hình riêng của gateway.
    */
   validateConfig() {
     throw new Error(`${this.gatewayName}.validateConfig() must be implemented`);
   }
 
-  /**
-   * Hàm hỗ trợ: Phân tích và chuẩn hóa số tiền
-   * Chuyển đổi amount sang định dạng của gateway
-   * 
-   * @param {Number} amount
-   * @param {String} currency
-   * @returns {Number}
-   */
   supportsCurrency(currency) {
     return this.supportedCurrencies.includes(String(currency || '').toUpperCase());
   }
 
+  /**
+   * Chuẩn hóa số tiền theo định dạng của gateway.
+   * @param {Number} amount Số tiền cần chuẩn hóa.
+   * @param {String} currency Mã tiền tệ.
+   * @returns {Number} Số tiền sau khi chuẩn hóa.
+   */
   normalizeAmount(amount, currency) {
     return amount;
   }
@@ -166,13 +154,10 @@ class BasePaymentGateway {
   /**
    * Hàm hỗ trợ: Tạo chữ ký HMAC
    *
-   * ⚠️ YÊU CẦU VNPAY: Chữ ký PHẢI viết HOA (toUpperCase)
-   * Ví dụ: 8FE821BF9A6B26B1... (KHÔNG phải 8fe821bf9a6b26b1...)
-   *
-   * @param {String} data      - Dữ liệu cần sign
-   * @param {String} key       - Khóa bí mật
-   * @param {String} algorithm - 'sha256', 'sha512' (mặc định sha256)
-   * @returns {String}         - Hex string (UPPERCASE)
+   * @param {String} data Dữ liệu cần ký.
+   * @param {String} key Khóa bí mật.
+   * @param {String} algorithm Thuật toán sha256 hoặc sha512; mặc định sha256.
+   * @returns {String} Chuỗi hex viết hoa.
    */
   createSignature(data, key, algorithm = 'sha256') {
     const crypto = require('crypto');
@@ -182,15 +167,15 @@ class BasePaymentGateway {
   /**
    * Hàm hỗ trợ: Xác minh chữ ký HMAC
    * 
-   * @param {String} data      - Dữ liệu đã được sign
-   * @param {String} signature - Chữ ký nhận được
-   * @param {String} key       - Khóa bí mật
-   * @param {String} algorithm - 'sha256', 'sha512'
+   * @param {String} data Dữ liệu đã ký.
+   * @param {String} signature Chữ ký nhận được.
+   * @param {String} key Khóa bí mật.
+   * @param {String} algorithm Thuật toán sha256 hoặc sha512.
    * @returns {Boolean}
    */
   verifySignature(data, signature, key, algorithm = 'sha256') {
     const expectedSignature = this.createSignature(data, key, algorithm);
-    // Dùng timingSafeEqual để chống timing attack
+    // Dùng so sánh an toàn theo thời gian để giảm nguy cơ tấn công đo thời gian.
     const crypto = require('crypto');
     const expectedBuffer = Buffer.from(expectedSignature);
     const actualBuffer = Buffer.from(String(signature || ''));
@@ -200,29 +185,20 @@ class BasePaymentGateway {
   }
 
   /**
-   * Hàm hỗ trợ: Định dạng dữ liệu request thành chuỗi (để ký)
-   * Mỗi cổng thanh toán có cách định dạng riêng.
-   * Ví dụ VNPAY: key1=value1&key2=value2&... (KHÔNG ENCODE khi hash!)
+   * Định dạng dữ liệu thành chuỗi để tạo chữ ký.
+   * Mỗi gateway có định dạng riêng; không mã hóa URL trước khi băm.
    *
-   * ⚠️ QUAN TRỌNG: Chuỗi này được dùng để HASH, không phải để tạo URL
-   * URL encoding xảy ra ở bước sau (khi tạo final URL)
-   *
-   * ⚠️ Yêu cầu VNPAY 2026: Mọi giá trị PHẢI có kiểu STRING
-   * Không được để number type vào chuỗi hash
-   *
-   * @param {Object} data
-   * @param {String} format - 'query' hoặc 'json' (mặc định 'query')
-   * @returns {String}
+   * @param {Object} data Dữ liệu cần định dạng.
+   * @param {String} format Định dạng query hoặc json; mặc định query.
+   * @returns {String} Chuỗi dữ liệu đã định dạng.
    */
   formatDataForSignature(data, format = 'query') {
     if (format === 'json') {
       return JSON.stringify(data);
     }
 
-    // format = 'query': sắp xếp key theo alphabet, KHÔNG ENCODE
-    // VNPAY yêu cầu: key1=value1&key2=value2&...
-    // Encoding xảy ra ở bước sau khi tạo URL
-    // ⚠️ QUAN TRỌNG: Explicit convert tất cả values sang String (không rely on implicit conversion)
+    // VNPAY yêu cầu chuỗi theo dạng key1=value1&key2=value2&...
+    // Ép kiểu tường minh để chuỗi ký không phụ thuộc vào chuyển đổi ngầm.
     return Object.keys(data)
       .sort()
       .map(key => `${key}=${String(data[key])}`)
@@ -230,13 +206,13 @@ class BasePaymentGateway {
   }
 
   /**
-   * Helper: Generate unique transaction reference
+   * Tạo mã tham chiếu giao dịch duy nhất.
    * 
-   * @param {String} orderId
-   * @returns {String}
+   * @param {String} orderId Mã đơn hàng.
+   * @returns {String} Mã tham chiếu giao dịch.
    */
   generateTransactionRef(orderId) {
-    // Format: orderId-timestamp (milliseconds) để tránh trùng lặp TxnRef
+    // Mã gồm orderId và timestamp tính bằng mili giây để giảm khả năng trùng lặp.
     const timestamp = Date.now();
     return `${orderId}-${timestamp}`;
   }

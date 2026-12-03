@@ -344,7 +344,6 @@ class RetranslateSeeder {
               };
             const newTranslation = translationResult.translatedText;
 
-            // Validate new translation
             let validationResult = null;
             if (validate) {
               validationResult = await translationValidator.validateTranslation(
@@ -359,7 +358,6 @@ class RetranslateSeeder {
             const newQualityScore = validationResult?.qualityScore ?? null;
             const newValidationErrors = validationResult?.validationErrors || [];
 
-            // Create new version
             const newVersion = {
               hashKey: `${translation.hashKey}:v${(translation.version || 1) + 1}`,
               originalText: translation.originalText,
@@ -389,7 +387,6 @@ class RetranslateSeeder {
               { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
             );
 
-            // Update old version status → "retranslated"
             await LiveTranslationCache.updateOne(
               { _id: translation._id },
               {
@@ -400,7 +397,6 @@ class RetranslateSeeder {
               }
             );
 
-            // Create log for NEW version
             await TranslationQualityLog.create({
               translationId: savedNewVersion._id,
               action: 'retranslated',
@@ -427,7 +423,6 @@ class RetranslateSeeder {
               );
             }
 
-            // Create log for OLD version (status changed to retranslated)
             await TranslationQualityLog.create({
               translationId: translation._id,
               action: 'retranslated',
@@ -445,7 +440,6 @@ class RetranslateSeeder {
               },
             });
 
-            // Update stats
             const wasFixed = newQualityStatus === 'approved' && newValidationErrors.length === 0;
             if (wasFixed) {
               this.stats.fixedCount++;
@@ -461,7 +455,6 @@ class RetranslateSeeder {
               }
             }
 
-            // Track breakdown by error type
             translation.validationErrors?.forEach(error => {
               if (!this.stats.breakdown[error]) {
                 this.stats.breakdown[error] = { count: 0, fixed: 0, broken: 0 };
@@ -568,7 +561,6 @@ class RetranslateSeeder {
       });
     }
 
-    // Save report
     if (!dryRun) {
       const report = await translationReporter.generateRetranslateReport(
         {

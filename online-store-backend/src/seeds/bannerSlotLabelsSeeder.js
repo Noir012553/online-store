@@ -2,7 +2,7 @@ const StaticTranslation = require('../models/StaticTranslation');
 const { getActiveLangCodes } = require('../config/languageInventory');
 const { CLI_SYMBOLS } = require('../utils/cliSymbols');
 
-// Base translations - only seed these if language is active
+// Bản dịch đầy đủ; chỉ ghi vào cơ sở dữ liệu các ngôn ngữ đang active.
 const bannerSlotLabelsBase = {
   VI: {
     slot_sitewide_top: 'banner_slot_sitewide_top',
@@ -105,7 +105,6 @@ const bannerSlotLabelsBase = {
   },
 };
 
-// Filter to only active languages
 const getActiveTranslations = () => {
   const activeLangs = getActiveLangCodes();
   return Object.fromEntries(
@@ -121,7 +120,6 @@ const seedBannerSlotLabels = async () => {
   try {
     console.log(`${CLI_SYMBOLS.seed} Seeding banner slot labels translations...`);
 
-    // Dynamically build langMap from active languages
     const activeLangs = getActiveLangCodes();
     const langMap = Object.fromEntries(
       activeLangs.map(code => [code.toUpperCase(), code])

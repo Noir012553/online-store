@@ -1,8 +1,3 @@
-/**
- * Database Seeder - Khởi tạo nhà vận chuyển
- * Seed GHN (Giao Hàng Nhanh) từ environment variables
- */
-
 const ShippingProvider = require('../models/ShippingProvider');
 const { getMessage } = require('../i18n/messages');
 const { getActiveLangCodes } = require('../config/languageInventory');
@@ -57,7 +52,7 @@ const seedShippingProviders = async () => {
   const { getDefaultLanguage } = require('../config/languageInventory');
   const defaultLang = getDefaultLanguage().code;
 
-  // Dynamic fallback chain - not hardcoded to 'en'
+  // Ưu tiên ngôn ngữ mặc định thay vì cố định tiếng Anh.
   let description = ghnDescription[defaultLang];
   if (!description) {
     const fallbackChain = [defaultLang, ...SUPPORTED_LANGS.filter(l => l !== defaultLang)];
