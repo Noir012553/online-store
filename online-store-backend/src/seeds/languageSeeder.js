@@ -1,11 +1,3 @@
-/**
- * Language Seeder - Initialize all 9 supported system languages
- * Single Source of Truth from languageInventory.js
- *
- * Vietnamese: Primary/Standard language (isSystemDefault: true)
- * English + 7 others: Active secondary languages
- */
-
 const Language = require('../models/Language');
 const { SUPPORTED_LANGUAGES } = require('../config/languageInventory');
 const { CLI_SYMBOLS } = require('../utils/cliSymbols');
@@ -14,7 +6,6 @@ const seedLanguages = async () => {
   try {
     console.log(`\n${CLI_SYMBOLS.world} Initializing all 9 system languages...`);
 
-    // Clear any unsupported languages (keep only what's in SUPPORTED_LANGUAGES)
     const supportedCodes = SUPPORTED_LANGUAGES.map(l => l.code);
     const deletedCount = await Language.deleteMany({
       code: { $nin: supportedCodes },
@@ -27,7 +18,6 @@ const seedLanguages = async () => {
     let createdCount = 0;
     let updatedCount = 0;
 
-    // Upsert all 9 languages from inventory
     for (const lang of SUPPORTED_LANGUAGES) {
       const existingLang = await Language.findOne({ code: lang.code });
 
