@@ -1,7 +1,7 @@
 /**
  * Model đơn hàng
- * Quản lý: order items, order status
- * Hỗ trợ soft delete
+ * Quản lý sản phẩm và trạng thái đơn hàng.
+ * Hỗ trợ xóa mềm.
  */
 
 const mongoose = require('mongoose');
@@ -9,26 +9,26 @@ const mongoose = require('mongoose');
 /**
  * Schema cho đơn hàng
  *
- * @field {ObjectId} user - ID người dùng tạo đơn hàng (ref: User, optional)
- * @field {ObjectId} customer - ID khách hàng (ref: Customer, optional) - Dùng khi checkout không có tài khoản
+ * @field {ObjectId} user - ID người dùng tạo đơn hàng (tham chiếu User, không bắt buộc).
+ * @field {ObjectId} customer - ID khách hàng (tham chiếu Customer, không bắt buộc); dùng khi đặt hàng không có tài khoản.
  * @field {Array} orderItems - Danh sách sản phẩm trong đơn
  *   - {String} name - Tên sản phẩm
  *   - {Number} qty - Số lượng
  *   - {String} image - Ảnh sản phẩm
- *   - {Number} price - Giá tại thời điểm order
- *   - {ObjectId} product - ID sản phẩm (ref: Product)
+ *   - {Number} price - Giá tại thời điểm đặt hàng.
+ *   - {ObjectId} product - ID sản phẩm (tham chiếu Product).
  * @field {Number} taxPrice - Tiền thuế
  * @field {Number} totalPrice - Tổng tiền
- * @field {String} currencyCode - Mã tiền tệ khi tạo order (VND, USD, EUR, SEK) - PHASE 3
- * @field {Array} exchangeRates - Tỷ giá tại thời điểm tạo order (để tracking history) - PHASE 3
+ * @field {String} currencyCode - Mã tiền tệ tại thời điểm tạo đơn (VND, USD, EUR, SEK).
+ * @field {Array} exchangeRates - Tỷ giá tại thời điểm tạo đơn để lưu lịch sử quy đổi.
  *   - {String} fromCode - Tiền tệ nguồn
  *   - {String} toCode - Tiền tệ đích
  *   - {Number} rate - Tỷ giá
  * @field {Boolean} isDeleted - Cờ xóa mềm (mặc định: false)
- * @field {Date} createdAt - Thời điểm tạo (auto)
- * @field {Date} updatedAt - Thời điểm cập nhật (auto)
+ * @field {Date} createdAt - Thời điểm tạo (tự động).
+ * @field {Date} updatedAt - Thời điểm cập nhật (tự động).
  *
- * @index {user, isDeleted} - Tìm đơn hàng theo user + filter xóa mềm
+ * @index {user, isDeleted} - Tra cứu đơn hàng theo người dùng và trạng thái xóa mềm.
  */
 const orderSchema = mongoose.Schema(
   {
@@ -102,7 +102,7 @@ const orderSchema = mongoose.Schema(
       type: Date,
       default: null,
     },
-    // Payment Status
+    // Trạng thái thanh toán.
     isPaid: {
       type: Boolean,
       default: false,
@@ -116,7 +116,7 @@ const orderSchema = mongoose.Schema(
       enum: ['cod', 'card', 'bank_transfer', 'e_wallet', 'vnpay', 'momo', 'paypal'],
       default: 'cod',
     },
-    // Delivery Status
+    // Trạng thái giao hàng.
     isDelivered: {
       type: Boolean,
       default: false,
@@ -125,7 +125,7 @@ const orderSchema = mongoose.Schema(
       type: Date,
       default: null,
     },
-    // Shipping Information
+    // Thông tin giao hàng.
     shippingAddress: {
       name: String,
       phone: String,
@@ -160,8 +160,8 @@ const orderSchema = mongoose.Schema(
       enum: ['ghn', 'ghtk', 'viettel', null],
       default: null,
     },
-    shippingService: String, // e.g., "standard", "express"
-    // Shipment Tracking
+    shippingService: String, // Ví dụ: standard, express.
+    // Theo dõi vận đơn.
     shipmentStatus: {
       type: String,
       enum: ['pending', 'ready', 'picking', 'in_transit', 'delivered', 'cancelled', 'failed'],
@@ -179,18 +179,16 @@ const orderSchema = mongoose.Schema(
         description: String,
       },
     ],
-    // For printing label
+    // Token và URL dùng để in vận đơn GHN.
     printLabelToken: String,
     printLabelUrl: String,
-    // Idempotency Key - Prevent duplicate order creation
-    // Format: timestamp-random-random
+    // Khóa idempotency ngăn tạo đơn trùng; định dạng gồm timestamp và hai phần ngẫu nhiên.
     idempotencyKey: {
       type: String,
       index: true,
-      sparse: true, // Only index non-null values
+      sparse: true, // Chỉ tạo index cho document có trường này.
     },
-    // PHASE 3: Historical Currency Accuracy
-    // Lưu tiền tệ & tỷ giá khi tạo order để tracking lịch sử
+    // Lưu tiền tệ và tỷ giá tại thời điểm tạo đơn để giữ chính xác lịch sử.
     currencyCode: {
       type: String,
       required: true,
@@ -237,7 +235,7 @@ const orderSchema = mongoose.Schema(
         toCode: String,
         rate: Number,
         rateUpdatedAt: Date,
-        _id: false, // Disable _id for subdocument
+        _id: false, // Không tạo _id riêng cho subdocument này.
       },
     ],
     isDeleted: {
@@ -251,10 +249,10 @@ const orderSchema = mongoose.Schema(
 );
 
 orderSchema.index({ user: 1, isDeleted: 1 });
-orderSchema.index({ customer: 1, isDeleted: 1 }); // Supports customer order history queries.
+orderSchema.index({ customer: 1, isDeleted: 1 }); // Phục vụ tra cứu lịch sử đơn hàng của khách hàng.
 orderSchema.index({ isDeleted: 1, createdAt: -1 });
 orderSchema.index({ inventoryStatus: 1, inventoryHoldExpiresAt: 1 });
-// idempotencyKey declares its sparse index in the field definition.
+// idempotencyKey đã khai báo sparse index trong định nghĩa field.
 
 const Order = mongoose.model('Order', orderSchema);
 
