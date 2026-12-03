@@ -185,6 +185,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Dịch thuật:** `online-store-backend/src/services/productCatalogRetranslationService.js`, `online-store-backend/src/services/translationShadowWriteService.js`.
 - **Tiền tệ:** `online-store-backend/src/models/Currency.js`, `online-store-backend/src/services/currencyService.js`.
 - **Đăng ký bản tin và nhật ký dịch thuật:** `online-store-backend/src/models/Newsletter.js`, `online-store-backend/src/models/TranslationAuditLog.js`.
+- **Nhập dữ liệu:** `online-store-backend/src/utils/importAdapters/ImportAdapterManager.js`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

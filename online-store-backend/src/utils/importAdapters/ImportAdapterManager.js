@@ -1,8 +1,8 @@
 /**
- * Import Adapter Manager
- * Centralized management của tất cả import adapters
- * 
- * Usage:
+ * Bộ quản lý adapter nhập dữ liệu.
+ * Tập trung khởi tạo và tra cứu các adapter nhập dữ liệu.
+ *
+ * Cách dùng:
  * const manager = new ImportAdapterManager();
  * manager.register(new JSONAdapter());
  * manager.register(new CSVAdapter());
@@ -21,7 +21,7 @@ class ImportAdapterManager {
   }
 
   /**
-   * Initialize default adapters
+   * Khởi tạo các adapter mặc định.
    */
   initDefaultAdapters(config = {}) {
     this.register(new JSONAdapter(config));
@@ -29,7 +29,7 @@ class ImportAdapterManager {
   }
 
   /**
-   * Register new adapter
+   * Đăng ký adapter mới.
    * @param {BaseImportAdapter} adapter
    */
   register(adapter) {
@@ -40,7 +40,7 @@ class ImportAdapterManager {
     const key = adapter.name.toLowerCase();
     this.adapters.set(key, adapter);
 
-    // Register by supported formats too
+    // Cho phép tra cứu adapter trực tiếp bằng các định dạng được hỗ trợ.
     adapter.supportedFormats.forEach(format => {
       this.adapters.set(format.toLowerCase(), adapter);
     });
@@ -49,8 +49,8 @@ class ImportAdapterManager {
   }
 
   /**
-   * Get adapter by name hoặc format
-   * @param {String} nameOrFormat - Adapter name hoặc format (json, csv, etc.)
+   * Lấy adapter theo tên hoặc định dạng.
+   * @param {String} nameOrFormat - Tên adapter hoặc định dạng (json, csv, v.v.).
    * @returns {BaseImportAdapter|null}
    */
   getAdapter(nameOrFormat) {
@@ -59,8 +59,8 @@ class ImportAdapterManager {
   }
 
   /**
-   * Check xem format có được support không
-   * @param {String} format
+   * Kiểm tra định dạng có được hỗ trợ không.
+   * @param {String} format - Định dạng cần kiểm tra.
    * @returns {Boolean}
    */
   supports(format) {
@@ -68,8 +68,8 @@ class ImportAdapterManager {
   }
 
   /**
-   * Get tất cả supported formats
-   * @returns {Array}
+   * Lấy danh sách định dạng được hỗ trợ.
+   * @returns {Array<String>} Danh sách định dạng.
    */
   getSupportedFormats() {
     const formats = new Set();
@@ -82,8 +82,8 @@ class ImportAdapterManager {
   }
 
   /**
-   * Get list tất cả adapters
-   * @returns {Array}
+   * Lấy danh sách adapter không trùng lặp.
+   * @returns {Array} Danh sách thông tin adapter.
    */
   listAdapters() {
     const listed = new Set();
@@ -101,10 +101,10 @@ class ImportAdapterManager {
   }
 
   /**
-   * Parse data using auto-detected adapter
-   * @param {String|Object} data - Raw data
-   * @param {String} format - Format hint (json, csv, etc.)
-   * @returns {Promise<Array>} Parsed products
+   * Phân tích dữ liệu bằng adapter tương ứng với định dạng được truyền vào.
+   * @param {String|Object} data - Dữ liệu đầu vào.
+   * @param {String} format - Định dạng dữ liệu (json, csv, v.v.).
+   * @returns {Promise<Array>} Danh sách sản phẩm đã phân tích.
    */
   async parse(data, format) {
     const adapter = this.getAdapter(format);
@@ -116,10 +116,10 @@ class ImportAdapterManager {
   }
 
   /**
-   * Validate data using adapter
-   * @param {Array} products
-   * @param {String} format
-   * @returns {Promise<Object>}
+   * Kiểm tra dữ liệu bằng adapter tương ứng.
+   * @param {Array} products - Danh sách sản phẩm cần kiểm tra.
+   * @param {String} format - Định dạng dữ liệu.
+   * @returns {Promise<Object>} Kết quả kiểm tra.
    */
   async validate(products, format, options = {}) {
     const adapter = this.getAdapter(format);
@@ -131,9 +131,9 @@ class ImportAdapterManager {
   }
 
   /**
-   * Get template cho format
-   * @param {String} format
-   * @returns {String} Template
+   * Lấy template cho định dạng dữ liệu.
+   * @param {String} format - Định dạng dữ liệu.
+   * @returns {String} Template dữ liệu.
    */
   getTemplate(format) {
     const adapter = this.getAdapter(format);
@@ -141,7 +141,7 @@ class ImportAdapterManager {
       throw new Error(`Format không được hỗ trợ: ${format}`);
     }
 
-    // Return template nếu adapter có method này
+    // Adapter không hỗ trợ template sẽ dùng thông báo mặc định bên dưới.
     if (adapter.getTemplate) {
       return adapter.getTemplate();
     }
@@ -150,5 +150,5 @@ class ImportAdapterManager {
   }
 }
 
-// Export singleton instance
+// Export class để mỗi nơi có thể khởi tạo manager với cấu hình riêng.
 module.exports = ImportAdapterManager;
