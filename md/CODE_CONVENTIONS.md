@@ -218,6 +218,9 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Kiểu đa ngôn ngữ:** `online-store-frontend/src/lib/i18n/types.ts`.
 - **Dịch vụ bản dịch:** `online-store-frontend/src/lib/translationService.ts`.
 - **Socket:** `online-store-frontend/src/lib/socket.ts`.
+- **Ngày giờ:** `online-store-backend/src/utils/dateUtils.js`.
+- **Nhật ký chất lượng dịch:** `online-store-backend/src/models/TranslationQualityLog.js`.
+- **Cache danh mục dịch:** `online-store-backend/src/models/ProductCatalogTranslationCache.js`.
 - **Banner:** `online-store-frontend/src/components/BannerSlot.tsx`.
 - **Quản lý bản dịch:** `online-store-frontend/src/components/admin/TranslationManagementPage.tsx`.
 

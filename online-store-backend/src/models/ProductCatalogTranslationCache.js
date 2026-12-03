@@ -147,7 +147,7 @@ const ProductCatalogTranslationCacheSchema = new mongoose.Schema(
   }
 );
 
-// Compound index: entityId + targetLang (unique per product + language)
+// Mỗi thực thể chỉ có một bản dịch cache cho từng ngôn ngữ đích.
 ProductCatalogTranslationCacheSchema.index(
   { entityId: 1, targetLang: 1 },
   { unique: true }
@@ -155,17 +155,16 @@ ProductCatalogTranslationCacheSchema.index(
 
 ProductCatalogTranslationCacheSchema.index({ status: 1, entityId: 1, targetLang: 1 });
 
-// Index for filtering by status
+// Hỗ trợ lọc cache theo trạng thái và ngôn ngữ đích.
 ProductCatalogTranslationCacheSchema.index({ status: 1, targetLang: 1 });
 ProductCatalogTranslationCacheSchema.index({ qualityStatus: 1, targetLang: 1 });
 
-// TTL Index: Auto-delete after 90 days
+// TTL index cho phép MongoDB dọn cache đã quá hạn 90 ngày.
 ProductCatalogTranslationCacheSchema.index(
   { createdAt: 1 },
-  { expireAfterSeconds: 7776000 } // 90 days
+  { expireAfterSeconds: 7776000 }
 );
 
-// Helper method: Get failed translations for retry
 ProductCatalogTranslationCacheSchema.statics.getFailedTranslations = async function(targetLang, limit = 100) {
   return this.find({
     status: { $in: ['failed_rate_limit', 'failed_error', 'pending_retry'] },
@@ -175,7 +174,6 @@ ProductCatalogTranslationCacheSchema.statics.getFailedTranslations = async funct
     .lean();
 };
 
-// Helper method: Get error statistics
 ProductCatalogTranslationCacheSchema.statics.getErrorStats = async function(targetLang) {
   return this.aggregate([
     {
@@ -190,7 +188,6 @@ ProductCatalogTranslationCacheSchema.statics.getErrorStats = async function(targ
   ]);
 };
 
-// Helper method: Get cache hit statistics
 ProductCatalogTranslationCacheSchema.statics.getCacheStats = async function(targetLang) {
   return this.aggregate([
     {

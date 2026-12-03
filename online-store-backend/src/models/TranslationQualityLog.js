@@ -46,17 +46,15 @@ const TranslationQualityLogSchema = new mongoose.Schema(
   }
 );
 
-// Compound index cho audit trail
+// Tối ưu truy vấn lịch sử theo bản dịch, sắp xếp mới nhất trước.
 TranslationQualityLogSchema.index({ translationId: 1, createdAt: -1 });
-// Index cho searching by actor
+// Tối ưu tra cứu nhật ký theo người thực hiện và loại thao tác.
 TranslationQualityLogSchema.index({ actor: 1, action: 1 });
 
-// Helper method: Get translation history
 TranslationQualityLogSchema.statics.getHistory = async function(translationId) {
   return this.find({ translationId }).sort({ createdAt: -1 }).lean();
 };
 
-// Helper method: Get approval statistics
 TranslationQualityLogSchema.statics.getApprovalStats = async function(startDate, endDate) {
   return this.aggregate([
     {
@@ -75,7 +73,6 @@ TranslationQualityLogSchema.statics.getApprovalStats = async function(startDate,
   ]);
 };
 
-// Helper method: Get recent validations
 TranslationQualityLogSchema.statics.getRecentValidations = async function(limit = 50) {
   return this.find({ action: 'validated' })
     .sort({ createdAt: -1 })
