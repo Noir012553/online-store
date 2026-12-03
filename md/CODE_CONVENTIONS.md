@@ -199,6 +199,9 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Cấu hình Next.js:** `online-store-frontend/next.config.ts`.
 - **Trang chủ:** `online-store-frontend/src/components/HomeContent.tsx`.
 - **Khóa idempotency:** `online-store-frontend/src/lib/idempotencyKey.ts`.
+- **Nút phân quyền:** `online-store-frontend/src/components/admin/PermissionRequiredButton.tsx`.
+- **Tải namespace:** `online-store-frontend/src/hooks/useNamespaceLoader.tsx`.
+- **Xác nhận đơn hàng:** `online-store-frontend/src/pages/order-confirmation.tsx`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

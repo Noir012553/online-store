@@ -42,7 +42,6 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
   const { can } = useAuth();
   const { t } = useLanguage();
 
-  // Nếu không chỉ định quyền, hiển thị nút thông thường.
   if (!permission) {
     return (
       <Button disabled={disabled} {...props}>
@@ -75,7 +74,6 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
     }
   })();
 
-  // Nếu người dùng có quyền, hiển thị nút thông thường.
   if (hasPermission) {
     return (
       <Button disabled={disabled} {...props}>
@@ -84,7 +82,6 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
     );
   }
 
-  // Khi người dùng thiếu quyền, hiển thị tooltip giải thích.
   const defaultText = permissionDeniedText || t('permission_denied_action', 'admin');
 
   return (
