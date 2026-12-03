@@ -7,11 +7,10 @@ const TranslationCacheService = require('./translationCacheService');
 
 class TranslationSeederService {
   /**
-   * Clone static translations from source language to target language
-   * Used when admin adds a new language to system
-   * @param {string} sourceCode - Source language code (e.g., 'en')
-   * @param {string} targetCode - Target language code (e.g., 'pt')
-   * @returns {Promise<number>} Number of records cloned
+   * Sao chép bản dịch tĩnh từ ngôn ngữ nguồn sang ngôn ngữ mới.
+   * @param {string} sourceCode - Mã ngôn ngữ nguồn.
+   * @param {string} targetCode - Mã ngôn ngữ đích.
+   * @returns {Promise<number>} Số bản ghi đã sao chép.
    */
   static async cloneStaticTranslations(sourceCode, targetCode) {
     if (!sourceCode || !targetCode) {
@@ -25,7 +24,7 @@ class TranslationSeederService {
     try {
       console.log(`[TranslationSeeder] Starting clone from ${sourceCode} to ${targetCode}`);
 
-      // Check if target language already has translations
+      // Không sao chép lại nếu ngôn ngữ đích đã có dữ liệu.
       const existingCount = await StaticTranslation.countDocuments({
         code: targetCode,
       });
@@ -37,7 +36,6 @@ class TranslationSeederService {
         return existingCount;
       }
 
-      // Fetch all source language translations from DB
       let sourceTranslations = await StaticTranslation.find({
         code: sourceCode,
         isDeleted: false,
@@ -45,7 +43,7 @@ class TranslationSeederService {
 
       console.log(`[TranslationSeeder] Found ${sourceTranslations.length} source records in DB`);
 
-      // If DB doesn't have source translations, load from JSON files
+      // Dùng tệp JSON khi chưa có bản dịch nguồn trong cơ sở dữ liệu.
       if (sourceTranslations.length === 0) {
         console.log(`[TranslationSeeder] Source language not in DB, loading from JSON files...`);
         sourceTranslations = await this._loadTranslationsFromJSON(sourceCode);
@@ -79,7 +77,7 @@ class TranslationSeederService {
 
       return result.length;
     } catch (error) {
-      // Ignore duplicate key errors (likely from retries)
+      // Lệnh có thể được chạy lại sau khi lần trước đã ghi một phần dữ liệu.
       if (error.code === 11000) {
         console.warn(
           `[TranslationSeeder] Duplicate key error - translations may already exist for ${targetCode}`
@@ -92,10 +90,9 @@ class TranslationSeederService {
   }
 
   /**
-   * Load translations from JSON files for a language
-   * Fallback method when DB doesn't have data
-   * @param {string} langCode - Language code (e.g., 'en')
-   * @returns {Promise<Object[]>} Array of translation objects
+   * Đọc bản dịch từ tệp JSON khi cơ sở dữ liệu chưa có dữ liệu.
+   * @param {string} langCode - Mã ngôn ngữ.
+   * @returns {Promise<Object[]>} Danh sách bản ghi bản dịch.
    */
   static async _loadTranslationsFromJSON(langCode) {
     try {
@@ -139,8 +136,8 @@ class TranslationSeederService {
   }
 
   /**
-   * Check if a language has static translations seeded
-   * @param {string} code
+   * Kiểm tra ngôn ngữ đã có bản dịch tĩnh hay chưa.
+   * @param {string} code - Mã ngôn ngữ.
    * @returns {Promise<boolean>}
    */
   static async hasStaticTranslations(code) {
@@ -152,8 +149,8 @@ class TranslationSeederService {
   }
 
   /**
-   * Get translation namespaces available for a language
-   * @param {string} code
+   * Lấy danh sách namespace bản dịch của một ngôn ngữ.
+   * @param {string} code - Mã ngôn ngữ.
    * @returns {Promise<string[]>}
    */
   static async getNamespacesForLanguage(code) {
@@ -166,17 +163,12 @@ class TranslationSeederService {
   }
 
   /**
-   * Translate all static UI strings from source language to target language
-   * Called after cloneStaticTranslations to actually translate the cloned content
-   *
-   * Tối ưu hóa cho Production:
-   * - Concurrency limit: 5 keys đồng thời
-   * - Throttling: 1000ms nghỉ giữa các batch để tránh rate limit từ Cloudflare
-   * - Fallback: Nếu lỗi, giữ text gốc (English)
-   *
-   * @param {string} targetLang - Target language code (e.g., 'pt')
-   * @param {string} sourceLang - Source language code (defaults to 'en')
-   * @returns {Promise<{translatedCount: number, errorCount: number}>} Translation result
+   * Dịch các chuỗi giao diện tĩnh đã sao chép sang ngôn ngữ đích.
+   * Giới hạn đồng thời và nghỉ giữa các lô để tránh vượt hạn mức Cloudflare.
+   * Khi dịch lỗi, giữ nguyên nội dung nguồn.
+   * @param {string} targetLang - Mã ngôn ngữ đích.
+   * @param {string} sourceLang - Mã ngôn ngữ nguồn.
+   * @returns {Promise<{translatedCount: number, errorCount: number}>} Số lượng đã dịch và số lỗi.
    */
   static async translateStaticTranslations(targetLang, sourceLang = getDefaultLanguage().code) {
     if (!targetLang || targetLang === sourceLang) {
@@ -188,7 +180,6 @@ class TranslationSeederService {
 
       console.log(`[TranslationSeeder] PHASE 1 (Giai đoạn 1): Dịch UI strings từ ${sourceLang} sang ${targetLang}`);
 
-      // Get all cloned records in the target language
       const targetRecords = await StaticTranslation.find({
         code: targetLang,
         isDeleted: false,
@@ -205,7 +196,6 @@ class TranslationSeederService {
       const CONCURRENCY_LIMIT = 5;
       const THROTTLE_MS = 1000;
 
-      // Translate each namespace
       for (const record of targetRecords) {
         try {
           const translatedKeys = {};
@@ -215,14 +205,11 @@ class TranslationSeederService {
 
           const keysToTranslate = Object.entries(record.translations || {});
 
-          // Process keys in batches with concurrency limit
           for (let i = 0; i < keysToTranslate.length; i += CONCURRENCY_LIMIT) {
             const batch = keysToTranslate.slice(i, i + CONCURRENCY_LIMIT);
 
-            // Translate batch in parallel
             const promises = batch.map(async ([key, englishValue]) => {
               try {
-                // Skip empty values
                 if (!englishValue || typeof englishValue !== 'string') {
                   return { key, value: englishValue, error: null };
                 }
@@ -238,14 +225,13 @@ class TranslationSeederService {
                 console.warn(
                   `[TranslationSeeder] Lỗi dịch '${key}' (${record.namespace}): ${err.message}`
                 );
-                // Fallback to original value
+                // Giữ nội dung nguồn để không ghi đè bằng giá trị rỗng khi dịch lỗi.
                 return { key, value: englishValue, error: err.message };
               }
             });
 
             const results = await Promise.all(promises);
 
-            // Collect results
             for (const { key, value, error } of results) {
               translatedKeys[key] = value;
               if (!error) {
@@ -255,13 +241,12 @@ class TranslationSeederService {
               }
             }
 
-            // Throttle: Nghỉ giữa các batch để tránh rate limit từ Cloudflare
+            // Giãn cách giữa các lô để tránh vượt hạn mức Cloudflare.
             if (i + CONCURRENCY_LIMIT < keysToTranslate.length) {
               await this._sleep(THROTTLE_MS);
             }
           }
 
-          // Update record with translated data (one-time write per namespace)
           await StaticTranslation.updateOne(
             { _id: record._id },
             { translations: translatedKeys, updatedAt: new Date() }
@@ -291,8 +276,8 @@ class TranslationSeederService {
   }
 
   /**
-   * Sleep utility for throttling
-   * @param {number} ms - Milliseconds to sleep
+   * Tạm dừng trong khoảng thời gian chỉ định.
+   * @param {number} ms - Thời gian chờ tính bằng mili giây.
    * @returns {Promise<void>}
    */
   static _sleep(ms) {
