@@ -1,12 +1,4 @@
-/**
- * Language Inventory - Single Source of Truth for 9 supported languages
- * Defines language codes, translation keys, and metadata (priority, active status, default)
- * Display names MUST be retrieved from locales via admin_lang_* translation keys.
- * This ensures all UI strings follow the no-hardcoding rule.
- */
-
-// Unified with Frontend: online-store-frontend/src/lib/i18n/types.ts
-// SUPPORTED_LOCALES sequence: ['vi', 'en', 'pt', 'fr', 'de', 'it', 'es', 'nl', 'sv']
+// Giữ danh sách đồng bộ với online-store-frontend/src/lib/i18n/types.ts; tên hiển thị lấy từ khóa admin_lang_*.
 const SUPPORTED_LANGUAGES = [
   {
     code: 'vi',
@@ -100,38 +92,22 @@ const SUPPORTED_LANGUAGES = [
   },
 ];
 
-/**
- * Get all active language codes
- */
 const getActiveLangCodes = () => {
   return SUPPORTED_LANGUAGES.filter(l => l.isActive).map(l => l.code);
 };
 
-/**
- * Check if language is supported
- */
 const isSupportedLanguage = (code) => {
   return SUPPORTED_LANGUAGES.some(l => l.code === code && l.isActive);
 };
 
-/**
- * Get language by code
- */
 const getLanguageByCode = (code) => {
   return SUPPORTED_LANGUAGES.find(l => l.code === code);
 };
 
-/**
- * Get default language (Vietnamese)
- */
 const getDefaultLanguage = () => {
   return SUPPORTED_LANGUAGES.find(l => l.isSystemDefault);
 };
 
-/**
- * Get Intl locale string from language code
- * Used for Date/Number formatting across all 9 languages
- */
 const getIntlLocale = (langCode) => {
   const INTL_LOCALES_MAP = {
     'vi': 'vi-VN',
@@ -148,10 +124,6 @@ const getIntlLocale = (langCode) => {
   return INTL_LOCALES_MAP[langCode] || INTL_LOCALES_MAP[defaultLang];
 };
 
-/**
- * Get language names in English for scripts/tools (e.g. 'Vietnamese', 'English')
- * Used by translation scripts to identify language names
- */
 const getLanguageNames = () => Object.fromEntries(
   SUPPORTED_LANGUAGES.map(({ code, name }) => [code, name])
 );
