@@ -7,10 +7,9 @@ const main = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
 
-    // Clear old translations
+    // Thay toàn bộ dữ liệu trong collection bằng bản dịch hiện có trong locale.
     const deleteResult = await StaticTranslation.deleteMany({});
 
-    // Seed fresh translations
     const results = await seedTranslations();
 
     process.exit(0);
