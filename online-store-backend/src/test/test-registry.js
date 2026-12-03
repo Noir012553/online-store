@@ -1,12 +1,12 @@
 /**
- * Test Registry - Unified test runner for all test suites
- * 
+ * Registry và bộ chạy thống nhất cho các nhóm kiểm thử.
+ *
  * Cách dùng:
- * npm run test                               # Run all tests
- * npm run test -- --list                     # List all test suites
- * npm run test -- --suite=i18n               # Run only i18n tests
- * npm run test -- --suites=i18n,products     # Run i18n + products tests
- * npm run test -- --skip=slow                # Skip slow tests
+ * npm run test                           # Chạy toàn bộ kiểm thử
+ * npm run test -- --list                 # Liệt kê các nhóm kiểm thử
+ * npm run test -- --suite=i18n           # Chạy nhóm i18n
+ * npm run test -- --suites=i18n,products # Chạy nhóm i18n và products
+ * npm run test -- --skip=slow             # Bỏ qua kiểm thử chậm
  */
 
 const path = require('path');
@@ -14,7 +14,7 @@ const fs = require('fs');
 const { CLI_SYMBOLS } = require('../utils/cliSymbols');
 const { discoverTestFiles } = require('./test-config');
 
-// Test registry: định nghĩa tất cả test suites
+// Registry định nghĩa các nhóm kiểm thử.
 const TEST_SUITES = {
   all: {
     name: 'All dynamically discovered test modules',
@@ -24,7 +24,7 @@ const TEST_SUITES = {
     dynamic: true,
   },
 
-  // LAYER 1: i18n Tests
+  // LAYER 1: Kiểm thử i18n
   i18n: {
     name: 'i18n & Language Sync Tests',
     category: 'LAYER 1',
@@ -39,7 +39,7 @@ const TEST_SUITES = {
     ],
   },
 
-  // LAYER 2: Core Entity Tests
+  // LAYER 2: Kiểm thử thực thể cốt lõi
   currency: {
     name: 'Currency Formatting Tests',
     category: 'LAYER 2',
@@ -166,9 +166,7 @@ const TEST_SUITES = {
   },
 };
 
-/**
- * List all available test suites
- */
+/** Lấy danh sách file kiểm thử thuộc một suite. */
 function getSuiteFiles(suiteName) {
   const suite = TEST_SUITES[suiteName];
   if (!suite) {
@@ -207,9 +205,9 @@ function listSuites() {
 }
 
 /**
- * Resolve test files from suite names
- * @param {string[]} suiteNames
- * @returns {string[]} - paths to test files
+ * Phân giải tên suite thành đường dẫn các file kiểm thử.
+ * @param {string[]} suiteNames Tên các suite cần chạy.
+ * @returns {string[]} Đường dẫn đến các file kiểm thử.
  */
 function resolveTestFiles(suiteNames) {
   const files = [];
@@ -231,13 +229,13 @@ function resolveTestFiles(suiteNames) {
     });
   });
 
-  return [...new Set(files)]; // Remove duplicates
+  return [...new Set(files)];
 }
 
 /**
- * Filter suites by tags
- * @param {string[]} tags
- * @returns {string[]} - matching suite names
+ * Lọc suite theo tag.
+ * @param {string[]} tags Các tag cần khớp.
+ * @returns {string[]} Tên các suite phù hợp.
  */
 function filterByTags(tags) {
   const matches = [];
