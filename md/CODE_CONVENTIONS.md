@@ -181,6 +181,7 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **Cache, middleware lỗi và blacklist token:** `online-store-backend/src/utils/cacheUtils.js`, `online-store-backend/src/middleware/errorMiddleware.js`, `online-store-backend/src/models/TokenBlacklist.js`.
 - **Ngôn ngữ và validation:** `online-store-backend/src/config/languageInventory.js`, `online-store-backend/src/middleware/languageMiddleware.js`, `online-store-backend/src/middleware/validationMiddleware.js`.
 - **Kiểm tra dịch thuật, dọn file và tài liệu API:** `online-store-backend/src/config/translationValidation.js`, `online-store-backend/src/config/swagger.js`, `online-store-backend/src/utils/fileCleanup.js`, `online-store-backend/src/utils/jsonFlattener.js`.
+- **Tải lên và xác thực file:** `online-store-backend/src/utils/fileUtils.js`.
 - **Thanh toán:** `online-store-backend/src/controllers/paymentController.js`, `online-store-backend/src/routes/paymentRoutes.js`.
 - **Dịch thuật:** `online-store-backend/src/services/productCatalogRetranslationService.js`, `online-store-backend/src/services/translationShadowWriteService.js`.
 - **Tiền tệ:** `online-store-backend/src/models/Currency.js`, `online-store-backend/src/services/currencyService.js`.
