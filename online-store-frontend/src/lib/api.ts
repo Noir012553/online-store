@@ -279,7 +279,6 @@ const refreshAccessToken = async (): Promise<boolean | 'rate_limited'> => {
     return false;
   }
 
-  // Nếu đang refresh, chờ promise hiện tại thay vì refresh lại (prevent concurrent refresh)
   if (isRefreshing && refreshPromise) {
     return refreshPromise;
   }

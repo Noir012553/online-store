@@ -104,12 +104,10 @@ export default function OrderSuccess() {
     fetchOrders();
   }, [isInitialized, user, router, locale, currencyCode]);
 
-  // Tính toán thống kê
   const totalOrders = orders.length;
   const deliveredOrders = orders.filter(order => order.isDelivered).length;
   const pendingOrders = orders.filter(order => !order.isDelivered).length;
 
-  // Lấy đơn hàng vừa tạo từ sessionStorage
   const [newOrder, setNewOrder] = useState<Order | null>(null);
 
   useEffect(() => {
