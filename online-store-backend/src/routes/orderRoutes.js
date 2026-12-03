@@ -33,7 +33,7 @@ const { createOrderLimiter } = require('../middleware/rateLimitMiddleware');
 
 /**
  * POST /api/orders - Tạo đơn hàng mới (Người dùng đăng nhập)
- * Rate limited: 5 orders per hour per user
+ * Giới hạn tạo đơn: tối đa 5 đơn mỗi giờ cho mỗi người dùng.
  * GET /api/orders - Lấy tất cả đơn hàng (Admin only - chứa PII như email, phone, address)
  */
 /**
@@ -104,11 +104,8 @@ router.route('/myorders')
   .get(protect, getMyOrders);
 
 /**
- * GET /api/orders/:id - Lấy chi tiết đơn hàng theo ID
- * DELETE /api/orders/:id - Xóa mềm đơn hàng (Admin only)
- *
- * Note: GET endpoint is public (for payment confirmation page)
- * DELETE endpoint requires admin auth
+ * GET /api/orders/:id - Lấy chi tiết đơn hàng theo ID (yêu cầu đăng nhập)
+ * DELETE /api/orders/:id - Xóa mềm đơn hàng (chỉ admin)
  */
 /**
  * @openapi
