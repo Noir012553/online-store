@@ -205,6 +205,8 @@ Comment backend đã được rà soát và chuẩn hóa theo các nguyên tắc
 - **API client:** `online-store-frontend/src/lib/api.ts`.
 - **Metadata trang quản trị:** `online-store-frontend/src/components/admin/withAdminLayout.tsx`.
 - **Thành công đơn hàng:** `online-store-frontend/src/pages/order-success.tsx`.
+- **Dịch vụ tiền tệ:** `online-store-frontend/src/lib/services/currencyService.ts`.
+- **Dịch thuật động:** `online-store-frontend/src/pages/admin/translationsDynamic.tsx`.
 
 Phạm vi thực hiện tập trung vào diễn đạt comment/JSDoc bằng tiếng Việt, giữ lại lý do hoặc ràng buộc không hiển nhiên, và bỏ ghi chú lặp lại code hoặc không còn đúng với hành vi. Không chủ đích thay đổi logic nghiệp vụ.
 

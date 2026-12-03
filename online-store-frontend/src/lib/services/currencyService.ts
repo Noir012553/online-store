@@ -1,5 +1,5 @@
 /**
- * Currency Service - Gọi API quản lý tiền tệ từ frontend
+ * Dịch vụ gọi API quản lý tiền tệ từ frontend
  */
 
 import type { Locale } from '../i18n/types';
@@ -45,9 +45,6 @@ export interface ConvertResult {
 class CurrencyService {
   private get baseUrl() { return getApiBaseUrl(); }
 
-  /**
-   * Lấy danh sách tất cả mệnh giá
-   */
   async fetchCurrencies(isActive?: boolean, locale?: Locale): Promise<Currency[]> {
     try {
       let url = `${this.baseUrl}/currencies`;
@@ -84,9 +81,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Lấy mệnh giá theo ID
-   */
   async fetchCurrencyById(id: string): Promise<Currency> {
     try {
       const response = await fetch(`${this.baseUrl}/currencies/${id}`, {
@@ -111,9 +105,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Tạo mệnh giá mới
-   */
   async createCurrency(currencyData: Omit<Currency, '_id' | 'createdAt' | 'updatedAt'>): Promise<Currency> {
     try {
       const response = await apiCall<{ data: Currency }>('/currencies', {
@@ -128,9 +119,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Cập nhật mệnh giá
-   */
   async updateCurrency(id: string, updates: Partial<Currency>): Promise<Currency> {
     const response = await apiCall<{ data: Currency }>(`/currencies/${id}`, {
       method: 'PUT',
@@ -140,9 +128,6 @@ class CurrencyService {
     return response.data;
   }
 
-  /**
-   * Xóa mệnh giá
-   */
   async deleteCurrency(id: string): Promise<void> {
     try {
       await apiCall(`/currencies/${id}`, {
@@ -155,9 +140,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Lấy danh sách tất cả tỷ giá
-   */
   async fetchExchangeRates(isActive?: boolean): Promise<ExchangeRate[]> {
     try {
       let url = `${this.baseUrl}/exchange-rates`;
@@ -190,9 +172,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Lấy tỷ giá theo ID
-   */
   async fetchExchangeRateById(id: string): Promise<ExchangeRate> {
     try {
       const response = await fetch(`${this.baseUrl}/exchange-rates/${id}`, {
@@ -215,9 +194,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Lấy tỷ giá giữa hai mệnh giá
-   */
   async fetchExchangeRatePair(fromCode: string, toCode: string): Promise<ExchangeRate> {
     try {
       const response = await fetch(
@@ -243,9 +219,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Tạo tỷ giá mới
-   */
   async createExchangeRate(
     rateData: Omit<ExchangeRate, '_id' | 'createdAt' | 'updatedAt' | 'rateUpdatedAt'>
   ): Promise<ExchangeRate> {
@@ -262,9 +235,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Cập nhật tỷ giá
-   */
   async updateExchangeRate(id: string, updates: Partial<ExchangeRate>): Promise<ExchangeRate> {
     try {
       const response = await apiCall<{ data: ExchangeRate }>(`/exchange-rates/${id}`, {
@@ -279,9 +249,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Xóa tỷ giá
-   */
   async deleteExchangeRate(id: string): Promise<void> {
     try {
       await apiCall(`/exchange-rates/${id}`, {
@@ -294,9 +261,6 @@ class CurrencyService {
     }
   }
 
-  /**
-   * Quy đổi tiền từ một mệnh giá sang mệnh giá khác
-   */
   async convertCurrency(amount: number, fromCode: string, toCode: string): Promise<ConvertResult> {
     try {
       const response = await fetch(`${this.baseUrl}/exchange-rates/convert`, {
