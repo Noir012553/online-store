@@ -3,29 +3,20 @@ const asyncHandler = require('express-async-handler');
 const ProviderCatalogEntry = require('../models/ProviderCatalogEntry');
 const ProviderCatalogAudit = require('../models/ProviderCatalogAudit');
 const ProviderConfiguration = require('../models/ProviderConfiguration');
-
-const PROVIDERS = {
-  smtp: { category: 'email', name: 'SMTP', adapter: 'available', note: 'Backend có luồng gửi SMTP; hồ sơ này không thay đổi cấu hình SMTP runtime.' },
-  sendgrid: { category: 'email', name: 'SendGrid', adapter: 'not-verified', note: 'Chưa xác minh adapter gửi độc lập; chưa thể kích hoạt từ catalog.' },
-  cod: { category: 'payment', name: 'Thanh toán khi nhận hàng (COD)', adapter: 'payment-method', note: 'Phương thức thanh toán hiện có; catalog không bật/tắt checkout.' },
-  vnpay: { category: 'payment', name: 'VNPay', adapter: 'available', note: 'Adapter sandbox/runtime hiện có; catalog không cấu hình credentials hoặc endpoint.' },
-  paypal: { category: 'payment', name: 'PayPal', adapter: 'available', note: 'PayPal Checkout Sandbox, capture và xác minh webhook đã được tích hợp; chỉ bật sau khi cấu hình REST app và webhook.' },
-  vercel: { category: 'deploy', name: 'Vercel', adapter: 'not-implemented', note: 'Chưa có adapter deploy; cấu hình được lưu riêng và không tự triển khai.' },
-  render: { category: 'deploy', name: 'Render', adapter: 'not-implemented', note: 'Chưa có adapter deploy; cấu hình được lưu riêng và không tự triển khai.' },
-  ghn: { category: 'shipping', name: 'GHN', adapter: 'available', note: 'Adapter vận chuyển hiện có; catalog không thay đổi credentials vận hành.' },
-  cloudflare_tunnel: { category: 'deploy', name: 'Cloudflare Tunnel', adapter: 'launcher-only', note: 'Chỉ có launcher; chưa có adapter deploy/quản lý tuyến từ Settings.' },
-  cloudflare_r2: { category: 'storage', name: 'Cloudflare R2', adapter: 'available', note: 'Tích hợp asset storage hiện có; catalog không thay đổi bucket hoặc credentials.' },
-  cloudflare_ai: { category: 'ai', name: 'Cloudflare AI', adapter: 'available', note: 'Tích hợp AI hiện có; catalog không thay đổi account/token/model runtime.' },
-};
+const { getProvider, listProviders } = require('../services/providerCatalogRegistry');
 
 const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-const supportedProviders = () => Object.entries(PROVIDERS).map(([code, provider]) => ({ code, ...provider }));
-const decorate = (entry) => ({
-  ...entry,
-  keyValues: entry.keyValues || [],
-  capability: PROVIDERS[entry.providerCode]?.adapter || 'not-implemented',
-  capabilityNote: PROVIDERS[entry.providerCode]?.note || 'Chưa có adapter được xác nhận.',
-});
+const supportedProviders = listProviders;
+const decorate = (entry) => {
+  const provider = getProvider(entry.providerCode);
+  return {
+    ...entry,
+    keyValues: entry.keyValues || [],
+    capability: provider?.adapter || 'not-implemented',
+    capabilityNote: provider?.note || 'Chưa có adapter được xác nhận.',
+    hasConfigurationSchema: Boolean(provider?.configurationSchema?.length),
+  };
+};
 const userName = (user) => user.name || user.username || user.email || '';
 
 const parsePagination = (query) => {
@@ -43,12 +34,9 @@ const parsePayload = (body, creating) => {
     || Object.keys(body).some((field) => !allowed.includes(field))) {
     return { error: 'INVALID_PROVIDER_FIELDS' };
   }
-  if (creating && (typeof body.providerCode !== 'string' || !PROVIDERS[body.providerCode])) {
-    return { error: 'UNSUPPORTED_PROVIDER' };
-  }
-  if (creating && body.category !== PROVIDERS[body.providerCode].category) {
-    return { error: 'PROVIDER_CATEGORY_MISMATCH' };
-  }
+  const provider = creating && typeof body.providerCode === 'string' ? getProvider(body.providerCode) : null;
+  if (creating && !provider) return { error: 'UNSUPPORTED_PROVIDER' };
+  if (creating && body.category !== provider.category) return { error: 'PROVIDER_CATEGORY_MISMATCH' };
   if (creating && (typeof body.name !== 'string' || body.name.trim().length < 2)) {
     return { error: 'INVALID_PROVIDER_NAME' };
   }

@@ -29,7 +29,6 @@ const CATEGORY_KEYS: Record<ProviderCatalogCategory, string> = {
 };
 
 const EMPTY_FORM: { name: string; keyValues: ProviderCatalogKeyValue[] } = { name: '', keyValues: [] };
-const CONFIG_SCHEMA_CODES = new Set(['paypal', 'sendgrid', 'vercel', 'render', 'cloudflare_tunnel']);
 const EDITABLE_RUNTIME_PROVIDERS = new Set(['smtp', 'sendgrid', 'cod', 'vnpay', 'paypal', 'ghn', 'cloudflare_r2', 'cloudflare_ai']);
 const SENSITIVE_CATALOG_VALUE = /\b(api[\s_-]*key|access[\s_-]*key|secret|token|password|credential|authorization|bearer)\b/i;
 
@@ -422,7 +421,7 @@ function ProviderCatalogPage() {
     setDeleteConfigOpen(false);
     setDeleteConfigPassword('');
     setConfigStoreAvailable(false);
-    if (!CONFIG_SCHEMA_CODES.has(code)) {
+    if (!registry.find((provider) => provider.code === code)?.hasConfigurationSchema) {
       setConfigStoreAvailable(true);
       return;
     }
@@ -710,7 +709,7 @@ function ProviderCatalogPage() {
                         <td className="px-4 py-3 text-slate-700">{categoryLabel(entry.category)}</td>
                         <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.isDeleted ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-800'}`}>{entry.isDeleted ? tr('soft_deleted') : tr('current')}</span></td>
                         <td className="px-4 py-3">
-                          {(entry.configurationVersion || 0) > 0 ? <span className="mr-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{tr('saved_configuration')} · v{entry.configurationVersion}</span> : CONFIG_SCHEMA_CODES.has(entry.providerCode) ? <span className="mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('no_saved_config')}</span> : null}
+                          {(entry.configurationVersion || 0) > 0 ? <span className="mr-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{tr('saved_configuration')} · v{entry.configurationVersion}</span> : entry.hasConfigurationSchema ? <span className="mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('no_saved_config')}</span> : null}
                           {runtimeStatusLabel && runtimeProvider?.managed && <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${runtimeProvider.status === 'configured' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{runtimeStatusLabel}</span>}
                           {['vercel', 'render'].includes(entry.providerCode) && deploymentStatusAvailable && <p className="mt-1 text-xs leading-5 text-slate-600">{t('deployment_mode_control_plane', 'admin-deployment')}: {deploymentModeLabel || t('deployment_mode_unavailable', 'admin-deployment')}</p>}
                         </td>

@@ -615,6 +615,7 @@ export interface ProviderRegistryItem {
   name: string;
   adapter: string;
   note: string;
+  hasConfigurationSchema: boolean;
 }
 
 export interface ProviderCatalogKeyValue {
@@ -630,6 +631,7 @@ export interface ProviderCatalogEntry {
   keyValues?: ProviderCatalogKeyValue[];
   capability: string;
   capabilityNote: string;
+  hasConfigurationSchema: boolean;
   configurationVersion?: number;
   version: number;
   isDeleted: boolean;
