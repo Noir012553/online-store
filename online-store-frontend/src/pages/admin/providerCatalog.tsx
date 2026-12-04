@@ -8,6 +8,7 @@ import {
   deploymentAPI,
   providerCatalogAPI,
   providerConfigurationAPI,
+  type DeploymentRouterConfig,
   type DeploymentStatus,
   type ProviderCatalogCategory,
   type ProviderCatalogEntry,
@@ -114,6 +115,8 @@ function ProviderCatalogPage() {
   const [items, setItems] = useState<ProviderCatalogEntry[]>([]);
   const [deploymentMode, setDeploymentMode] = useState<DeploymentStatus['mode'] | null>(null);
   const [deploymentStatusAvailable, setDeploymentStatusAvailable] = useState(false);
+  const [deploymentConfig, setDeploymentConfig] = useState<DeploymentRouterConfig | null>(null);
+  const [deploymentConfigStatus, setDeploymentConfigStatus] = useState<'loading' | 'loaded' | 'unavailable'>('loading');
   const [selected, setSelected] = useState<ProviderCatalogEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProviderCatalogEntry | null>(null);
   const [hardDeleteTarget, setHardDeleteTarget] = useState<ProviderCatalogEntry | null>(null);
@@ -222,6 +225,18 @@ function ProviderCatalogPage() {
     }
   }, []);
 
+  const loadDeploymentConfig = useCallback(async () => {
+    setDeploymentConfigStatus('loading');
+    try {
+      const response = await deploymentAPI.getConfig();
+      setDeploymentConfig(response.data);
+      setDeploymentConfigStatus('loaded');
+    } catch {
+      setDeploymentConfig(null);
+      setDeploymentConfigStatus('unavailable');
+    }
+  }, []);
+
   const loadDeploymentMode = useCallback(async () => {
     setDeploymentStatusAvailable(false);
     setDeploymentMode(null);
@@ -237,7 +252,7 @@ function ProviderCatalogPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      await Promise.all([loadRegistry(), loadList(), loadRuntimeStatus(), loadDeploymentMode()]);
+      await Promise.all([loadRegistry(), loadList(), loadRuntimeStatus(), loadDeploymentConfig(), loadDeploymentMode()]);
       setLoadError(null);
     } catch (error) {
       const apiError = error as Error & { code?: string; status?: number };
@@ -245,7 +260,7 @@ function ProviderCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadDeploymentMode, loadList, loadRegistry, loadRuntimeStatus]);
+  }, [loadDeploymentConfig, loadDeploymentMode, loadList, loadRegistry, loadRuntimeStatus]);
 
   useEffect(() => {
     void loadData();
@@ -703,15 +718,29 @@ function ProviderCatalogPage() {
                       : deploymentMode === 'tunnel'
                         ? t('deployment_tunnel_mode', 'admin-deployment')
                         : null;
+                    const deploymentOriginKeys: Array<keyof DeploymentRouterConfig['workerOrigins']> = entry.providerCode === 'vercel'
+                      ? ['VERCEL_FRONTEND_ORIGIN']
+                      : entry.providerCode === 'render'
+                        ? ['RENDER_BACKEND_ORIGIN']
+                        : entry.providerCode === 'cloudflare_tunnel'
+                          ? ['TUNNEL_FRONTEND_ORIGIN', 'TUNNEL_BACKEND_ORIGIN']
+                          : [];
+                    const configuredDeploymentOrigins = deploymentConfig
+                      ? deploymentOriginKeys.filter((key) => Boolean(deploymentConfig.workerOrigins[key])).length
+                      : 0;
                     return (
                       <tr key={entry._id} className={`transition-colors ${selected?._id === entry._id ? 'bg-red-50/50' : 'hover:bg-slate-50'}`}>
                         <td className="px-4 py-3"><p className="font-medium text-slate-900">{entry.name}</p><p className="mt-1 text-xs text-slate-500">{entry.providerCode} · {tr('profile_version_prefix')}{entry.version}</p></td>
                         <td className="px-4 py-3 text-slate-700">{categoryLabel(entry.category)}</td>
                         <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.isDeleted ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-800'}`}>{entry.isDeleted ? tr('soft_deleted') : tr('current')}</span></td>
                         <td className="px-4 py-3">
-                          {(entry.configurationVersion || 0) > 0 ? <span className="mr-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{tr('saved_configuration')} · v{entry.configurationVersion}</span> : entry.hasConfigurationSchema ? <span className="mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('no_saved_config')}</span> : null}
+                          {(entry.configurationVersion || 0) > 0 ? <span className="mr-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{tr('saved_configuration')} · v{entry.configurationVersion}</span> : entry.hasConfigurationSchema ? <span className="mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('no_catalog_config')}</span> : null}
                           {runtimeStatusLabel && runtimeProvider?.managed && <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${runtimeProvider.status === 'configured' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{runtimeStatusLabel}</span>}
                           {['vercel', 'render'].includes(entry.providerCode) && deploymentStatusAvailable && <p className="mt-1 text-xs leading-5 text-slate-600">{t('deployment_mode_control_plane', 'admin-deployment')}: {deploymentModeLabel || t('deployment_mode_unavailable', 'admin-deployment')}</p>}
+                          {deploymentOriginKeys.length > 0 && <div className="mt-1 text-xs leading-5 text-slate-600">
+                            <p>{t('deployment_provider_config_version', 'admin-deployment')}: {deploymentConfigStatus === 'loading' ? t('deployment_provider_config_loading', 'admin-deployment') : deploymentConfigStatus === 'unavailable' ? t('deployment_provider_config_unavailable', 'admin-deployment') : `v${deploymentConfig?.version ?? 0}`}</p>
+                            {deploymentConfigStatus === 'loaded' && <p>{t('deployment_provider_config_origins', 'admin-deployment')}: {configuredDeploymentOrigins}/{deploymentOriginKeys.length}</p>}
+                          </div>}
                         </td>
                         <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.capability === 'not-implemented' || entry.capability === 'not-verified' || entry.capability === 'launcher-only' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>{entry.capability === 'not-implemented' ? tr('not_integrated') : entry.capability === 'not-verified' ? tr('not_verified') : entry.capability === 'launcher-only' ? tr('launcher_only') : entry.capability === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter')}</span><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{localizedProviderNote(entry.providerCode, entry.capabilityNote)}</p></td>
                         <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void openEntry(entry)} aria-label={tr('view')} title={tr('view')} className="rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-white"><Pencil className="h-4 w-4" aria-hidden="true" /></button>{entry.isDeleted ? <><button type="button" onClick={() => void restore(entry)} aria-label={tr('restore')} title={tr('restore')} className="rounded-lg border border-emerald-200 p-2 text-emerald-700 hover:bg-emerald-50"><ArchiveRestore className="h-4 w-4" aria-hidden="true" /></button><button type="button" onClick={() => setHardDeleteTarget(entry)} aria-label={tr('hard_delete')} title={tr('hard_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></> : <button type="button" onClick={() => void remove(entry)} aria-label={tr('soft_delete')} title={tr('soft_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>}</div></td>
@@ -820,7 +849,7 @@ function ProviderCatalogPage() {
             <div className="mt-5 rounded-xl border border-slate-200 p-4"><p className="text-sm font-semibold text-slate-800">{selected.capability === 'not-implemented' ? tr('not_integrated') : selected.capability === 'not-verified' ? tr('not_verified') : selected.capability === 'launcher-only' ? tr('launcher_only') : selected.capability === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter_backend')}</p><p className="mt-1 text-sm leading-6 text-slate-600">{localizedProviderNote(selected.providerCode, selected.capabilityNote)}</p><p className="mt-2 text-xs text-slate-500">{tr('catalog_connection_warning')}</p></div>
             <button type="button" onClick={() => void openAuditLog()} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Clock3 className="h-4 w-4" aria-hidden="true" />{tr('audit_log')}</button>
             {schemaGuide && <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600"><h3 className="font-semibold text-slate-900">{tr('setup_guide_title')} {localizedProviderName(selected.providerCode, selected.name)}</h3><p className="mt-1">{localizedGuide(selectedCode, schemaGuide, 'note')}</p><a href={schemaGuide.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center rounded-lg border border-blue-300 bg-white px-3 py-2 font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{localizedGuide(selectedCode, schemaGuide, 'label')} {tr('open_new_tab')}</a></div>}
-            {configFields.length > 0 && <section className="mt-5 rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">{tr('saved_configuration')}</h3><p className="mt-1 text-xs text-slate-500">{configVersion ? `${tr('config_version_prefix')} ${configVersion}` : tr('no_saved_config')} · {tr('secrets_masked')}</p></div>{configVersion > 0 && !deleteConfigOpen && <button type="button" onClick={() => setDeleteConfigOpen(true)} className="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50">{tr('delete_configuration')}</button>}</div><div className="mt-4 space-y-3">{configFields.map((field) => { const isSecret = field.type === 'secret'; const isConfigured = isSecret ? configuredSecrets.includes(field.key) : Boolean(configValues[field.key]); return <div key={field.key} className="rounded-lg bg-slate-50 p-3"><p className="text-sm font-medium text-slate-800">{localizedSchemaField(selected?.providerCode || selectedCode, field, 'label')}</p><code className="mt-1 block break-all text-xs text-slate-500">{field.key}</code><p className="mt-2 break-all text-sm text-slate-700">{isSecret ? (revealedSecrets[field.key] || (isConfigured ? tr('masked_configured') : tr('not_configured'))) : (configVersion > 0 && configValues[field.key] ? configValues[field.key] : tr('not_configured'))}</p>{isSecret && isConfigured && <div className="mt-2">{revealedSecrets[field.key] ? <button type="button" onClick={() => setRevealedSecrets((current) => { const next = { ...current }; delete next[field.key]; return next; })} className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{tr('hide_secret')}</button> : revealingField === field.key ? <div className="flex flex-wrap gap-2"><input type="password" autoComplete="off" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} placeholder={tr('reauth_password_placeholder')} className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs" /><button type="button" disabled={!reauthPassword || configActionBusy} onClick={() => void revealSecret(field.key)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs text-white disabled:opacity-50">{configActionBusy ? 'Đang xác minh…' : tr('confirm_reveal')}</button><button type="button" onClick={() => { setRevealingField(null); setReauthPassword(''); }} className="rounded-lg border px-3 py-2 text-xs">{tr('cancel')}</button></div> : <button type="button" onClick={() => setRevealingField(field.key)} className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{tr('reveal_secret')}</button>}</div>}</div>; })}</div>{deleteConfigOpen && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3"><p className="text-sm font-medium text-red-900">{tr('delete_config_confirm_title')}</p><p className="mt-1 text-xs leading-5 text-red-800">{tr('delete_config_confirm_body')}</p><input type="password" autoComplete="off" value={deleteConfigPassword} onChange={(event) => setDeleteConfigPassword(event.target.value)} placeholder={tr('reauth_password_placeholder')} className="mt-3 w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm" /><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => { setDeleteConfigOpen(false); setDeleteConfigPassword(''); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">{tr('cancel')}</button><button type="button" disabled={!deleteConfigPassword || configActionBusy} onClick={() => void deleteConfiguration()} className="rounded-lg bg-red-700 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">{configActionBusy ? tr('deleting') : 'Xác nhận xóa'}</button></div></div>}</section>}
+            {configFields.length > 0 && <section className="mt-5 rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">{tr('saved_configuration')}</h3><p className="mt-1 text-xs text-slate-500">{configVersion ? `${tr('config_version_prefix')} ${configVersion}` : tr('no_catalog_config')} · {tr('secrets_masked')}</p></div>{configVersion > 0 && !deleteConfigOpen && <button type="button" onClick={() => setDeleteConfigOpen(true)} className="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50">{tr('delete_configuration')}</button>}</div><div className="mt-4 space-y-3">{configFields.map((field) => { const isSecret = field.type === 'secret'; const isConfigured = isSecret ? configuredSecrets.includes(field.key) : Boolean(configValues[field.key]); return <div key={field.key} className="rounded-lg bg-slate-50 p-3"><p className="text-sm font-medium text-slate-800">{localizedSchemaField(selected?.providerCode || selectedCode, field, 'label')}</p><code className="mt-1 block break-all text-xs text-slate-500">{field.key}</code><p className="mt-2 break-all text-sm text-slate-700">{isSecret ? (revealedSecrets[field.key] || (isConfigured ? tr('masked_configured') : tr('not_configured'))) : (configVersion > 0 && configValues[field.key] ? configValues[field.key] : tr('not_configured'))}</p>{isSecret && isConfigured && <div className="mt-2">{revealedSecrets[field.key] ? <button type="button" onClick={() => setRevealedSecrets((current) => { const next = { ...current }; delete next[field.key]; return next; })} className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{tr('hide_secret')}</button> : revealingField === field.key ? <div className="flex flex-wrap gap-2"><input type="password" autoComplete="off" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} placeholder={tr('reauth_password_placeholder')} className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs" /><button type="button" disabled={!reauthPassword || configActionBusy} onClick={() => void revealSecret(field.key)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs text-white disabled:opacity-50">{configActionBusy ? 'Đang xác minh…' : tr('confirm_reveal')}</button><button type="button" onClick={() => { setRevealingField(null); setReauthPassword(''); }} className="rounded-lg border px-3 py-2 text-xs">{tr('cancel')}</button></div> : <button type="button" onClick={() => setRevealingField(field.key)} className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{tr('reveal_secret')}</button>}</div>}</div>; })}</div>{deleteConfigOpen && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3"><p className="text-sm font-medium text-red-900">{tr('delete_config_confirm_title')}</p><p className="mt-1 text-xs leading-5 text-red-800">{tr('delete_config_confirm_body')}</p><input type="password" autoComplete="off" value={deleteConfigPassword} onChange={(event) => setDeleteConfigPassword(event.target.value)} placeholder={tr('reauth_password_placeholder')} className="mt-3 w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm" /><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => { setDeleteConfigOpen(false); setDeleteConfigPassword(''); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">{tr('cancel')}</button><button type="button" disabled={!deleteConfigPassword || configActionBusy} onClick={() => void deleteConfiguration()} className="rounded-lg bg-red-700 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">{configActionBusy ? tr('deleting') : 'Xác nhận xóa'}</button></div></div>}</section>}
             <section className="mt-5 space-y-4">
               <div><h3 className="text-sm font-semibold text-slate-800">{tr('configuration_key_values')}</h3><p className="mt-1 text-xs text-slate-500">{tr('config_sections_help')}</p></div>
               {(selected.keyValues || []).length > 0 && <div className="rounded-xl border border-slate-200 p-4">
