@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-Phần đầu ghi nhận khảo sát header, ô tìm kiếm và hero carousel theo phạm vi ban đầu. Mục “Rà soát toàn repository” phía dưới tổng hợp lượt kiểm tra rộng hơn. Đây là rà soát theo luồng và điểm rủi ro, không phải kiểm tra từng dòng của mọi file. Chưa chỉnh sửa mã ứng dụng.
+**Mục đích:** tìm trước khi sửa để xác định đúng file, luồng dữ liệu và phụ thuộc liên quan đến trang chủ; ghi lại phát hiện để bạn chọn phạm vi thay đổi, tránh sửa nhầm hoặc phải kiểm tra lại từ đầu. Phần đầu ghi nhận header, ô tìm kiếm và hero carousel theo yêu cầu ban đầu; mục “Rà soát toàn repository” tổng hợp lượt mở rộng để tìm thêm các luồng liên quan và rủi ro có thể ảnh hưởng khi triển khai. Đây là rà soát theo luồng, không phải kiểm tra từng dòng của mọi file. Chưa chỉnh sửa mã ứng dụng; chờ bạn chọn việc cần làm tiếp.
 
 ## Các file liên quan
 
