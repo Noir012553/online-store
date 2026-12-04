@@ -127,8 +127,16 @@ exports.list = asyncHandler(async (req, res) => {
       .lean(),
     ProviderCatalogEntry.countDocuments(filter),
   ]);
+  const configurations = items.length
+    ? await ProviderConfiguration.find({ providerId: { $in: items.map((entry) => entry._id) } }).select('providerId version').lean()
+    : [];
+  const configurationVersions = new Map(configurations.map((configuration) => [String(configuration.providerId), configuration.version]));
   noStore(res);
-  res.json({ success: true, data: items.map(decorate), pagination: { ...pagination, total, totalPages: Math.ceil(total / pagination.pageSize) } });
+  res.json({
+    success: true,
+    data: items.map((entry) => ({ ...decorate(entry), configurationVersion: configurationVersions.get(String(entry._id)) || 0 })),
+    pagination: { ...pagination, total, totalPages: Math.ceil(total / pagination.pageSize) },
+  });
 });
 
 exports.getById = asyncHandler(async (req, res) => {

@@ -630,6 +630,7 @@ export interface ProviderCatalogEntry {
   keyValues?: ProviderCatalogKeyValue[];
   capability: string;
   capabilityNote: string;
+  configurationVersion?: number;
   version: number;
   isDeleted: boolean;
   updatedAt: string;

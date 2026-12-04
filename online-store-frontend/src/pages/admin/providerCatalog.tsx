@@ -5,8 +5,10 @@ import { useTranslation } from '../../lib/i18n';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import {
+  deploymentAPI,
   providerCatalogAPI,
   providerConfigurationAPI,
+  type DeploymentStatus,
   type ProviderCatalogCategory,
   type ProviderCatalogEntry,
   type ProviderCatalogKeyValue,
@@ -111,6 +113,8 @@ function ProviderCatalogPage() {
   };
   const [registry, setRegistry] = useState<ProviderRegistryItem[]>([]);
   const [items, setItems] = useState<ProviderCatalogEntry[]>([]);
+  const [deploymentMode, setDeploymentMode] = useState<DeploymentStatus['mode'] | null>(null);
+  const [deploymentStatusAvailable, setDeploymentStatusAvailable] = useState(false);
   const [selected, setSelected] = useState<ProviderCatalogEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProviderCatalogEntry | null>(null);
   const [hardDeleteTarget, setHardDeleteTarget] = useState<ProviderCatalogEntry | null>(null);
@@ -219,10 +223,22 @@ function ProviderCatalogPage() {
     }
   }, []);
 
+  const loadDeploymentMode = useCallback(async () => {
+    setDeploymentStatusAvailable(false);
+    setDeploymentMode(null);
+    try {
+      const response = await deploymentAPI.getStatus();
+      setDeploymentMode(response.mode);
+      setDeploymentStatusAvailable(true);
+    } catch {
+      setDeploymentStatusAvailable(true);
+    }
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      await Promise.all([loadRegistry(), loadList(), loadRuntimeStatus()]);
+      await Promise.all([loadRegistry(), loadList(), loadRuntimeStatus(), loadDeploymentMode()]);
       setLoadError(null);
     } catch (error) {
       const apiError = error as Error & { code?: string; status?: number };
@@ -230,7 +246,7 @@ function ProviderCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadList, loadRegistry, loadRuntimeStatus]);
+  }, [loadDeploymentMode, loadList, loadRegistry, loadRuntimeStatus]);
 
   useEffect(() => {
     void loadData();
@@ -565,7 +581,7 @@ function ProviderCatalogPage() {
       setDeleteConfigOpen(false);
       setDeleteConfigPassword('');
       toast.success(tr('config_deleted'));
-      await loadAudit(selected, 1);
+      await Promise.all([loadAudit(selected, 1), loadList()]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : tr('config_delete_error'));
     } finally {
@@ -662,26 +678,47 @@ function ProviderCatalogPage() {
           </div>
           {loading ? <p className="py-10 text-center text-sm text-slate-500">{tr('loading_catalog')}</p> : loadError ? <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-8 text-center text-sm text-amber-950"><p className="font-semibold">{loadError === 'backend-missing' ? tr('backend_missing') : tr('catalog_load_failed')}</p><p className="mx-auto mt-2 max-w-md leading-6">{loadError === 'backend-missing' ? tr('backend_missing_help') : tr('catalog_load_help')}</p><button type="button" onClick={() => void loadData()} className="mt-4 rounded-lg border border-amber-400 px-4 py-2 font-medium hover:bg-amber-100">{tr('retry')}</button></div> : items.length ? (
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">{tr('provider')}</th>
                     <th scope="col" className="px-4 py-3 font-semibold">{tr('category')}</th>
                     <th scope="col" className="px-4 py-3 font-semibold">{tr('status')}</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">{tr('configuration_status')}</th>
                     <th scope="col" className="px-4 py-3 font-semibold">{tr('capability')}</th>
                     <th scope="col" className="px-4 py-3 text-right font-semibold">{tr('actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {items.map((entry) => (
-                    <tr key={entry._id} className={`transition-colors ${selected?._id === entry._id ? 'bg-red-50/50' : 'hover:bg-slate-50'}`}>
-                      <td className="px-4 py-3"><p className="font-medium text-slate-900">{entry.name}</p><p className="mt-1 text-xs text-slate-500">{entry.providerCode} · {tr('profile_version_prefix')}{entry.version}</p></td>
-                      <td className="px-4 py-3 text-slate-700">{categoryLabel(entry.category)}</td>
-                      <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.isDeleted ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-800'}`}>{entry.isDeleted ? tr('soft_deleted') : tr('current')}</span></td>
-                      <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.capability === 'not-implemented' || entry.capability === 'not-verified' || entry.capability === 'launcher-only' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>{entry.capability === 'not-implemented' ? tr('not_integrated') : entry.capability === 'not-verified' ? tr('not_verified') : entry.capability === 'launcher-only' ? tr('launcher_only') : entry.capability === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter')}</span><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{localizedProviderNote(entry.providerCode, entry.capabilityNote)}</p></td>
-                      <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void openEntry(entry)} aria-label={tr('view')} title={tr('view')} className="rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-white"><Pencil className="h-4 w-4" aria-hidden="true" /></button>{entry.isDeleted ? <><button type="button" onClick={() => void restore(entry)} aria-label={tr('restore')} title={tr('restore')} className="rounded-lg border border-emerald-200 p-2 text-emerald-700 hover:bg-emerald-50"><ArchiveRestore className="h-4 w-4" aria-hidden="true" /></button><button type="button" onClick={() => setHardDeleteTarget(entry)} aria-label={tr('hard_delete')} title={tr('hard_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></> : <button type="button" onClick={() => void remove(entry)} aria-label={tr('soft_delete')} title={tr('soft_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>}</div></td>
-                    </tr>
-                  ))}
+                  {items.map((entry) => {
+                    const runtimeProvider = runtimeProviders.find((provider) => provider.providerCode === entry.providerCode);
+                    const runtimeStatusLabel = runtimeProvider?.status === 'configured'
+                      ? tr('runtime_configured')
+                      : runtimeProvider?.status === 'incomplete'
+                        ? tr('runtime_partial')
+                        : runtimeProvider?.status === 'not-configured'
+                          ? tr('not_configured')
+                          : null;
+                    const deploymentModeLabel = deploymentMode === 'vercel-render'
+                      ? t('deployment_vercel_render_mode', 'admin-deployment')
+                      : deploymentMode === 'tunnel'
+                        ? t('deployment_tunnel_mode', 'admin-deployment')
+                        : null;
+                    return (
+                      <tr key={entry._id} className={`transition-colors ${selected?._id === entry._id ? 'bg-red-50/50' : 'hover:bg-slate-50'}`}>
+                        <td className="px-4 py-3"><p className="font-medium text-slate-900">{entry.name}</p><p className="mt-1 text-xs text-slate-500">{entry.providerCode} · {tr('profile_version_prefix')}{entry.version}</p></td>
+                        <td className="px-4 py-3 text-slate-700">{categoryLabel(entry.category)}</td>
+                        <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.isDeleted ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-800'}`}>{entry.isDeleted ? tr('soft_deleted') : tr('current')}</span></td>
+                        <td className="px-4 py-3">
+                          {(entry.configurationVersion || 0) > 0 ? <span className="mr-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{tr('saved_configuration')} · v{entry.configurationVersion}</span> : CONFIG_SCHEMA_CODES.has(entry.providerCode) ? <span className="mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('no_saved_config')}</span> : null}
+                          {runtimeStatusLabel && runtimeProvider?.managed && <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${runtimeProvider.status === 'configured' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{runtimeStatusLabel}</span>}
+                          {['vercel', 'render'].includes(entry.providerCode) && deploymentStatusAvailable && <p className="mt-1 text-xs leading-5 text-slate-600">{t('deployment_mode_control_plane', 'admin-deployment')}: {deploymentModeLabel || t('deployment_mode_unavailable', 'admin-deployment')}</p>}
+                        </td>
+                        <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.capability === 'not-implemented' || entry.capability === 'not-verified' || entry.capability === 'launcher-only' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>{entry.capability === 'not-implemented' ? tr('not_integrated') : entry.capability === 'not-verified' ? tr('not_verified') : entry.capability === 'launcher-only' ? tr('launcher_only') : entry.capability === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter')}</span><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{localizedProviderNote(entry.providerCode, entry.capabilityNote)}</p></td>
+                        <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void openEntry(entry)} aria-label={tr('view')} title={tr('view')} className="rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-white"><Pencil className="h-4 w-4" aria-hidden="true" /></button>{entry.isDeleted ? <><button type="button" onClick={() => void restore(entry)} aria-label={tr('restore')} title={tr('restore')} className="rounded-lg border border-emerald-200 p-2 text-emerald-700 hover:bg-emerald-50"><ArchiveRestore className="h-4 w-4" aria-hidden="true" /></button><button type="button" onClick={() => setHardDeleteTarget(entry)} aria-label={tr('hard_delete')} title={tr('hard_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></> : <button type="button" onClick={() => void remove(entry)} aria-label={tr('soft_delete')} title={tr('soft_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>}</div></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
