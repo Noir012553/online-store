@@ -1,8 +1,8 @@
 module.exports = [
-  { code: 'cod', category: 'payment', name: 'Thanh toán khi nhận hàng (COD)', adapter: 'payment-method', note: 'Phương thức thanh toán hiện có; catalog không bật/tắt checkout.' },
-  { code: 'vnpay', category: 'payment', name: 'VNPay', adapter: 'available', note: 'Adapter sandbox/runtime hiện có; catalog không cấu hình credentials hoặc endpoint.' },
+  { code: 'cod', category: 'payment', name: 'Thanh toán khi nhận hàng (COD)' },
+  { code: 'vnpay', category: 'payment', name: 'VNPay' },
   {
-    code: 'paypal', category: 'payment', name: 'PayPal', adapter: 'available', note: 'PayPal Checkout Sandbox, capture và xác minh webhook đã được tích hợp; chỉ bật sau khi cấu hình REST app và webhook.',
+    code: 'paypal', category: 'payment', name: 'PayPal',
     configurationSchema: [
       { key: 'PAYPAL_CLIENT_ID', label: 'Client ID Sandbox', type: 'text', required: true, helpText: 'Lấy Client ID của REST API app trong Apps & Credentials, chọn Sandbox.' },
       { key: 'PAYPAL_CLIENT_SECRET', label: 'Client Secret Sandbox', type: 'secret', required: true, helpText: 'Lấy Client Secret cùng REST API app Sandbox với Client ID.' },
@@ -13,5 +13,4 @@ module.exports = [
     ],
     setupGuide: { label: 'PayPal REST Authentication & Sandbox', url: 'https://developer.paypal.com/api/rest/authentication/', note: 'Dùng Client ID và Client Secret của REST API app trong Apps & Credentials, ở chế độ Sandbox. Đăng ký URL webhook đã hiển thị và bật checkout sau khi lưu đủ cấu hình.' },
   },
-  { code: 'ghn', category: 'shipping', name: 'GHN', adapter: 'available', note: 'Adapter vận chuyển hiện có; catalog không thay đổi credentials vận hành.' },
 ];
