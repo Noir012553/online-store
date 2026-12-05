@@ -15,6 +15,7 @@ router.get('/schema/:providerCode', providerConfigurationController.getSchema);
 router.get('/:id', providerConfigurationController.get);
 router.put('/:id', providerConfigurationController.save);
 router.delete('/:id', providerConfigurationController.remove);
+router.post('/:id/deploy-preview', providerConfigurationController.deployVercelPreview);
 router.post('/:id/reveal/:field', providerConfigurationController.reveal);
 
 module.exports = router;
