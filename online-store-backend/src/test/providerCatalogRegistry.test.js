@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { getProvider, listProviders } = require('../services/providerCatalogRegistry');
+const { getCapability, getProvider, listProviders } = require('../services/providerCatalogRegistry');
 
 test('provider registry exposes unique metadata for every provider', () => {
   const providers = listProviders();
@@ -11,11 +11,14 @@ test('provider registry exposes unique metadata for every provider', () => {
   assert.ok(providers.every((provider) => typeof provider.hasConfigurationSchema === 'boolean'));
 });
 
-test('provider lookup returns capability and schema metadata', () => {
+test('provider lookup returns schema metadata and dynamically registered capabilities', () => {
   const vercel = getProvider('vercel');
   assert.equal(vercel.category, 'deploy');
-  assert.equal(vercel.adapter, 'not-implemented');
+  assert.equal(getCapability('vercel').capability, 'control-plane');
+  assert.equal(getCapability('render').capability, 'control-plane');
   assert.equal(vercel.configurationSchema[0].key, 'VERCEL_ACCESS_TOKEN');
   assert.equal(vercel.setupGuide.label, 'Vercel REST API');
   assert.equal(getProvider('not-registered'), undefined);
+  assert.equal(getCapability('not-registered').capability, 'not-implemented');
+  assert.equal(listProviders().find((provider) => provider.code === 'vercel').capability, 'control-plane');
 });

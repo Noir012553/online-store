@@ -19,6 +19,7 @@ const ShippingProvider = require('../models/ShippingProvider');
 const User = require('../models/User');
 
 const { getProvider: getCatalogProvider } = require('../services/providerCatalogRegistry');
+const { deployVercelPreview } = require('../services/vercelPreviewDeploymentService');
 
 const RUNTIME_SCHEMAS = {
   smtp: [
@@ -736,6 +737,20 @@ exports.remove = asyncHandler(async (req, res) => {
   await audit(provider, req, 'delete', changedFields, version);
   noStore(res);
   res.json({ success: true, data: { providerCode: provider.providerCode, version } });
+});
+
+exports.deployVercelPreview = asyncHandler(async (req, res) => {
+  if (!req.body || typeof req.body.password !== 'string' || Object.keys(req.body).some((key) => key !== 'password')) {
+    return res.status(400).json({ success: false, code: 'REAUTHENTICATION_REQUIRED' });
+  }
+  const user = await User.findById(req.user._id);
+  if (!user || !(await user.matchPassword(req.body.password))) {
+    return res.status(401).json({ success: false, code: 'REAUTHENTICATION_FAILED' });
+  }
+
+  const data = await deployVercelPreview({ providerId: req.params.id, user: req.user });
+  noStore(res);
+  res.status(202).json({ success: true, data });
 });
 
 exports.reveal = asyncHandler(async (req, res) => {

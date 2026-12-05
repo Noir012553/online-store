@@ -613,7 +613,7 @@ export interface ProviderRegistryItem {
   code: string;
   category: ProviderCatalogCategory;
   name: string;
-  adapter: string;
+  capability: string;
   note: string;
   hasConfigurationSchema: boolean;
 }

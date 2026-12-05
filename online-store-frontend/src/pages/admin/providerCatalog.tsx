@@ -32,6 +32,25 @@ const CATEGORY_KEYS: Record<ProviderCatalogCategory, string> = {
 const EMPTY_FORM: { name: string; keyValues: ProviderCatalogKeyValue[] } = { name: '', keyValues: [] };
 const EDITABLE_RUNTIME_PROVIDERS = new Set(['smtp', 'sendgrid', 'cod', 'vnpay', 'paypal', 'ghn', 'cloudflare_r2', 'cloudflare_ai']);
 const SENSITIVE_CATALOG_VALUE = /\b(api[\s_-]*key|access[\s_-]*key|secret|token|password|credential|authorization|bearer)\b/i;
+const getDeploymentOriginKeys = (providerCode: string): Array<keyof DeploymentRouterConfig['workerOrigins']> => providerCode === 'vercel'
+  ? ['VERCEL_FRONTEND_ORIGIN']
+  : providerCode === 'render'
+    ? ['RENDER_BACKEND_ORIGIN']
+    : providerCode === 'cloudflare_tunnel'
+      ? ['TUNNEL_FRONTEND_ORIGIN', 'TUNNEL_BACKEND_ORIGIN']
+      : [];
+const CONTROL_PLANE_PROVIDER_NOTES = {
+  vi: {
+    vercel: 'Frontend đích trong luồng cutover production do control plane điều phối. Catalog không tự deploy hoặc chuyển traffic; mode đang chạy hiển thị riêng.',
+    render: 'Backend đích trong luồng cutover production do control plane điều phối. Catalog không tự deploy hoặc chuyển traffic; mode đang chạy hiển thị riêng.',
+    cloudflare_tunnel: 'Mode nguồn và rollback của luồng cutover; control plane điều phối service Tunnel, không tự cập nhật Worker secrets hoặc cấu hình runner.',
+  },
+  en: {
+    vercel: 'Frontend target in the production cutover flow managed by the control plane. The catalog does not deploy or switch traffic; the active mode is shown separately.',
+    render: 'Backend target in the production cutover flow managed by the control plane. The catalog does not deploy or switch traffic; the active mode is shown separately.',
+    cloudflare_tunnel: 'Source and rollback mode in the cutover flow; the control plane coordinates Tunnel services but does not update Worker secrets or runner configuration.',
+  },
+};
 
 const PROVIDER_METADATA_KEYS: Record<string, string> = {
   smtp: 'smtp', sendgrid: 'sendgrid', cod: 'cod', vnpay: 'vnpay', paypal: 'paypal',
@@ -107,14 +126,35 @@ function ProviderCatalogPage() {
   }, [loadNamespace]);
 
   const categoryLabel = (value: ProviderCatalogCategory) => tr(CATEGORY_KEYS[value]);
+  const capabilityLabel = (capability: string) => {
+    const labels: Record<string, string> = {
+      'not-implemented': 'not_integrated',
+      'not-verified': 'not_verified',
+      'launcher-only': 'launcher_only',
+      'payment-method': 'existing_payment_method',
+      'control-plane': 'control_plane_managed',
+    };
+    if (capability === 'control-plane') {
+      return metadataTranslation(labels[capability], locale === 'vi' ? 'Được điều phối qua control plane' : 'Managed by control plane');
+    }
+    return tr(labels[capability] || 'has_adapter');
+  };
   const auditActionLabel = (action: string) => {
     const key = AUDIT_ACTION_KEYS[action];
     return key ? tr(key) : action;
   };
   const [registry, setRegistry] = useState<ProviderRegistryItem[]>([]);
   const [items, setItems] = useState<ProviderCatalogEntry[]>([]);
-  const [deploymentMode, setDeploymentMode] = useState<DeploymentStatus['mode'] | null>(null);
+  const [deploymentStatus, setDeploymentStatus] = useState<DeploymentStatus | null>(null);
   const [deploymentStatusAvailable, setDeploymentStatusAvailable] = useState(false);
+  const capabilityForProvider = (providerCode: string, capability: string) =>
+    deploymentStatus && getDeploymentOriginKeys(providerCode).length ? 'control-plane' : capability;
+  const capabilityNoteForProvider = (providerCode: string, capability: string, fallback: string) => {
+    if (deploymentStatus && getDeploymentOriginKeys(providerCode).length && capability !== 'control-plane') {
+      return CONTROL_PLANE_PROVIDER_NOTES[locale === 'vi' ? 'vi' : 'en'][providerCode as 'vercel' | 'render' | 'cloudflare_tunnel'];
+    }
+    return localizedProviderNote(providerCode, fallback);
+  };
   const [deploymentConfig, setDeploymentConfig] = useState<DeploymentRouterConfig | null>(null);
   const [deploymentConfigStatus, setDeploymentConfigStatus] = useState<'loading' | 'loaded' | 'unavailable'>('loading');
   const [selected, setSelected] = useState<ProviderCatalogEntry | null>(null);
@@ -237,12 +277,11 @@ function ProviderCatalogPage() {
     }
   }, []);
 
-  const loadDeploymentMode = useCallback(async () => {
+  const loadDeploymentStatus = useCallback(async () => {
     setDeploymentStatusAvailable(false);
-    setDeploymentMode(null);
+    setDeploymentStatus(null);
     try {
-      const response = await deploymentAPI.getStatus();
-      setDeploymentMode(response.mode);
+      setDeploymentStatus(await deploymentAPI.getStatus());
       setDeploymentStatusAvailable(true);
     } catch {
       setDeploymentStatusAvailable(true);
@@ -252,7 +291,7 @@ function ProviderCatalogPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      await Promise.all([loadRegistry(), loadList(), loadRuntimeStatus(), loadDeploymentConfig(), loadDeploymentMode()]);
+      await Promise.all([loadRegistry(), loadList(), loadRuntimeStatus(), loadDeploymentConfig(), loadDeploymentStatus()]);
       setLoadError(null);
     } catch (error) {
       const apiError = error as Error & { code?: string; status?: number };
@@ -260,7 +299,7 @@ function ProviderCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadDeploymentConfig, loadDeploymentMode, loadList, loadRegistry, loadRuntimeStatus]);
+  }, [loadDeploymentConfig, loadDeploymentStatus, loadList, loadRegistry, loadRuntimeStatus]);
 
   useEffect(() => {
     void loadData();
@@ -651,6 +690,7 @@ function ProviderCatalogPage() {
   };
 
   const catalogKeyValues = form.keyValues || [];
+  const selectedDeploymentOriginKeys = getDeploymentOriginKeys(selected?.providerCode || '');
   const normalizedKeys = catalogKeyValues.map((pair) => pair.key.trim().toLowerCase());
   const hasInvalidKeyValues = catalogKeyValues.some((pair) => (
     !pair.key.trim()
@@ -713,18 +753,13 @@ function ProviderCatalogPage() {
                         : runtimeProvider?.status === 'not-configured'
                           ? tr('not_configured')
                           : null;
-                    const deploymentModeLabel = deploymentMode === 'vercel-render'
+                    const deploymentModeLabel = deploymentStatus?.mode === 'vercel-render'
                       ? t('deployment_vercel_render_mode', 'admin-deployment')
-                      : deploymentMode === 'tunnel'
+                      : deploymentStatus?.mode === 'tunnel'
                         ? t('deployment_tunnel_mode', 'admin-deployment')
                         : null;
-                    const deploymentOriginKeys: Array<keyof DeploymentRouterConfig['workerOrigins']> = entry.providerCode === 'vercel'
-                      ? ['VERCEL_FRONTEND_ORIGIN']
-                      : entry.providerCode === 'render'
-                        ? ['RENDER_BACKEND_ORIGIN']
-                        : entry.providerCode === 'cloudflare_tunnel'
-                          ? ['TUNNEL_FRONTEND_ORIGIN', 'TUNNEL_BACKEND_ORIGIN']
-                          : [];
+                    const deploymentOriginKeys = getDeploymentOriginKeys(entry.providerCode);
+                    const effectiveCapability = capabilityForProvider(entry.providerCode, entry.capability);
                     const configuredDeploymentOrigins = deploymentConfig
                       ? deploymentOriginKeys.filter((key) => Boolean(deploymentConfig.workerOrigins[key])).length
                       : 0;
@@ -736,13 +771,17 @@ function ProviderCatalogPage() {
                         <td className="px-4 py-3">
                           {(entry.configurationVersion || 0) > 0 ? <span className="mr-1 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{tr('saved_configuration')} · v{entry.configurationVersion}</span> : entry.hasConfigurationSchema ? <span className="mr-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{tr('no_catalog_config')}</span> : null}
                           {runtimeStatusLabel && runtimeProvider?.managed && <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${runtimeProvider.status === 'configured' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{runtimeStatusLabel}</span>}
-                          {['vercel', 'render'].includes(entry.providerCode) && deploymentStatusAvailable && <p className="mt-1 text-xs leading-5 text-slate-600">{t('deployment_mode_control_plane', 'admin-deployment')}: {deploymentModeLabel || t('deployment_mode_unavailable', 'admin-deployment')}</p>}
+                          {['vercel', 'render', 'cloudflare_tunnel'].includes(entry.providerCode) && deploymentStatusAvailable && <div className="mt-1 text-xs leading-5 text-slate-600">
+                            <p>{t('deployment_mode_control_plane', 'admin-deployment')}: {deploymentModeLabel || t('deployment_mode_unavailable', 'admin-deployment')}</p>
+                            <p>{t('deployment_runner_status', 'admin-deployment')}: {deploymentStatus ? deploymentStatus.runnerOnline ? t('deployment_runner_online', 'admin-deployment') : t('deployment_runner_offline', 'admin-deployment') : t('deployment_runner_unknown', 'admin-deployment')}</p>
+                            {deploymentStatus?.activeJob && <p>{t('deployment_job_status', 'admin-deployment')}: {deploymentStatus.activeJob.status}</p>}
+                          </div>}
                           {deploymentOriginKeys.length > 0 && <div className="mt-1 text-xs leading-5 text-slate-600">
                             <p>{t('deployment_provider_config_version', 'admin-deployment')}: {deploymentConfigStatus === 'loading' ? t('deployment_provider_config_loading', 'admin-deployment') : deploymentConfigStatus === 'unavailable' ? t('deployment_provider_config_unavailable', 'admin-deployment') : `v${deploymentConfig?.version ?? 0}`}</p>
                             {deploymentConfigStatus === 'loaded' && <p>{t('deployment_provider_config_origins', 'admin-deployment')}: {configuredDeploymentOrigins}/{deploymentOriginKeys.length}</p>}
                           </div>}
                         </td>
-                        <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entry.capability === 'not-implemented' || entry.capability === 'not-verified' || entry.capability === 'launcher-only' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>{entry.capability === 'not-implemented' ? tr('not_integrated') : entry.capability === 'not-verified' ? tr('not_verified') : entry.capability === 'launcher-only' ? tr('launcher_only') : entry.capability === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter')}</span><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{localizedProviderNote(entry.providerCode, entry.capabilityNote)}</p></td>
+                        <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${effectiveCapability === 'not-implemented' || effectiveCapability === 'not-verified' || effectiveCapability === 'launcher-only' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>{capabilityLabel(effectiveCapability)}</span><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{capabilityNoteForProvider(entry.providerCode, entry.capability, entry.capabilityNote)}</p></td>
                         <td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void openEntry(entry)} aria-label={tr('view')} title={tr('view')} className="rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-white"><Pencil className="h-4 w-4" aria-hidden="true" /></button>{entry.isDeleted ? <><button type="button" onClick={() => void restore(entry)} aria-label={tr('restore')} title={tr('restore')} className="rounded-lg border border-emerald-200 p-2 text-emerald-700 hover:bg-emerald-50"><ArchiveRestore className="h-4 w-4" aria-hidden="true" /></button><button type="button" onClick={() => setHardDeleteTarget(entry)} aria-label={tr('hard_delete')} title={tr('hard_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button></> : <button type="button" onClick={() => void remove(entry)} aria-label={tr('soft_delete')} title={tr('soft_delete')} className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>}</div></td>
                       </tr>
                     );
@@ -756,7 +795,7 @@ function ProviderCatalogPage() {
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th scope="col" className="px-4 py-3 font-semibold">{tr('provider')}</th><th scope="col" className="px-4 py-3 font-semibold">{tr('category_code')}</th><th scope="col" className="px-4 py-3 font-semibold">{tr('capability')}</th><th scope="col" className="px-4 py-3 text-right font-semibold">{tr('actions')}</th></tr></thead>
-                  <tbody className="divide-y divide-slate-100">{availableProviders.map((provider) => <tr key={provider.code} className="hover:bg-slate-50"><td className="px-4 py-3 font-medium text-slate-900">{localizedProviderName(provider.code, provider.name)}</td><td className="px-4 py-3 text-slate-600">{categoryLabel(provider.category)}<span className="mt-1 block text-xs text-slate-500">{provider.code}</span></td><td className="px-4 py-3"><span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{provider.adapter === 'not-implemented' ? tr('not_integrated') : provider.adapter === 'not-verified' ? tr('not_verified') : provider.adapter === 'launcher-only' ? tr('launcher_only') : provider.adapter === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter')}</span><p className="mt-1 max-w-md text-xs leading-5 text-slate-500">{localizedProviderNote(provider.code, provider.note)}</p></td><td className="px-4 py-3 text-right"><button type="button" onClick={() => openCreate(provider.code)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white">{tr('create_profile')}</button></td></tr>)}</tbody>
+                  <tbody className="divide-y divide-slate-100">{availableProviders.map((provider) => <tr key={provider.code} className="hover:bg-slate-50"><td className="px-4 py-3 font-medium text-slate-900">{localizedProviderName(provider.code, provider.name)}</td><td className="px-4 py-3 text-slate-600">{categoryLabel(provider.category)}<span className="mt-1 block text-xs text-slate-500">{provider.code}</span></td><td className="px-4 py-3"><span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{capabilityLabel(capabilityForProvider(provider.code, provider.capability))}</span><p className="mt-1 max-w-md text-xs leading-5 text-slate-500">{capabilityNoteForProvider(provider.code, provider.capability, provider.note)}</p></td><td className="px-4 py-3 text-right"><button type="button" onClick={() => openCreate(provider.code)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white">{tr('create_profile')}</button></td></tr>)}</tbody>
                 </table>
               </div>
             </div>
@@ -804,7 +843,7 @@ function ProviderCatalogPage() {
               <div><h3 className="font-semibold text-slate-900">{tr('configure')} {selectedRegistry ? localizedProviderName(selectedRegistry.code, selectedRegistry.name) : ''}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{tr('config_fields_help')}</p>{schemaGuide && <div className="mt-2 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600"><p>{localizedGuide(selectedCode, schemaGuide, 'note')}</p><a href={schemaGuide.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center rounded-lg border border-blue-300 bg-white px-3 py-2 font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{localizedGuide(selectedCode, schemaGuide, 'label')} {tr('open_new_tab')}</a></div>}</div>
               {!configStoreAvailable && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-800">{tr('secrets_unavailable')}</p>}
               {configFields.map((field) => <label key={field.key} className="block text-sm font-medium text-slate-700">
-                <span>{localizedSchemaField(selectedCode, field, 'label')}{field.required ? ' *' : ''}</span>
+                <span className="flex flex-wrap items-center gap-2"><span>{localizedSchemaField(selectedCode, field, 'label')}</span>{field.required && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">{tr('required_field')}</span>}</span>
                 <code className="mt-1 block break-all text-xs font-normal text-slate-500">{field.key}</code>
                 {field.helpText && <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">{localizedSchemaField(selectedCode, field, 'help')}</span>}
                 {field.type === 'select' ? <select value={configValues[field.key] || ''} onChange={(event) => { setConfigDirty(true); setConfigValues((current) => ({ ...current, [field.key]: event.target.value })); }} className="mt-2 block w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 font-normal">{field.options?.map((option) => <option value={option} key={option}>{option}</option>)}</select> : <><input list={field.options?.length ? `${field.key}-options` : undefined} type={field.type === 'secret' ? 'password' : field.type === 'url' ? 'url' : 'text'} autoComplete="new-password" value={configValues[field.key] || ''} placeholder={field.type === 'secret' && configuredSecrets.includes(field.key) ? tr('saved_rotate_placeholder') : field.placeholder || field.defaultValue || ''} onChange={(event) => { setConfigDirty(true); setConfigValues((current) => ({ ...current, [field.key]: event.target.value })); }} className="mt-2 block w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />{field.options?.length ? <datalist id={`${field.key}-options`}>{field.options.map((option) => <option key={option} value={option} />)}</datalist> : null}</>}
@@ -846,7 +885,7 @@ function ProviderCatalogPage() {
             </>}
           </> : selected ? <>
             <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{categoryLabel(selected.category)}</p><h2 className="mt-1 text-xl font-semibold text-slate-950">{selected.name}</h2><p className="mt-1 text-sm text-slate-500">{selected.providerCode} · {tr('version')} {selected.version}</p></div><button type="button" onClick={() => { setSelected(null); setAudit(null); }} aria-label={tr('close')} title={tr('close')} className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"><X className="h-4 w-4" aria-hidden="true" /></button></div>
-            <div className="mt-5 rounded-xl border border-slate-200 p-4"><p className="text-sm font-semibold text-slate-800">{selected.capability === 'not-implemented' ? tr('not_integrated') : selected.capability === 'not-verified' ? tr('not_verified') : selected.capability === 'launcher-only' ? tr('launcher_only') : selected.capability === 'payment-method' ? tr('existing_payment_method') : tr('has_adapter_backend')}</p><p className="mt-1 text-sm leading-6 text-slate-600">{localizedProviderNote(selected.providerCode, selected.capabilityNote)}</p><p className="mt-2 text-xs text-slate-500">{tr('catalog_connection_warning')}</p></div>
+            <div className="mt-5 rounded-xl border border-slate-200 p-4"><p className="text-sm font-semibold text-slate-800">{capabilityLabel(capabilityForProvider(selected.providerCode, selected.capability))}</p><p className="mt-1 text-sm leading-6 text-slate-600">{capabilityNoteForProvider(selected.providerCode, selected.capability, selected.capabilityNote)}</p><p className="mt-2 text-xs text-slate-500">{tr('catalog_connection_warning')}</p></div>
             <button type="button" onClick={() => void openAuditLog()} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Clock3 className="h-4 w-4" aria-hidden="true" />{tr('audit_log')}</button>
             {schemaGuide && <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600"><h3 className="font-semibold text-slate-900">{tr('setup_guide_title')} {localizedProviderName(selected.providerCode, selected.name)}</h3><p className="mt-1">{localizedGuide(selectedCode, schemaGuide, 'note')}</p><a href={schemaGuide.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center rounded-lg border border-blue-300 bg-white px-3 py-2 font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{localizedGuide(selectedCode, schemaGuide, 'label')} {tr('open_new_tab')}</a></div>}
             {configFields.length > 0 && <section className="mt-5 rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">{tr('saved_configuration')}</h3><p className="mt-1 text-xs text-slate-500">{configVersion ? `${tr('config_version_prefix')} ${configVersion}` : tr('no_catalog_config')} · {tr('secrets_masked')}</p></div>{configVersion > 0 && !deleteConfigOpen && <button type="button" onClick={() => setDeleteConfigOpen(true)} className="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50">{tr('delete_configuration')}</button>}</div><div className="mt-4 space-y-3">{configFields.map((field) => { const isSecret = field.type === 'secret'; const isConfigured = isSecret ? configuredSecrets.includes(field.key) : Boolean(configValues[field.key]); return <div key={field.key} className="rounded-lg bg-slate-50 p-3"><p className="text-sm font-medium text-slate-800">{localizedSchemaField(selected?.providerCode || selectedCode, field, 'label')}</p><code className="mt-1 block break-all text-xs text-slate-500">{field.key}</code><p className="mt-2 break-all text-sm text-slate-700">{isSecret ? (revealedSecrets[field.key] || (isConfigured ? tr('masked_configured') : tr('not_configured'))) : (configVersion > 0 && configValues[field.key] ? configValues[field.key] : tr('not_configured'))}</p>{isSecret && isConfigured && <div className="mt-2">{revealedSecrets[field.key] ? <button type="button" onClick={() => setRevealedSecrets((current) => { const next = { ...current }; delete next[field.key]; return next; })} className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{tr('hide_secret')}</button> : revealingField === field.key ? <div className="flex flex-wrap gap-2"><input type="password" autoComplete="off" value={reauthPassword} onChange={(event) => setReauthPassword(event.target.value)} placeholder={tr('reauth_password_placeholder')} className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs" /><button type="button" disabled={!reauthPassword || configActionBusy} onClick={() => void revealSecret(field.key)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs text-white disabled:opacity-50">{configActionBusy ? 'Đang xác minh…' : tr('confirm_reveal')}</button><button type="button" onClick={() => { setRevealingField(null); setReauthPassword(''); }} className="rounded-lg border px-3 py-2 text-xs">{tr('cancel')}</button></div> : <button type="button" onClick={() => setRevealingField(field.key)} className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{tr('reveal_secret')}</button>}</div>}</div>; })}</div>{deleteConfigOpen && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3"><p className="text-sm font-medium text-red-900">{tr('delete_config_confirm_title')}</p><p className="mt-1 text-xs leading-5 text-red-800">{tr('delete_config_confirm_body')}</p><input type="password" autoComplete="off" value={deleteConfigPassword} onChange={(event) => setDeleteConfigPassword(event.target.value)} placeholder={tr('reauth_password_placeholder')} className="mt-3 w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm" /><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => { setDeleteConfigOpen(false); setDeleteConfigPassword(''); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">{tr('cancel')}</button><button type="button" disabled={!deleteConfigPassword || configActionBusy} onClick={() => void deleteConfiguration()} className="rounded-lg bg-red-700 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">{configActionBusy ? tr('deleting') : 'Xác nhận xóa'}</button></div></div>}</section>}
@@ -857,8 +896,18 @@ function ProviderCatalogPage() {
                 <dl className="mt-3 space-y-2">{(selected.keyValues || []).map((pair, index) => <div key={`${pair.key}-${index}`} className="grid gap-1 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"><dt className="break-all text-xs font-semibold text-slate-600">{pair.key}</dt><dd className="break-all whitespace-pre-wrap text-sm text-slate-800">{pair.value || '—'}</dd></div>)}</dl>
               </div>}
               <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium text-slate-800">{tr('current_runtime')}{selected.providerCode === 'cloudflare_ai' ? '' : tr('read_only_suffix')}</h4><span className="text-xs text-slate-500">{runtimeStatus === 'loading' ? tr('loading') : runtimeStatus === 'unavailable' ? tr('cannot_read') : selectedRuntimeProvider?.status === 'configured' ? tr('runtime_status_configured') : selectedRuntimeProvider?.status === 'incomplete' ? tr('runtime_partial') : selectedRuntimeProvider?.status === 'not-configured' ? tr('not_configured') : tr('no_mapping')}</span></div>
-                {runtimeStatus === 'loading' ? <p className="mt-3 text-sm text-slate-500">{tr('runtime_reading_backend')}</p> : runtimeStatus === 'unavailable' ? <p className="mt-3 text-sm text-slate-600">{tr('runtime_backend_unavailable')}</p> : selectedRuntimeProvider?.managed ? <>{selectedRuntimeProvider.fields.some((field) => field.configured) ? <dl className="mt-3 space-y-2">{selectedRuntimeProvider.fields.filter((field) => field.configured).map((field) => <div key={field.key} className="grid gap-1 rounded-lg bg-white p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"><dt className="break-all text-xs font-semibold text-slate-600">{localizedRuntimeField(field)}</dt><dd className="break-all whitespace-pre-wrap text-sm text-slate-800">{field.type === 'secret' ? tr('masked_configured') : field.value || '—'}</dd><p className="sm:col-span-2 text-xs text-slate-500">{field.source === 'environment' ? tr('source_label_environment') : field.source === 'database' ? tr('source_label_database') : tr('source_label_runtime')}</p></div>)}</dl> : <p className="mt-2 text-sm text-slate-500">{tr('no_runtime_keys')}</p>}</> : <p className="mt-3 text-sm text-slate-600">{tr('no_runtime_mapping')}</p>}
+                {selectedDeploymentOriginKeys.length ? <>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium text-slate-800">{t('deployment_mode_control_plane', 'admin-deployment')}</h4><span className="text-xs text-slate-500">{deploymentConfigStatus === 'loading' ? t('deployment_provider_config_loading', 'admin-deployment') : deploymentConfigStatus === 'unavailable' ? t('deployment_provider_config_unavailable', 'admin-deployment') : t('deployment_router_config_loaded', 'admin-deployment')}</span></div>
+                  {deploymentConfigStatus === 'loading' ? <p className="mt-3 text-sm text-slate-500">{tr('loading')}</p> : deploymentConfigStatus === 'unavailable' ? <p className="mt-3 text-sm text-slate-600">{t('deployment_provider_config_unavailable', 'admin-deployment')}</p> : <dl className="mt-3 space-y-2">
+                    <div className="grid gap-1 rounded-lg bg-white p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"><dt className="text-xs font-semibold text-slate-600">{t('deployment_mode_control_plane', 'admin-deployment')}</dt><dd className="text-sm text-slate-800">{deploymentStatus?.mode === 'vercel-render' ? t('deployment_vercel_render_mode', 'admin-deployment') : deploymentStatus?.mode === 'tunnel' ? t('deployment_tunnel_mode', 'admin-deployment') : t('deployment_mode_unavailable', 'admin-deployment')}</dd></div>
+                    <div className="grid gap-1 rounded-lg bg-white p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"><dt className="text-xs font-semibold text-slate-600">{t('deployment_provider_config_version', 'admin-deployment')}</dt><dd className="text-sm text-slate-800">v{deploymentConfig?.version ?? 0}</dd></div>
+                    {selectedDeploymentOriginKeys.map((key) => <div key={key} className="grid gap-1 rounded-lg bg-white p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"><dt className="break-all text-xs font-semibold text-slate-600">{key}</dt><dd className="break-all text-sm text-slate-800">{deploymentConfig?.workerOrigins[key] || tr('not_configured')}</dd></div>)}
+                  </dl>}
+                  <p className="mt-3 text-xs leading-5 text-slate-600">{t('deployment_catalog_link_help', 'admin-deployment')}</p>
+                </> : <>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-medium text-slate-800">{tr('current_runtime')}{selected.providerCode === 'cloudflare_ai' ? '' : tr('read_only_suffix')}</h4><span className="text-xs text-slate-500">{runtimeStatus === 'loading' ? tr('loading') : runtimeStatus === 'unavailable' ? tr('cannot_read') : selectedRuntimeProvider?.status === 'configured' ? tr('runtime_status_configured') : selectedRuntimeProvider?.status === 'incomplete' ? tr('runtime_partial') : selectedRuntimeProvider?.status === 'not-configured' ? tr('not_configured') : tr('no_mapping')}</span></div>
+                  {runtimeStatus === 'loading' ? <p className="mt-3 text-sm text-slate-500">{tr('runtime_reading_backend')}</p> : runtimeStatus === 'unavailable' ? <p className="mt-3 text-sm text-slate-600">{tr('runtime_backend_unavailable')}</p> : selectedRuntimeProvider?.managed ? <>{selectedRuntimeProvider.fields.some((field) => field.configured) ? <dl className="mt-3 space-y-2">{selectedRuntimeProvider.fields.filter((field) => field.configured).map((field) => <div key={field.key} className="grid gap-1 rounded-lg bg-white p-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"><dt className="break-all text-xs font-semibold text-slate-600">{localizedRuntimeField(field)}</dt><dd className="break-all whitespace-pre-wrap text-sm text-slate-800">{field.type === 'secret' ? tr('masked_configured') : field.value || '—'}</dd><p className="sm:col-span-2 text-xs text-slate-500">{field.source === 'environment' ? tr('source_label_environment') : field.source === 'database' ? tr('source_label_database') : tr('source_label_runtime')}</p></div>)}</dl> : <p className="mt-2 text-sm text-slate-500">{tr('no_runtime_keys')}</p>}</> : <p className="mt-3 text-sm text-slate-600">{tr('no_runtime_mapping')}</p>}
+                </>}
               </div>
             </section>
             {EDITABLE_RUNTIME_PROVIDERS.has(selected.providerCode) && (runtimeStatus === 'unavailable' || (runtimeStatus === 'loaded' && selected.providerCode !== 'cod' && selectedRuntimeProvider?.storeAvailable === false)) && <div role="alert" className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900"><p>{runtimeStatus === 'unavailable' ? tr('runtime_backend_unavailable') : tr('secrets_unavailable')}</p>{runtimeStatus === 'loaded' && <code className="mt-1 block break-all text-xs">PROVIDER_CONFIG_ENCRYPTION_KEY</code>}<button type="button" onClick={() => void loadRuntimeStatus()} className="mt-2 rounded-lg border border-amber-400 px-3 py-1.5 text-xs font-medium hover:bg-amber-100">{tr('retry')}</button></div>}

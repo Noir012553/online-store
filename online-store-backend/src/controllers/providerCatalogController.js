@@ -3,17 +3,18 @@ const asyncHandler = require('express-async-handler');
 const ProviderCatalogEntry = require('../models/ProviderCatalogEntry');
 const ProviderCatalogAudit = require('../models/ProviderCatalogAudit');
 const ProviderConfiguration = require('../models/ProviderConfiguration');
-const { getProvider, listProviders } = require('../services/providerCatalogRegistry');
+const { getCapability, getProvider, listProviders } = require('../services/providerCatalogRegistry');
 
 const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 const supportedProviders = listProviders;
 const decorate = (entry) => {
   const provider = getProvider(entry.providerCode);
+  const capability = getCapability(entry.providerCode);
   return {
     ...entry,
     keyValues: entry.keyValues || [],
-    capability: provider?.adapter || 'not-implemented',
-    capabilityNote: provider?.note || 'Chưa có adapter được xác nhận.',
+    capability: capability.capability,
+    capabilityNote: capability.note,
     hasConfigurationSchema: Boolean(provider?.configurationSchema?.length),
   };
 };
