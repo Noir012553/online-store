@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "Sla geen referenties op in de catalogus. Gebruik de afzonderlijke providerconfiguratie.",
   "configure": "Configuratie voor",
   "config_fields_help": "Voer de exacte waarden in voor de weergegeven sleutels. Gebruik alleen sandbox/staging; inloggegevens worden gecodeerd door de backend en activeren geen adapter of worden niet automatisch geïmplementeerd.",
+  "required_field": "Verplicht",
   "open_new_tab": "(opent in een nieuw tabblad)",
   "secrets_unavailable": "De geheimenwinkel is nog niet klaar. De backend moet een coderingssleutel configureren voordat inloggegevens kunnen worden opgeslagen.",
   "saved_rotate_placeholder": "Opgeslagen — voer een nieuwe waarde in om te roteren",

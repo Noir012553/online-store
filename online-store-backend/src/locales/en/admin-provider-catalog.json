@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "Do not store credentials in the catalog. Use the separate provider configuration.",
   "configure": "Configuration for",
   "config_fields_help": "Enter the exact values for the displayed keys. Use sandbox/staging only; credentials are encrypted by the backend and do not activate an adapter or deploy automatically.",
+  "required_field": "Required",
   "open_new_tab": "(opens in a new tab)",
   "secrets_unavailable": "The secrets store is not ready. The backend must configure an encryption key before credentials can be saved.",
   "saved_rotate_placeholder": "Saved — enter a new value to rotate",

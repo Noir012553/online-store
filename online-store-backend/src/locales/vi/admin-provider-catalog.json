@@ -219,7 +219,7 @@
   "metadata_schema_paypal_PAYPAL_CLIENT_SECRET_label": "Client Secret Sandbox",
   "metadata_schema_paypal_PAYPAL_CLIENT_SECRET_help": "Lấy Client Secret cùng REST API app Sandbox với Client ID; không dùng Live.",
   "metadata_schema_paypal_PAYPAL_API_BASE_URL_label": "URL cơ sở API",
-  "metadata_schema_paypal_PAYPAL_API_BASE_URL_help": "Chỉ sử dụng thông tin Sandbox. Làm theo hướng dẫn PayPal và dùng URL HTTPS staging; không sử dụng thông tin Live.",
+  "metadata_schema_paypal_PAYPAL_API_BASE_URL_help": "Giữ URL Sandbox mặc định đã chọn trong danh sách; không cần lấy URL khác. Không dùng endpoint Live.",
   "metadata_schema_paypal_PAYPAL_WEBHOOK_ID_label": "Webhook ID Sandbox",
   "metadata_schema_paypal_PAYPAL_WEBHOOK_ID_help": "Trong PayPal Developer Dashboard → Apps & Credentials → chọn ứng dụng Sandbox → Webhooks, sao chép Webhook ID. Nếu chưa có webhook, đăng ký endpoint staging trước khi lưu.",
   "metadata_schema_paypal_PAYPAL_RETURN_URL_label": "URL quay lại",

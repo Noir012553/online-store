@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "Speichern Sie keine Anmeldeinformationen im Katalog. Nutzen Sie die separate Provider-Konfiguration.",
   "configure": "Konfiguration für",
   "config_fields_help": "Geben Sie die genauen Werte für die angezeigten Schlüssel ein. Nur Sandbox/Staging verwenden; Anmeldeinformationen werden vom Backend verschlüsselt und aktivieren weder einen Adapter noch stellen sie automatisch bereit.",
+  "required_field": "Erforderlich",
   "open_new_tab": "(öffnet sich in einem neuen Tab)",
   "secrets_unavailable": "Der Secrets Store ist noch nicht fertig. Das Backend muss einen Verschlüsselungsschlüssel konfigurieren, bevor Anmeldeinformationen gespeichert werden können.",
   "saved_rotate_placeholder": "Gespeichert: Geben Sie einen neuen Wert zum Drehen ein",
