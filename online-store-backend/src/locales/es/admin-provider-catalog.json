@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "No almacene credenciales en el catálogo. Utilice la configuración de proveedor independiente.",
   "configure": "Configuración para",
   "config_fields_help": "Introduzca los valores exactos para las claves mostradas. Utilice únicamente zona de pruebas/ensayo; Las credenciales están cifradas por el backend y no activan un adaptador ni se implementan automáticamente.",
+  "required_field": "Obligatorio",
   "open_new_tab": "(se abre en una nueva pestaña)",
   "secrets_unavailable": "La tienda de secretos no está lista. El backend debe configurar una clave de cifrado antes de poder guardar las credenciales.",
   "saved_rotate_placeholder": "Guardado: ingresa un nuevo valor para rotar",

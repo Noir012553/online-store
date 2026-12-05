@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "Ne stockez pas les informations d'identification dans le catalogue. Utilisez la configuration du fournisseur distinct.",
   "configure": "Configuration pour",
   "config_fields_help": "Entrez les valeurs exactes pour les clés affichées. Utilisez uniquement le bac à sable/le staging ; les informations d'identification sont chiffrées par le backend et n'activent pas d'adaptateur ni ne se déploient automatiquement.",
+  "required_field": "Obligatoire",
   "open_new_tab": "(ouvre dans un nouvel onglet)",
   "secrets_unavailable": "La boutique de secrets n'est pas prête. Le backend doit configurer une clé de chiffrement avant que les informations d'identification puissent être enregistrées.",
   "saved_rotate_placeholder": "Enregistré : entrez une nouvelle valeur à faire pivoter",

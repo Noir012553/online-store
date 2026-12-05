@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "Spara inte referenser i katalogen. Använd den separata leverantörskonfigurationen.",
   "configure": "Konfiguration för",
   "config_fields_help": "Ange de exakta värdena för de visade tangenterna. Använd endast sandlåda/staging; autentiseringsuppgifter krypteras av backend och aktiverar inte en adapter eller distribuerar automatiskt.",
+  "required_field": "Obligatoriskt",
   "open_new_tab": "(öppnas i en ny flik)",
   "secrets_unavailable": "Hemlighetsbutiken är inte klar. Backend måste konfigurera en krypteringsnyckel innan referenser kan sparas.",
   "saved_rotate_placeholder": "Sparad – ange ett nytt värde att rotera",

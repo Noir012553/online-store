@@ -27,9 +27,9 @@ module.exports = [
   {
     code: 'cloudflare_tunnel', category: 'deploy', name: 'Cloudflare Tunnel', adapter: 'launcher-only', note: 'Chỉ có launcher; chưa có adapter deploy/quản lý tuyến từ Settings.',
     configurationSchema: [
-      { key: 'CLOUDFLARE_TUNNEL_ID', label: 'Tunnel ID', type: 'text', required: true },
-      { key: 'CLOUDFLARE_TUNNEL_TOKEN', label: 'Tunnel token', type: 'secret', required: true },
-      { key: 'CLOUDFLARE_TUNNEL_HOSTNAME', label: 'Hostname', type: 'text', required: true },
+      { key: 'CLOUDFLARE_TUNNEL_ID', label: 'Tunnel ID', type: 'text', required: true, helpText: 'Lấy Tunnel ID trong Cloudflare Dashboard → Zero Trust → Networks → Tunnels → chọn tunnel cần dùng.' },
+      { key: 'CLOUDFLARE_TUNNEL_TOKEN', label: 'Tunnel token', type: 'secret', required: true, helpText: 'Trong Zero Trust → Networks → Tunnels, chọn tunnel → Configure và sao chép token. Đây là thông tin bí mật; chỉ dùng tunnel staging.' },
+      { key: 'CLOUDFLARE_TUNNEL_HOSTNAME', label: 'Hostname', type: 'text', required: true, helpText: 'Dùng hostname đã khai báo trong Public Hostname của tunnel staging ở Cloudflare Zero Trust.' },
     ],
   },
 ];

@@ -70,6 +70,7 @@
   "credentials_catalog_warning": "Non archiviare le credenziali nel catalogo. Utilizza la configurazione del provider separata.",
   "configure": "Configurazione per",
   "config_fields_help": "Immettere i valori esatti per le chiavi visualizzate. Utilizzare solo sandbox/staging; le credenziali sono crittografate dal back-end e non attivano un adattatore né vengono distribuite automaticamente.",
+  "required_field": "Obbligatorio",
   "open_new_tab": "(si apre in una nuova scheda)",
   "secrets_unavailable": "Il negozio dei segreti non è pronto. Il backend deve configurare una chiave di crittografia prima di poter salvare le credenziali.",
   "saved_rotate_placeholder": "Salvato: inserisci un nuovo valore per ruotare",
