@@ -110,6 +110,8 @@
   "deployment_provider_config_version": "Deployment router config",
   "deployment_provider_config_unavailable": "Unavailable",
   "deployment_provider_config_loading": "Loading",
+  "deployment_router_config_loaded": "Router configuration loaded",
+  "deployment_catalog_link_help": "These are control-plane origins, separate from credentials in the provider profile. A declared origin does not confirm that the Worker is currently using it.",
   "deployment_provider_config_origins": "Origins in Worker config (step 1)",
   "deployment_runner_online": "Online",
   "deployment_runner_offline": "Offline",

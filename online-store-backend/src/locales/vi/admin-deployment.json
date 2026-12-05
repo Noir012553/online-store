@@ -110,6 +110,8 @@
   "deployment_provider_config_version": "Cấu hình router deployment",
   "deployment_provider_config_unavailable": "Không đọc được",
   "deployment_provider_config_loading": "Đang tải",
+  "deployment_router_config_loaded": "Đã đọc cấu hình router",
+  "deployment_catalog_link_help": "Đây là cấu hình origin của control plane, tách biệt với thông tin xác thực trong hồ sơ nhà cung cấp. Origin đã khai báo không xác nhận Worker đang dùng nó.",
   "deployment_provider_config_origins": "Origins trong cấu hình Worker (bước 1)",
   "deployment_runner_online": "Đang trực tuyến",
   "deployment_runner_offline": "Ngoại tuyến",
