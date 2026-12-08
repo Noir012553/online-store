@@ -4,6 +4,7 @@ const ProviderRuntimeAudit = require('../models/ProviderRuntimeAudit');
 const User = require('../models/User');
 const { callDeploymentRouter } = require('../services/deploymentRouterService');
 const { getDeploymentRouterConfigStatus, getStoredDeploymentRunnerToken, saveDeploymentRouterConfig } = require('../services/deploymentRouterConfigService');
+const sourceControlService = require('../services/deploymentSourceControlService');
 
 const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 const allowedModes = new Set(['tunnel', 'vercel-render']);
@@ -105,6 +106,106 @@ exports.updateConfig = asyncHandler(async (req, res) => {
     const code = knownErrors.includes(error.message) ? error.message : 'DEPLOYMENT_ROUTER_CONFIG_SAVE_FAILED';
     const status = code === 'DEPLOYMENT_ROUTER_CONFIG_STORE_UNAVAILABLE' ? 503 : knownErrors.includes(code) ? 400 : 500;
     return res.status(status).json({ success: false, code });
+  }
+});
+
+const sourceControlError = (res, error) => {
+  const status = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+  const code = typeof error.errorCode === 'string' ? error.errorCode : 'SOURCE_CONTROL_REQUEST_FAILED';
+  return res.status(status).json({ success: false, code });
+};
+
+const authenticateDeploymentAction = async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.password !== 'string') {
+    noStore(res);
+    res.status(400).json({ success: false, code: 'REAUTHENTICATION_REQUIRED' });
+    return false;
+  }
+  const user = await User.findById(req.user._id);
+  if (!user || !(await user.matchPassword(body.password))) {
+    noStore(res);
+    res.status(401).json({ success: false, code: 'REAUTHENTICATION_FAILED' });
+    return false;
+  }
+  return true;
+};
+
+exports.getSourceControlConfig = asyncHandler(async (_req, res) => {
+  noStore(res);
+  try {
+    res.json({ success: true, data: await sourceControlService.getSourceControlStatus() });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+});
+
+exports.updateSourceControlConfig = asyncHandler(async (req, res) => {
+  noStore(res);
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || Object.keys(body).some((key) => !['githubToken', 'gitlabToken', 'password'].includes(key))
+    || typeof body.password !== 'string'
+    || (Object.hasOwn(body, 'githubToken') && typeof body.githubToken !== 'string')
+    || (Object.hasOwn(body, 'gitlabToken') && typeof body.gitlabToken !== 'string')) {
+    return res.status(400).json({ success: false, code: 'INVALID_SOURCE_CONTROL_CONFIG' });
+  }
+  if (!await authenticateDeploymentAction(req, res)) return;
+  try {
+    const data = await sourceControlService.saveSourceControlTokens({
+      githubToken: body.githubToken,
+      gitlabToken: body.gitlabToken,
+      updatedBy: req.user._id,
+      userName: String(req.user.name || req.user.username || req.user.email || req.user._id).slice(0, 160),
+    });
+    return res.json({ success: true, data });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+});
+
+exports.getSourceRepositories = asyncHandler(async (req, res) => {
+  noStore(res);
+  try {
+    return res.json({ success: true, data: await sourceControlService.getRepositories(req.params.provider) });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+});
+
+exports.getSourceBranches = asyncHandler(async (req, res) => {
+  noStore(res);
+  try {
+    return res.json({ success: true, data: await sourceControlService.getBranches(req.params.provider, req.params.repositoryId) });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+});
+
+exports.getSourceCommits = asyncHandler(async (req, res) => {
+  noStore(res);
+  try {
+    return res.json({ success: true, data: await sourceControlService.getCommits(req.params.provider, req.params.repositoryId, req.query.branch) });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+});
+
+exports.deploySourceRevision = asyncHandler(async (req, res) => {
+  noStore(res);
+  const body = req.body;
+  const allowedFields = ['provider', 'repositoryId', 'fullName', 'branch', 'sha', 'target', 'password'];
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || Object.keys(body).some((key) => !allowedFields.includes(key))
+    || allowedFields.some((key) => typeof body[key] !== 'string')) {
+    return res.status(400).json({ success: false, code: 'INVALID_DEPLOYMENT_REVISION' });
+  }
+  if (!await authenticateDeploymentAction(req, res)) return;
+  try {
+    const data = await sourceControlService.deployRevision({ ...body, user: req.user });
+    return res.status(data.success ? 202 : 207).json({ success: true, data });
+  } catch (error) {
+    return sourceControlError(res, error);
   }
 });
 
