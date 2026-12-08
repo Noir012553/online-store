@@ -1,5 +1,7 @@
+const chai = require('chai');
 const expect = chai.expect;
 const sinon = require('sinon');
+const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const Product = require('../models/Product');
 const aboutMediaSeeder = require('../seeds/aboutMediaSeeder');

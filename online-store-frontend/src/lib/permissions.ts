@@ -31,6 +31,7 @@ export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'manage:customers',
     'manage:coupons',
     'manage:banners',
+    'manage:reviews',
   ],
 };
 

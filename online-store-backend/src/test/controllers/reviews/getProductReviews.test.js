@@ -8,6 +8,7 @@ const expect = chai.expect;
 const sinon = require('sinon');
 const mongoose = require('mongoose');
 const Review = require('../../../models/Review');
+const Product = require('../../../models/Product');
 const { getProductReviews } = require('../../../controllers/reviewController');
 
 describe('Review Controller - getProductReviews', () => {
@@ -21,7 +22,7 @@ describe('Review Controller - getProductReviews', () => {
     sandbox.restore();
   });
 
-  let findStub, countDocumentsStub, mockQuery;
+  let findStub, countDocumentsStub, existsStub, mockQuery;
 
   beforeEach(() => {
     mockQuery = {
@@ -36,6 +37,7 @@ describe('Review Controller - getProductReviews', () => {
     };
     findStub = sandbox.stub(Review, 'find').returns(mockQuery);
     countDocumentsStub = sandbox.stub(Review, 'countDocuments');
+    existsStub = sandbox.stub(Product, 'exists').resolves({ _id: new mongoose.Types.ObjectId() });
   });
 
   it('should fetch all reviews for a product with pagination', async () => {

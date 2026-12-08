@@ -74,12 +74,10 @@ const reviewSchema = mongoose.Schema(
       type: String,
       enum: ['customer_review', 'testimonial'],
       default: 'customer_review',
-      index: true,
     },
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
     isSeeded: {
       type: Boolean,
@@ -87,6 +85,9 @@ const reviewSchema = mongoose.Schema(
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
+      required: function() {
+        return this.kind === 'customer_review';
+      },
       default: null,
       ref: 'User',
     },

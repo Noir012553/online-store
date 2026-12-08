@@ -6,6 +6,7 @@
 const asyncHandler = require('express-async-handler');
 const Review = require('../models/Review');
 const Product = require('../models/Product');
+const UserContentTranslationCache = require('../models/UserContentTranslationCache');
 const { withTimeout } = require('../utils/mongooseUtils');
 const { getMessage } = require('../i18n/messages');
 const { validateR2AssetReference, deleteR2Assets } = require('../services/r2AssetService');
@@ -313,7 +314,8 @@ const getAdminReviews = asyncHandler(async (req, res) => {
   res.json({ reviews, total, pages: Math.ceil(total / pageSize), page });
 });
 
-const validateReviewFields = ({ name, rating, comment, avatar }, includeName) => {
+const validateReviewFields = (body = {}, includeName) => {
+  const { name, rating, comment, avatar } = body;
   const normalizedName = typeof name === 'string' ? name.trim() : '';
   const normalizedComment = typeof comment === 'string' ? comment.trim() : '';
   const normalizedRating = Number(rating);
@@ -360,6 +362,7 @@ const updateAdminReview = asyncHandler(async (req, res) => {
   }
 
   const fields = validateReviewFields(req.body, review.kind === 'testimonial');
+  const testimonialCommentChanged = review.kind === 'testimonial' && review.comment !== fields.comment;
   review.rating = fields.rating;
   review.comment = fields.comment;
 
@@ -371,6 +374,9 @@ const updateAdminReview = asyncHandler(async (req, res) => {
   }
 
   await review.save();
+  if (testimonialCommentChanged) {
+    await UserContentTranslationCache.deleteMany({ entityId: String(review._id), entityType: 'review' });
+  }
   if (review.kind === 'customer_review' && review.product) {
     await refreshProductReviewStats(review.product);
   }
@@ -378,7 +384,7 @@ const updateAdminReview = asyncHandler(async (req, res) => {
 });
 
 const setReviewActive = asyncHandler(async (req, res) => {
-  if (typeof req.body.isActive !== 'boolean') {
+  if (typeof req.body?.isActive !== 'boolean') {
     res.status(400);
     throw new Error('review_active_invalid');
   }

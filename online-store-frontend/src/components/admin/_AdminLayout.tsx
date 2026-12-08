@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Megaphone,
+  MessageSquareText,
   Shield,
   Languages,
   Globe,
@@ -217,6 +218,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { path: "/admin/products", icon: Package, label: t('menu_products', 'admin') },
           { path: "/admin/orders", icon: ShoppingCart, label: t('menu_orders', 'admin') },
           { path: "/admin/customers", icon: Users, label: t('menu_customers', 'admin') },
+          { path: "/admin/reviews", icon: MessageSquareText, label: getLocalUiFallback(locale, 'admin_reviews_nav') },
           ...(user?.role === 'super-admin' ? [
             { path: "/admin/usersAdmin", icon: Shield, label: t('menu_users', 'admin') },
           ] : []),

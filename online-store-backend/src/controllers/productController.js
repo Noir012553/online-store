@@ -1685,7 +1685,7 @@ const getTestimonials = asyncHandler(async (req, res) => {
     const filteredReviews = await withTimeout(
       Review.find({ kind: 'testimonial', isActive: true, isDeleted: false })
         .sort({ createdAt: -1 })
-        .limit(limit)
+        .limit(limit * 5)
         .lean(),
       8000
     );

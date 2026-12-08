@@ -2089,23 +2089,15 @@ export const bannerAPI = {
 
 
 export const reviewAPI = {
-  /**
-   * Lấy reviews của sản phẩm
-   */
   getProductReviews: async (
     productId: string,
     lang?: Locale,
     requestOptions?: Pick<FetchOptions, 'signal' | 'skipErrorToast' | 'timeout'>,
   ) => {
     const endpoint = `/reviews/products/${productId}/reviews`;
-    const finalEndpoint = lang ? `${endpoint}?lang=${lang}` : buildLocalizedUrl(endpoint);
     const currentLang = lang || getCurrentLang();
     return apiCall(`${endpoint}?lang=${currentLang}`, requestOptions);
   },
-
-  /**
-   * Tạo review mới
-   */
   createReview: async (
     productId: string,
     rating: number,
@@ -2114,19 +2106,78 @@ export const reviewAPI = {
     requestOptions?: Pick<FetchOptions, 'signal'>,
   ) => {
     const endpoint = buildLocalizedUrl(`/reviews/products/${productId}/reviews`);
-
     return apiCall(endpoint, {
       method: 'POST',
       body: JSON.stringify({
         rating,
         comment,
-        ...(avatar && {
-          avatarAsset: avatar.asset,
-        }),
+        ...(avatar && { avatarAsset: avatar.asset }),
       }),
       ...requestOptions,
     });
   },
+};
+
+export type AdminReviewKind = 'customer_review' | 'testimonial';
+export type AdminReviewStatus = 'active' | 'inactive' | 'deleted';
+
+export interface AdminReviewRecord {
+  _id: string;
+  kind: AdminReviewKind;
+  name: string;
+  rating: number;
+  comment: string;
+  avatar?: string | null;
+  isActive: boolean;
+  isDeleted: boolean;
+  isSeeded?: boolean;
+  user?: { _id: string; name?: string; email?: string } | null;
+  product?: { _id: string; name?: string } | string | null;
+  createdAt: string;
+}
+
+export const reviewAdminAPI = {
+  getReviews: async (kind: AdminReviewKind, status: AdminReviewStatus, page = 1, pageSize = 10, keyword = '') => {
+    const params = new URLSearchParams({ kind, status, page: String(page), pageSize: String(pageSize) });
+    if (keyword.trim()) params.set('keyword', keyword.trim());
+    return apiCall<{ reviews: AdminReviewRecord[]; total: number; pages: number; page: number }>(
+      `/reviews/admin?${params.toString()}`,
+      { skipCache: true },
+    );
+  },
+  createTestimonial: async (data: { name: string; rating: number; comment: string; avatar?: string | null }) =>
+    apiCall<{ review: AdminReviewRecord }>('/reviews/admin/testimonials', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  updateReview: async (id: string, data: { name?: string; rating: number; comment: string; avatar?: string | null }) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  setActive: async (id: string, isActive: boolean) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}/active`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  deleteReview: async (id: string) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}`, {
+      method: 'DELETE',
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  restoreReview: async (id: string) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}/restore`, {
+      method: 'PUT',
+      skipCache: true,
+      skipErrorToast: true,
+    }),
 };
 
 
