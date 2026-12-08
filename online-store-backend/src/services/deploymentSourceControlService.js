@@ -256,7 +256,7 @@ const normalizeRemote = (value) => {
   } catch { return ''; }
 };
 
-const getRenderDeployment = async ({ repository, sha, user }) => {
+const getRenderDeployment = async ({ repository, branch, sha, user }) => {
   const { provider, configuration, values, secrets } = await getProviderConfiguration('render');
   const apiKey = secrets.RENDER_API_KEY && decryptSecret(secrets.RENDER_API_KEY);
   const serviceId = String(values.RENDER_SERVICE_ID || '');
@@ -264,6 +264,7 @@ const getRenderDeployment = async ({ repository, sha, user }) => {
   const service = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}`, apiKey);
   const stagingBranch = String(values.RENDER_STAGING_BRANCH || '');
   if (!stagingBranch || service.branch !== stagingBranch) throw createServiceError(409, 'RENDER_STAGING_SERVICE_MISMATCH');
+  if (branch !== stagingBranch) throw createServiceError(409, 'RENDER_STAGING_BRANCH_BLOCKED');
   if (normalizeRemote(service.repo) !== normalizeRemote(repository.cloneUrl)) throw createServiceError(409, 'RENDER_SOURCE_REPOSITORY_MISMATCH');
   await ProviderConfigurationAudit.create({
     providerId: provider._id, providerCode: 'render', action: 'deploy-preview',
@@ -299,7 +300,7 @@ const deployRevision = async ({ provider, repositoryId, fullName, branch, sha, t
     try {
       return await (providerTarget === 'vercel'
         ? getVercelDeployment({ repository, branch, sha, user })
-        : getRenderDeployment({ repository, sha, user }));
+        : getRenderDeployment({ repository, branch, sha, user }));
     } catch (error) {
       return { provider: providerTarget, error: error.errorCode || 'DEPLOY_FAILED' };
     }
