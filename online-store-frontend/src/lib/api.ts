@@ -574,7 +574,64 @@ export interface DeploymentControlPlaneEvent {
   passed?: boolean;
 }
 
+export interface DeploymentSourceRepository {
+  id: string;
+  fullName: string;
+  name: string;
+  owner: string;
+  defaultBranch: string;
+  private: boolean;
+  updatedAt: string | null;
+  url: string;
+  cloneUrl: string;
+}
+
+export interface DeploymentSourceBranch {
+  name: string;
+  sha: string;
+}
+
+export interface DeploymentSourceCommit {
+  sha: string;
+  message: string;
+  author: string;
+  date: string | null;
+  url: string;
+}
+
+export interface DeploymentRevisionRequest {
+  provider: 'github' | 'gitlab';
+  repositoryId: string;
+  fullName: string;
+  branch: string;
+  sha: string;
+  target: 'vercel' | 'render' | 'vercel-render';
+  password: string;
+}
+
+export interface DeploymentRevisionResult {
+  success: boolean;
+  repository: string;
+  branch: string;
+  sha: string;
+  target: string;
+  deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }>;
+}
+
 export const deploymentAPI = {
+  getSourceControlConfig: () => apiCall<{ success: boolean; data: { githubConfigured: boolean; gitlabConfigured: boolean } }>('/admin/deployment/source-control/config', { skipCache: true, skipErrorToast: true }),
+  saveSourceControlConfig: (data: { githubToken: string; gitlabToken: string; password: string }) => apiCall<{ success: boolean; data: { githubConfigured: boolean; gitlabConfigured: boolean } }>('/admin/deployment/source-control/config', {
+    method: 'PUT', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipAuthRecovery: true,
+  }),
+  getSourceRepositories: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: DeploymentSourceRepository[] }>(`/admin/deployment/source-control/${provider}/repositories`, { skipCache: true, skipErrorToast: true }),
+  getSourceBranches: (provider: 'github' | 'gitlab', repositoryId: string) => apiCall<{ success: boolean; data: DeploymentSourceBranch[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/branches`, { skipCache: true, skipErrorToast: true }),
+  getSourceCommits: (provider: 'github' | 'gitlab', repositoryId: string, branch: string) => {
+    const query = new URLSearchParams({ branch });
+    return apiCall<{ success: boolean; data: DeploymentSourceCommit[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/commits?${query}`, { skipCache: true, skipErrorToast: true });
+  },
+  deploySourceRevision: (data: DeploymentRevisionRequest) => apiCall<{ success: boolean; data: DeploymentRevisionResult }>('/admin/deployment/source-control/deploy-preview', {
+    method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
+  }),
   getConfig: () => apiCall<{ success: boolean; data: DeploymentRouterConfig }>('/admin/deployment/config', { skipCache: true, skipErrorToast: true }),
   saveConfig: (data: {
     routerUrl: string;

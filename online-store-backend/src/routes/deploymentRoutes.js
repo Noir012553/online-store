@@ -9,6 +9,12 @@ router.use('/config/runner-token/reveal', (req, res, next) => {
 });
 router.use(protect, superAdmin);
 router.post('/config/runner-token/reveal', deploymentController.revealRunnerToken);
+router.get('/source-control/config', deploymentController.getSourceControlConfig);
+router.put('/source-control/config', deploymentController.updateSourceControlConfig);
+router.get('/source-control/:provider/repositories', deploymentController.getSourceRepositories);
+router.get('/source-control/:provider/repositories/:repositoryId/branches', deploymentController.getSourceBranches);
+router.get('/source-control/:provider/repositories/:repositoryId/commits', deploymentController.getSourceCommits);
+router.post('/source-control/deploy-preview', deploymentController.deploySourceRevision);
 router.get('/config', deploymentController.getConfig);
 router.put('/config', deploymentController.updateConfig);
 router.get('/status', deploymentController.getStatus);
