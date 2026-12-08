@@ -11,6 +11,7 @@ export type PagePermission =
   | 'manage:customers'
   | 'manage:coupons'
   | 'manage:banners'
+  | 'manage:reviews'
   | 'manage:users'
   | 'manage:currency'
   | 'manage:translations';
@@ -53,6 +54,8 @@ export const ProtectedAdminPage: React.FC<ProtectedAdminPageProps> = ({
         return can.manageCoupons;
       case 'manage:banners':
         return can.manageBanners;
+      case 'manage:reviews':
+        return can.manageReviews;
       case 'manage:users':
         return can.manageUsers;
       case 'manage:currency':

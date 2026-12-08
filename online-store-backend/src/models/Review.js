@@ -26,11 +26,13 @@ const assetMetadataSchema = new mongoose.Schema({
  * @field {Number} rating - Điểm đánh giá (1-5, bắt buộc)
  * @field {String} comment - Nội dung bình luận (bắt buộc)
  * @field {String} avatar - URL ảnh đại diện người đánh giá, null nếu không có ảnh.
- * @field {ObjectId} user - ID người dùng đánh giá (ref: User, bắt buộc)
- * @field {ObjectId} product - ID sản phẩm được đánh giá (ref: Product, bắt buộc)
+ * @field {String} kind - Loại nội dung: review khách hoặc testimonial mẫu.
+ * @field {ObjectId} user - Tài khoản tác giả review khách; null với testimonial.
+ * @field {ObjectId} product - Sản phẩm được đánh giá; không bắt buộc với testimonial.
  * @field {Object} role - Nội dung theo mã ngôn ngữ; controller trả về nội dung theo ngôn ngữ yêu cầu.
  * @field {String} avatarPublicId - ID công khai của avatar (controller hiện đặt null).
  * @field {Object} avatarAsset - Metadata của tài sản ảnh.
+ * @field {Boolean} isActive - Cho phép hiển thị nội dung.
  * @field {Boolean} isDeleted - Cờ xóa mềm (mặc định: false).
  * @field {Date} createdAt - Thời điểm tạo (tự động).
  * @field {Date} updatedAt - Thời điểm cập nhật (tự động).
@@ -68,6 +70,21 @@ const reviewSchema = mongoose.Schema(
       });
       return localeFields;
     })(),
+    kind: {
+      type: String,
+      enum: ['customer_review', 'testimonial'],
+      default: 'customer_review',
+      index: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+    isSeeded: {
+      type: Boolean,
+      default: false,
+    },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,
@@ -75,7 +92,9 @@ const reviewSchema = mongoose.Schema(
     },
     product: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true,
+      required: function() {
+        return this.kind === 'customer_review';
+      },
       ref: 'Product',
     },
     isDeleted: {
@@ -89,7 +108,7 @@ const reviewSchema = mongoose.Schema(
 );
 
 // Các index phục vụ những truy vấn thường dùng.
-reviewSchema.index({ product: 1, isDeleted: 1 }); // Phục vụ lấy đánh giá và tổng hợp theo sản phẩm, lọc xóa mềm.
+reviewSchema.index({ kind: 1, product: 1, isActive: 1, isDeleted: 1 });
 reviewSchema.index({ user: 1 });
 reviewSchema.index({ product: 1, user: 1, isDeleted: 1 }); // Phục vụ kiểm tra đánh giá chưa xóa theo người dùng và sản phẩm.
 

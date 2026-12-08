@@ -8,7 +8,8 @@ export type Permission =
   | 'manage:orders'
   | 'manage:customers'
   | 'manage:coupons'
-  | 'manage:banners';
+  | 'manage:banners'
+  | 'manage:reviews';
 
 export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   user: [],
@@ -18,6 +19,7 @@ export const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'manage:customers',
     'manage:coupons',
     'manage:banners',
+    'manage:reviews',
     'manage:translations',
   ],
   'super-admin': [
