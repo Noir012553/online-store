@@ -36,27 +36,29 @@ const saveSourceControlTokens = async ({ githubToken, gitlabToken, updatedBy, us
   if (!/^[a-f0-9]{64}$/i.test(process.env.PROVIDER_CONFIG_ENCRYPTION_KEY || '')) {
     throw createServiceError(503, 'PROVIDER_CONFIG_STORE_UNAVAILABLE');
   }
-  const existing = await ProviderRuntimeConfiguration.findOne({ providerCode: SOURCE_CONTROL_CODE }).lean();
-  const encryptedSecrets = { ...(existing?.encryptedSecrets || {}) };
   const changedFields = [];
+  const secretUpdates = {};
   for (const [field, token] of [['GITHUB_READ_TOKEN', githubToken], ['GITLAB_READ_TOKEN', gitlabToken]]) {
     if (token === undefined || token === '') continue;
     const normalizedToken = typeof token === 'string' ? token.trim() : '';
     if (normalizedToken.length < 20 || normalizedToken.length > 2048 || /[\u0000-\u001f\u007f]/.test(normalizedToken)) {
       throw createServiceError(400, `INVALID_${field}`);
     }
-    encryptedSecrets[field] = encryptSecret(normalizedToken);
+    secretUpdates[`encryptedSecrets.${field}`] = encryptSecret(normalizedToken);
     changedFields.push(field);
   }
   if (!changedFields.length) throw createServiceError(400, 'SOURCE_CONTROL_TOKEN_REQUIRED');
 
-  const version = (existing?.version || 0) + 1;
-  await ProviderRuntimeConfiguration.findOneAndUpdate(
+  const configuration = await ProviderRuntimeConfiguration.findOneAndUpdate(
     { providerCode: SOURCE_CONTROL_CODE },
-    { $set: { providerCode: SOURCE_CONTROL_CODE, values: {}, encryptedSecrets, version, updatedBy } },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    {
+      $set: { updatedBy, ...secretUpdates },
+      $inc: { version: 1 },
+      $setOnInsert: { providerCode: SOURCE_CONTROL_CODE, values: {} },
+    },
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: false },
   );
-  await ProviderRuntimeAudit.create({ providerCode: SOURCE_CONTROL_CODE, action: 'update', changedFields, userId: updatedBy, userName });
+  await ProviderRuntimeAudit.create({ providerCode: SOURCE_CONTROL_CODE, action: 'update', changedFields, userId: updatedBy, userName, version: configuration.version });
   return getSourceControlStatus();
 };
 
@@ -127,9 +129,12 @@ const normalizeRepository = (provider, repository) => provider === 'github' ? {
   cloneUrl: repository.http_url_to_repo,
 };
 
-const getRepositoryPath = (provider, repositoryId) => provider === 'github'
-  ? `/repositories/${encodeURIComponent(repositoryId)}`
-  : `/projects/${encodeURIComponent(repositoryId)}`;
+const getRepositoryPath = (provider, repositoryId) => {
+  if (typeof repositoryId !== 'string' || !/^\d{1,32}$/.test(repositoryId)) throw createServiceError(400, 'INVALID_SOURCE_REPOSITORY');
+  return provider === 'github'
+    ? `/repositories/${encodeURIComponent(repositoryId)}`
+    : `/projects/${encodeURIComponent(repositoryId)}`;
+};
 
 const getRepositories = async (provider) => {
   const token = await getToken(provider);
@@ -201,7 +206,7 @@ const requestDeploymentApi = async (provider, url, token, options = {}) => {
       ...options,
       redirect: 'error',
       signal: AbortSignal.timeout(12000),
-      headers: { authorization: provider === 'vercel' ? `Bearer ${token}` : `Bearer ${token}`, accept: 'application/json', ...(options.body ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...(options.body ? { 'content-type': 'application/json' } : {}) },
     });
   } catch {
     throw createServiceError(503, `${provider.toUpperCase()}_API_UNAVAILABLE`);
@@ -227,19 +232,19 @@ const getVercelDeployment = async ({ repository, branch, sha, user }) => {
   if (sourceType !== repository.provider || String(link?.repoId) !== repository.id) throw createServiceError(409, 'VERCEL_SOURCE_REPOSITORY_MISMATCH');
   if (!project.productionBranch || branch === project.productionBranch) throw createServiceError(409, 'VERCEL_PRODUCTION_BRANCH_BLOCKED');
 
-  const deployment = await requestDeploymentApi('vercel', `https://api.vercel.com/v13/deployments${teamQuery}`, accessToken, {
-    method: 'POST',
-    body: JSON.stringify({ project: projectId, target: 'preview', gitSource: { type: link.type, repoId: repository.id, ref: sha } }),
-  });
-  const url = typeof deployment?.url === 'string' && /^[a-z0-9.-]+\.vercel\.app$/i.test(deployment.url)
-    ? `https://${deployment.url}`
-    : null;
-  if (typeof deployment?.id !== 'string') throw createServiceError(502, 'VERCEL_INVALID_RESPONSE');
   await ProviderConfigurationAudit.create({
     providerId: provider._id, providerCode: 'vercel', action: 'deploy-preview',
     changedFields: ['repository', 'branch', 'commit'], version: configuration.version,
     userId: user._id, userName: user.name || user.username || user.email || '',
   });
+  const deployment = await requestDeploymentApi('vercel', `https://api.vercel.com/v13/deployments${teamQuery}`, accessToken, {
+    method: 'POST',
+    body: JSON.stringify({ project: projectId, gitSource: { type: link.type, repoId: repository.id, ref: branch, sha } }),
+  });
+  const url = typeof deployment?.url === 'string' && /^[a-z0-9.-]+\.vercel\.app$/i.test(deployment.url)
+    ? `https://${deployment.url}`
+    : null;
+  if (typeof deployment?.id !== 'string') throw createServiceError(502, 'VERCEL_INVALID_RESPONSE');
   return { provider: 'vercel', deploymentId: deployment.id, state: deployment.readyState || 'QUEUED', url, sha };
 };
 
@@ -257,17 +262,26 @@ const getRenderDeployment = async ({ repository, sha, user }) => {
   const serviceId = String(values.RENDER_SERVICE_ID || '');
   if (!apiKey || !/^srv-[A-Za-z0-9_-]+$/.test(serviceId)) throw createServiceError(409, 'RENDER_STAGING_CONFIG_INCOMPLETE');
   const service = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}`, apiKey);
+  const stagingBranch = String(values.RENDER_STAGING_BRANCH || '');
+  if (!stagingBranch || service.branch !== stagingBranch) throw createServiceError(409, 'RENDER_STAGING_SERVICE_MISMATCH');
   if (normalizeRemote(service.repo) !== normalizeRemote(repository.cloneUrl)) throw createServiceError(409, 'RENDER_SOURCE_REPOSITORY_MISMATCH');
-  const deployment = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}/deploys`, apiKey, {
-    method: 'POST',
-    body: JSON.stringify({ commitId: sha }),
-  });
   await ProviderConfigurationAudit.create({
     providerId: provider._id, providerCode: 'render', action: 'deploy-preview',
     changedFields: ['repository', 'branch', 'commit'], version: configuration.version,
     userId: user._id, userName: user.name || user.username || user.email || '',
   });
-  return { provider: 'render', deploymentId: deployment.id, state: deployment.status || 'created', url: values.RENDER_STAGING_URL || service.serviceDetails?.url || null, sha };
+  const deployment = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}/deploys`, apiKey, {
+    method: 'POST',
+    body: JSON.stringify({ commitId: sha }),
+  });
+  if (typeof deployment?.id !== 'string' || !deployment.id) throw createServiceError(502, 'RENDER_INVALID_RESPONSE');
+  const url = values.RENDER_STAGING_URL || service.serviceDetails?.url || null;
+  let safeUrl = null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:') safeUrl = parsed.toString();
+  } catch {}
+  return { provider: 'render', deploymentId: deployment.id, state: deployment.status || 'created', url: safeUrl, sha };
 };
 
 const deployRevision = async ({ provider, repositoryId, fullName, branch, sha, target, user }) => {

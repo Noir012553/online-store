@@ -123,7 +123,7 @@ const authenticateDeploymentAction = async (req, res) => {
     return false;
   }
   const user = await User.findById(req.user._id);
-  if (!user || !(await user.matchPassword(body.password))) {
+  if (!user || !user.password || !(await user.matchPassword(body.password))) {
     noStore(res);
     res.status(401).json({ success: false, code: 'REAUTHENTICATION_FAILED' });
     return false;
@@ -203,7 +203,7 @@ exports.deploySourceRevision = asyncHandler(async (req, res) => {
   if (!await authenticateDeploymentAction(req, res)) return;
   try {
     const data = await sourceControlService.deployRevision({ ...body, user: req.user });
-    return res.status(data.success ? 202 : 207).json({ success: true, data });
+    return res.status(data.success ? 202 : 207).json({ success: data.success, data });
   } catch (error) {
     return sourceControlError(res, error);
   }
