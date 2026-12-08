@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } fr
 import { toast } from 'sonner';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { Button } from '../../components/ui/button';
-import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRouterConfig, type DeploymentSourceBranch, type DeploymentSourceCommit, type DeploymentSourceRepository, type DeploymentStagingApproval, type DeploymentStatus } from '../../lib/api';
+import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRouterConfig, type DeploymentSourceBranch, type DeploymentSourceCommit, type DeploymentSourceRepository, type DeploymentSourceControlStatus, type DeploymentStagingApproval, type DeploymentStatus } from '../../lib/api';
 import { normalizeSiteUrl } from '../../lib/seo';
 import { useTranslation } from '../../lib/i18n';
 import { getIntlLocale } from '../../lib/localeUtils';
@@ -144,7 +144,10 @@ const getDeploymentErrorMessage = (error: unknown, fallback: string, t: (key: st
   if (code === 'INVALID_DEPLOYMENT_CHECKLIST') return t('deployment_error_checklist', 'admin-deployment');
   if (code === 'ROUTE_NOT_FOUND') return t('deployment_error_route_missing', 'admin-deployment');
   if (code === 'REAUTHENTICATION_FAILED') return t('deployment_error_reauth', 'admin-deployment');
-  if (code === 'INVALID_GITHUB_READ_TOKEN' || code === 'INVALID_GITLAB_READ_TOKEN' || code === 'SOURCE_CONTROL_ACCESS_DENIED' || code === 'SOURCE_CONTROL_TOKEN_NOT_CONFIGURED') return t('deployment_source_invalid_token', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_OAUTH_NOT_CONFIGURED') return t('deployment_source_control_oauth_not_configured', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_NOT_CONNECTED') return t('deployment_source_control_not_connected_error', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_TOKEN_EXPIRED') return t('deployment_source_control_token_expired', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_ACCESS_DENIED') return t('deployment_source_invalid_token', 'admin-deployment');
   if (code === 'SOURCE_CONTROL_API_UNAVAILABLE' || code === 'SOURCE_CONTROL_API_FAILED' || code === 'VERCEL_API_UNAVAILABLE' || code === 'RENDER_API_UNAVAILABLE') return t('deployment_source_api_error', 'admin-deployment');
   if (code === 'VERCEL_SOURCE_REPOSITORY_MISMATCH') return t('deployment_source_vercel_mismatch', 'admin-deployment');
   if (code === 'RENDER_SOURCE_REPOSITORY_MISMATCH' || code === 'RENDER_STAGING_SERVICE_MISMATCH') return t('deployment_source_render_mismatch', 'admin-deployment');
@@ -271,9 +274,8 @@ function DeploymentAdminPage() {
   const [audit, setAudit] = useState<DeploymentAuditEvent[]>([]);
   const [controlPlaneEvents, setControlPlaneEvents] = useState<DeploymentControlPlaneEvent[]>([]);
   const [preflight, setPreflight] = useState<Record<string, boolean | null>>({});
-  const [sourceStatus, setSourceStatus] = useState<{ githubConfigured: boolean; gitlabConfigured: boolean } | null>(null);
-  const [sourceTokens, setSourceTokens] = useState({ githubToken: '', gitlabToken: '', password: '' });
-  const [sourceConfigBusy, setSourceConfigBusy] = useState(false);
+  const [sourceStatus, setSourceStatus] = useState<DeploymentSourceControlStatus | null>(null);
+  const [sourceConnecting, setSourceConnecting] = useState<'github' | 'gitlab' | null>(null);
   const [sourceError, setSourceError] = useState('');
   const [sourceLoading, setSourceLoading] = useState(false);
   const [repositories, setRepositories] = useState<SourceRepository[]>([]);
@@ -398,7 +400,7 @@ function DeploymentAdminPage() {
     deploymentAPI.getSourceControlConfig().then(async (response) => {
       if (!active) return;
       setSourceStatus(response.data);
-      const providers = (['github', 'gitlab'] as const).filter((provider) => response.data[`${provider}Configured` as 'githubConfigured' | 'gitlabConfigured']);
+      const providers = (['github', 'gitlab'] as const).filter((provider) => response.data[provider].connected);
       const lists = await Promise.all(providers.map(async (provider) => {
         try {
           return { provider, repositories: (await deploymentAPI.getSourceRepositories(provider)).data };
@@ -662,26 +664,26 @@ function DeploymentAdminPage() {
     });
   };
 
-  const saveSourceTokens = async () => {
-    setSourceConfigBusy(true);
+  const connectSourceControl = async (provider: 'github' | 'gitlab') => {
+    setSourceConnecting(provider);
     setSourceError('');
     try {
-      const response = await deploymentAPI.saveSourceControlConfig(sourceTokens);
-      setSourceStatus(response.data);
-      setSourceTokens({ githubToken: '', gitlabToken: '', password: '' });
-      const providers = (['github', 'gitlab'] as const).filter((provider) => response.data[`${provider}Configured` as 'githubConfigured' | 'gitlabConfigured']);
-      const lists = await Promise.all(providers.map(async (provider) => ({
-        provider,
-        repositories: (await deploymentAPI.getSourceRepositories(provider)).data,
-      })));
-      setRepositories(lists.flatMap(({ provider, repositories: entries }) => entries.map((repository) => ({ ...repository, provider }))));
-      toast.success(tr('source_control_saved'));
+      const response = await deploymentAPI.startSourceControlOAuth(provider);
+      window.location.assign(response.data.authorizationUrl);
     } catch (requestError) {
-      setSourceError(getDeploymentErrorMessage(requestError, tr('source_control_error'), t));
-    } finally {
-      setSourceConfigBusy(false);
+      setSourceError(getDeploymentErrorMessage(requestError, tr('source_control_oauth_start_error'), t));
+      setSourceConnecting(null);
     }
   };
+
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get('sourceControl');
+    if (!result) return;
+    if (result === 'connected') toast.success(tr('source_control_connected'));
+    else if (result === 'cancelled') toast.warning(tr('source_control_cancelled'));
+    else toast.error(tr('source_control_oauth_failed'));
+    window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`);
+  }, [t]);
 
   const deploySelectedRevision = async () => {
     if (!selectedRepository || !selectedBranch || !selectedCommit || !selectedStagingRevisionKey) return;
@@ -894,28 +896,19 @@ function DeploymentAdminPage() {
           <h2 id="deployment-source-title" className="text-lg font-semibold text-slate-900">{tr('source_workflow_title')}</h2>
           <p className="mt-1 text-sm text-slate-600">{tr('source_workflow_description')}</p>
         </div>
-        <form className="rounded-lg border border-slate-200 p-4" onSubmit={(event) => { event.preventDefault(); void saveSourceTokens(); }}>
-          <h3 className="font-medium text-slate-900">{tr('source_control_credentials')}</h3>
-          <p className="mt-1 text-xs text-slate-600">{tr('source_control_credentials_help')}</p>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-800">{tr('github_token')}
-              <input type="password" autoComplete="new-password" value={sourceTokens.githubToken} onChange={(event) => setSourceTokens((current) => ({ ...current, githubToken: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-              <span className="mt-1 block text-xs font-normal text-slate-500">GitHub: {sourceStatus?.githubConfigured ? tr('source_control_configured') : tr('source_control_not_configured')}</span>
-            </label>
-            <label className="text-sm font-medium text-slate-800">{tr('gitlab_token')}
-              <input type="password" autoComplete="new-password" value={sourceTokens.gitlabToken} onChange={(event) => setSourceTokens((current) => ({ ...current, gitlabToken: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-              <span className="mt-1 block text-xs font-normal text-slate-500">GitLab: {sourceStatus?.gitlabConfigured ? tr('source_control_configured') : tr('source_control_not_configured')}</span>
-            </label>
+        <div className="rounded-lg border border-slate-200 p-4">
+          <h3 className="font-medium text-slate-900">{tr('source_control_connections')}</h3>
+          <p className="mt-1 text-xs text-slate-600">{tr('source_control_oauth_help')}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {(['github', 'gitlab'] as const).map((provider) => <div key={provider} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
+              <span className="font-medium capitalize">{provider}</span>
+              <span className="text-xs text-slate-500">{sourceStatus?.[provider].connected ? tr('source_control_configured') : tr('source_control_not_configured')}</span>
+              <Button type="button" size="sm" variant="outline" disabled={Boolean(sourceConnecting) || sourceLoading} onClick={() => void connectSourceControl(provider)}>
+                {sourceConnecting === provider && <LoaderCircle className="animate-spin" />} {tr(sourceStatus?.[provider].connected ? 'source_control_reconnect' : 'source_control_connect')}
+              </Button>
+            </div>)}
           </div>
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('admin_password')}
-              <input type="password" autoComplete="current-password" required value={sourceTokens.password} onChange={(event) => setSourceTokens((current) => ({ ...current, password: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-            </label>
-            <Button type="submit" disabled={sourceConfigBusy || !sourceTokens.password || (!sourceTokens.githubToken && !sourceTokens.gitlabToken)}>
-              {sourceConfigBusy && <LoaderCircle className="animate-spin" />} {tr('source_control_save')}
-            </Button>
-          </div>
-        </form>
+        </div>
 
         {sourceError && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{sourceError}</p>}
 
@@ -923,7 +916,7 @@ function DeploymentAdminPage() {
           <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('source_control_search')}
             <input type="search" value={repositorySearch} onChange={(event) => setRepositorySearch(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
           </label>
-          <p className="text-sm text-slate-600">{tr('source_control_status')}: GitHub {sourceStatus?.githubConfigured ? tr('source_control_configured') : tr('source_control_not_configured')} · GitLab {sourceStatus?.gitlabConfigured ? tr('source_control_configured') : tr('source_control_not_configured')}</p>
+          <p className="text-sm text-slate-600">{tr('source_control_status')}: GitHub {sourceStatus?.github.connected ? tr('source_control_configured') : tr('source_control_not_configured')} · GitLab {sourceStatus?.gitlab.connected ? tr('source_control_configured') : tr('source_control_not_configured')}</p>
         </div>
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <table className="w-full min-w-[680px] text-left text-sm">

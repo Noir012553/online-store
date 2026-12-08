@@ -5,6 +5,8 @@ const User = require('../models/User');
 const { callDeploymentRouter } = require('../services/deploymentRouterService');
 const { getDeploymentRouterConfigStatus, getStoredDeploymentRunnerToken, saveDeploymentRouterConfig } = require('../services/deploymentRouterConfigService');
 const sourceControlService = require('../services/deploymentSourceControlService');
+const sourceOAuthService = require('../services/deploymentSourceOAuthService');
+const { getAllowedBrowserOrigins } = require('../services/storefrontOriginService');
 const stagingApprovalService = require('../services/deploymentStagingApprovalService');
 
 const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -132,43 +134,71 @@ const authenticateDeploymentAction = async (req, res) => {
   return true;
 };
 
-exports.getSourceControlConfig = asyncHandler(async (_req, res) => {
+exports.getSourceControlConfig = asyncHandler(async (req, res) => {
   noStore(res);
   try {
-    res.json({ success: true, data: await sourceControlService.getSourceControlStatus() });
+    res.json({ success: true, data: await sourceControlService.getSourceControlStatus(req.user._id) });
   } catch (error) {
     return sourceControlError(res, error);
   }
 });
 
-exports.updateSourceControlConfig = asyncHandler(async (req, res) => {
+exports.startSourceControlOAuth = asyncHandler(async (req, res) => {
   noStore(res);
-  const body = req.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)
-    || Object.keys(body).some((key) => !['githubToken', 'gitlabToken', 'password'].includes(key))
-    || typeof body.password !== 'string'
-    || (Object.hasOwn(body, 'githubToken') && typeof body.githubToken !== 'string')
-    || (Object.hasOwn(body, 'gitlabToken') && typeof body.gitlabToken !== 'string')) {
-    return res.status(400).json({ success: false, code: 'INVALID_SOURCE_CONTROL_CONFIG' });
-  }
-  if (!await authenticateDeploymentAction(req, res)) return;
   try {
-    const data = await sourceControlService.saveSourceControlTokens({
-      githubToken: body.githubToken,
-      gitlabToken: body.gitlabToken,
-      updatedBy: req.user._id,
-      userName: String(req.user.name || req.user.username || req.user.email || req.user._id).slice(0, 160),
+    const authorizationUrl = await sourceOAuthService.createAuthorizationUrl({
+      provider: req.params.provider,
+      userId: req.user._id,
+      returnOrigin: req.get('origin'),
+      allowedOrigins: await getAllowedBrowserOrigins(),
     });
-    return res.json({ success: true, data });
+    return res.json({ success: true, data: { authorizationUrl } });
   } catch (error) {
     return sourceControlError(res, error);
+  }
+});
+
+exports.completeSourceControlOAuth = asyncHandler(async (req, res) => {
+  noStore(res);
+  res.set('Referrer-Policy', 'no-referrer');
+  let oauthState;
+  try {
+    oauthState = await sourceOAuthService.consumeOAuthState({ provider: req.params.provider, state: req.query.state });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+
+  const returnUrl = new URL('/admin/deployment', oauthState.returnOrigin);
+  if (req.query.error) {
+    return res.redirect(303, `${returnUrl.toString()}?sourceControl=cancelled`);
+  }
+
+  try {
+    const user = await User.findById(oauthState.userId);
+    if (!user || user.isDeleted || user.role !== 'super-admin') {
+      return res.redirect(303, `${returnUrl.toString()}?sourceControl=unauthorized`);
+    }
+    const tokens = await sourceOAuthService.exchangeAuthorizationCode({
+      provider: req.params.provider,
+      code: req.query.code,
+      codeVerifier: oauthState.codeVerifier,
+    });
+    await sourceControlService.saveOAuthConnection({
+      provider: req.params.provider,
+      userId: user._id,
+      userName: String(user.name || user.username || user.email || user._id).slice(0, 160),
+      tokens,
+    });
+    return res.redirect(303, `${returnUrl.toString()}?sourceControl=connected`);
+  } catch {
+    return res.redirect(303, `${returnUrl.toString()}?sourceControl=failed`);
   }
 });
 
 exports.getSourceRepositories = asyncHandler(async (req, res) => {
   noStore(res);
   try {
-    return res.json({ success: true, data: await sourceControlService.getRepositories(req.params.provider) });
+    return res.json({ success: true, data: await sourceControlService.getRepositories(req.params.provider, req.user._id) });
   } catch (error) {
     return sourceControlError(res, error);
   }
@@ -177,7 +207,7 @@ exports.getSourceRepositories = asyncHandler(async (req, res) => {
 exports.getSourceBranches = asyncHandler(async (req, res) => {
   noStore(res);
   try {
-    return res.json({ success: true, data: await sourceControlService.getBranches(req.params.provider, req.params.repositoryId) });
+    return res.json({ success: true, data: await sourceControlService.getBranches(req.params.provider, req.params.repositoryId, req.user._id) });
   } catch (error) {
     return sourceControlError(res, error);
   }
@@ -186,7 +216,7 @@ exports.getSourceBranches = asyncHandler(async (req, res) => {
 exports.getSourceCommits = asyncHandler(async (req, res) => {
   noStore(res);
   try {
-    return res.json({ success: true, data: await sourceControlService.getCommits(req.params.provider, req.params.repositoryId, req.query.branch) });
+    return res.json({ success: true, data: await sourceControlService.getCommits(req.params.provider, req.params.repositoryId, req.query.branch, req.user._id) });
   } catch (error) {
     return sourceControlError(res, error);
   }

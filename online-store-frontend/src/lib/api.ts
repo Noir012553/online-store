@@ -633,10 +633,15 @@ export interface DeploymentStagingApproval {
   sha: string;
 }
 
+export interface DeploymentSourceControlStatus {
+  github: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
+  gitlab: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
+}
+
 export const deploymentAPI = {
-  getSourceControlConfig: () => apiCall<{ success: boolean; data: { githubConfigured: boolean; gitlabConfigured: boolean } }>('/admin/deployment/source-control/config', { skipCache: true, skipErrorToast: true }),
-  saveSourceControlConfig: (data: { githubToken: string; gitlabToken: string; password: string }) => apiCall<{ success: boolean; data: { githubConfigured: boolean; gitlabConfigured: boolean } }>('/admin/deployment/source-control/config', {
-    method: 'PUT', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipAuthRecovery: true,
+  getSourceControlConfig: () => apiCall<{ success: boolean; data: DeploymentSourceControlStatus }>('/admin/deployment/source-control/config', { skipCache: true, skipErrorToast: true }),
+  startSourceControlOAuth: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: { authorizationUrl: string } }>(`/admin/deployment/source-control/${provider}/connect`, {
+    method: 'POST', body: JSON.stringify({}), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
   }),
   getSourceRepositories: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: DeploymentSourceRepository[] }>(`/admin/deployment/source-control/${provider}/repositories`, { skipCache: true, skipErrorToast: true }),
   getSourceBranches: (provider: 'github' | 'gitlab', repositoryId: string) => apiCall<{ success: boolean; data: DeploymentSourceBranch[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/branches`, { skipCache: true, skipErrorToast: true }),

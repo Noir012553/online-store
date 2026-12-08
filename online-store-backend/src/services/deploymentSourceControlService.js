@@ -1,9 +1,10 @@
 const ProviderCatalogEntry = require('../models/ProviderCatalogEntry');
 const ProviderConfiguration = require('../models/ProviderConfiguration');
 const ProviderConfigurationAudit = require('../models/ProviderConfigurationAudit');
+const DeploymentSourceOAuthConnection = require('../models/DeploymentSourceOAuthConnection');
 const ProviderRuntimeAudit = require('../models/ProviderRuntimeAudit');
-const ProviderRuntimeConfiguration = require('../models/ProviderRuntimeConfiguration');
 const { decryptSecret, encryptSecret } = require('./vnpayRuntimeConfigService');
+const { refreshProviderToken } = require('./deploymentSourceOAuthService');
 
 const SOURCE_CONTROL_CODE = 'deployment_source_control';
 const SOURCE_PROVIDERS = new Set(['github', 'gitlab']);
@@ -11,55 +12,79 @@ const SOURCE_API_BASES = { github: 'https://api.github.com', gitlab: 'https://gi
 const TARGETS = new Set(['vercel', 'render', 'vercel-render']);
 const createServiceError = (statusCode, errorCode) => Object.assign(new Error(errorCode), { statusCode, errorCode, exposeMessage: true });
 
-const getTokens = async () => {
-  const configuration = await ProviderRuntimeConfiguration.findOne({ providerCode: SOURCE_CONTROL_CODE }).lean();
-  const secrets = configuration?.encryptedSecrets || {};
-  if (Object.keys(secrets).length && !/^[a-f0-9]{64}$/i.test(process.env.PROVIDER_CONFIG_ENCRYPTION_KEY || '')) {
-    throw createServiceError(503, 'PROVIDER_CONFIG_STORE_UNAVAILABLE');
+const getSourceControlStatus = async (userId) => {
+  const connections = await DeploymentSourceOAuthConnection.find({ userId }).select('provider expiresAt connectedAt').lean();
+  const getConnection = (provider) => connections.find((connection) => connection.provider === provider);
+  const github = getConnection('github');
+  const gitlab = getConnection('gitlab');
+  return {
+    github: github ? { connected: true, connectedAt: github.connectedAt, expiresAt: github.expiresAt } : { connected: false, connectedAt: null, expiresAt: null },
+    gitlab: gitlab ? { connected: true, connectedAt: gitlab.connectedAt, expiresAt: gitlab.expiresAt } : { connected: false, connectedAt: null, expiresAt: null },
+  };
+};
+
+const saveOAuthConnection = async ({ provider, userId, userName, tokens }) => {
+  if (!SOURCE_PROVIDERS.has(provider)) throw createServiceError(400, 'INVALID_SOURCE_CONTROL_PROVIDER');
+  if (!tokens || typeof tokens.accessToken !== 'string' || !tokens.accessToken || tokens.accessToken.length > 4096
+    || (tokens.refreshToken && (typeof tokens.refreshToken !== 'string' || tokens.refreshToken.length > 4096))) {
+    throw createServiceError(502, 'SOURCE_CONTROL_OAUTH_INVALID_RESPONSE');
   }
   try {
-    return {
-      github: secrets.GITHUB_READ_TOKEN ? decryptSecret(secrets.GITHUB_READ_TOKEN) : '',
-      gitlab: secrets.GITLAB_READ_TOKEN ? decryptSecret(secrets.GITLAB_READ_TOKEN) : '',
-    };
+    await DeploymentSourceOAuthConnection.findOneAndUpdate(
+      { userId, provider },
+      {
+        $set: {
+          encryptedAccessToken: encryptSecret(tokens.accessToken),
+          encryptedRefreshToken: tokens.refreshToken ? encryptSecret(tokens.refreshToken) : null,
+          expiresAt: tokens.expiresAt || null,
+          connectedAt: new Date(),
+        },
+      },
+      { upsert: true, new: true, runValidators: true },
+    );
+  } catch (error) {
+    if (error.message === 'PROVIDER_CONFIG_STORE_UNAVAILABLE') throw createServiceError(503, error.message);
+    throw error;
+  }
+  await ProviderRuntimeAudit.create({
+    providerCode: SOURCE_CONTROL_CODE,
+    action: 'update',
+    changedFields: [`${provider.toUpperCase()}_OAUTH_CONNECTION`],
+    userId,
+    userName,
+  });
+  return getSourceControlStatus(userId);
+};
+
+const getToken = async (provider, userId) => {
+  if (!SOURCE_PROVIDERS.has(provider)) throw createServiceError(400, 'INVALID_SOURCE_CONTROL_PROVIDER');
+  let connection = await DeploymentSourceOAuthConnection.findOne({ userId, provider }).lean();
+  if (!connection) throw createServiceError(409, 'SOURCE_CONTROL_NOT_CONNECTED');
+  const expiryWindow = Date.now() + 60_000;
+  if (connection.expiresAt && new Date(connection.expiresAt).getTime() <= expiryWindow) {
+    if (!connection.encryptedRefreshToken) throw createServiceError(409, 'SOURCE_CONTROL_TOKEN_EXPIRED');
+    let refreshToken;
+    try {
+      refreshToken = decryptSecret(connection.encryptedRefreshToken);
+    } catch {
+      throw createServiceError(503, 'PROVIDER_CONFIG_STORE_UNAVAILABLE');
+    }
+    const tokens = await refreshProviderToken(provider, refreshToken);
+    const encryptedAccessToken = encryptSecret(tokens.accessToken);
+    await DeploymentSourceOAuthConnection.updateOne({ _id: connection._id, userId, provider }, {
+      $set: {
+        encryptedAccessToken,
+        encryptedRefreshToken: encryptSecret(tokens.refreshToken),
+        expiresAt: tokens.expiresAt,
+      },
+    });
+    connection = { ...connection, encryptedAccessToken };
+  }
+  try {
+    return decryptSecret(connection.encryptedAccessToken);
   } catch {
     throw createServiceError(503, 'PROVIDER_CONFIG_STORE_UNAVAILABLE');
   }
-};
-
-const getSourceControlStatus = async () => {
-  const tokens = await getTokens();
-  return { githubConfigured: Boolean(tokens.github), gitlabConfigured: Boolean(tokens.gitlab) };
-};
-
-const saveSourceControlTokens = async ({ githubToken, gitlabToken, updatedBy, userName }) => {
-  if (!/^[a-f0-9]{64}$/i.test(process.env.PROVIDER_CONFIG_ENCRYPTION_KEY || '')) {
-    throw createServiceError(503, 'PROVIDER_CONFIG_STORE_UNAVAILABLE');
-  }
-  const changedFields = [];
-  const secretUpdates = {};
-  for (const [field, token] of [['GITHUB_READ_TOKEN', githubToken], ['GITLAB_READ_TOKEN', gitlabToken]]) {
-    if (token === undefined || token === '') continue;
-    const normalizedToken = typeof token === 'string' ? token.trim() : '';
-    if (normalizedToken.length < 20 || normalizedToken.length > 2048 || /[\u0000-\u001f\u007f]/.test(normalizedToken)) {
-      throw createServiceError(400, `INVALID_${field}`);
-    }
-    secretUpdates[`encryptedSecrets.${field}`] = encryptSecret(normalizedToken);
-    changedFields.push(field);
-  }
-  if (!changedFields.length) throw createServiceError(400, 'SOURCE_CONTROL_TOKEN_REQUIRED');
-
-  const configuration = await ProviderRuntimeConfiguration.findOneAndUpdate(
-    { providerCode: SOURCE_CONTROL_CODE },
-    {
-      $set: { updatedBy, ...secretUpdates },
-      $inc: { version: 1 },
-      $setOnInsert: { providerCode: SOURCE_CONTROL_CODE, values: {} },
-    },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: false },
-  );
-  await ProviderRuntimeAudit.create({ providerCode: SOURCE_CONTROL_CODE, action: 'update', changedFields, userId: updatedBy, userName, version: configuration.version });
-  return getSourceControlStatus();
 };
 
 const requestGit = async (provider, path, token, query = '') => {
@@ -68,7 +93,7 @@ const requestGit = async (provider, path, token, query = '') => {
     response = await fetch(`${SOURCE_API_BASES[provider]}${path}${query}`, {
       headers: provider === 'github'
         ? { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' }
-        : { 'PRIVATE-TOKEN': token, accept: 'application/json' },
+        : { authorization: `Bearer ${token}`, accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(12000),
     });
@@ -83,13 +108,6 @@ const requestGit = async (provider, path, token, query = '') => {
   } catch {
     throw createServiceError(502, 'SOURCE_CONTROL_INVALID_RESPONSE');
   }
-};
-
-const getToken = async (provider) => {
-  if (!SOURCE_PROVIDERS.has(provider)) throw createServiceError(400, 'INVALID_SOURCE_CONTROL_PROVIDER');
-  const tokens = await getTokens();
-  if (!tokens[provider]) throw createServiceError(409, 'SOURCE_CONTROL_TOKEN_NOT_CONFIGURED');
-  return tokens[provider];
 };
 
 const getPages = async (provider, path, token, query = '') => {
@@ -136,8 +154,8 @@ const getRepositoryPath = (provider, repositoryId) => {
     : `/projects/${encodeURIComponent(repositoryId)}`;
 };
 
-const getRepositories = async (provider) => {
-  const token = await getToken(provider);
+const getRepositories = async (provider, userId) => {
+  const token = await getToken(provider, userId);
   const query = provider === 'github' ? '?visibility=all&affiliation=owner,collaborator,organization_member' : '?membership=true&simple=true';
   const repositories = await getPages(provider, provider === 'github' ? '/user/repos' : '/projects', token, query);
   return repositories.map((repository) => normalizeRepository(provider, repository))
@@ -159,8 +177,8 @@ const getRepositoryResourcePath = async (provider, repositoryId, token, resource
   return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/${resource}`;
 };
 
-const getBranches = async (provider, repositoryId) => {
-  const token = await getToken(provider);
+const getBranches = async (provider, repositoryId, userId) => {
+  const token = await getToken(provider, userId);
   const path = await getRepositoryResourcePath(provider, repositoryId, token, 'branches');
   const branches = await getPages(provider, path, token);
   const normalized = provider === 'github'
@@ -169,8 +187,8 @@ const getBranches = async (provider, repositoryId) => {
   return normalized.filter((branch) => branch.name && branch.sha);
 };
 
-const getCommits = async (provider, repositoryId, branch) => {
-  const token = await getToken(provider);
+const getCommits = async (provider, repositoryId, branch, userId) => {
+  const token = await getToken(provider, userId);
   if (typeof branch !== 'string' || !branch || branch.length > 255 || /[\u0000-\u001f]/.test(branch)) {
     throw createServiceError(400, 'INVALID_SOURCE_BRANCH');
   }
@@ -289,7 +307,7 @@ const deployRevision = async ({ provider, repositoryId, fullName, branch, sha, t
   if (!SOURCE_PROVIDERS.has(provider) || !TARGETS.has(target) || typeof sha !== 'string' || !/^[a-f0-9]{40,64}$/i.test(sha)) {
     throw createServiceError(400, 'INVALID_DEPLOYMENT_REVISION');
   }
-  const token = await getToken(provider);
+  const token = await getToken(provider, user._id);
   const repository = { ...await getRepository(provider, repositoryId, token), provider };
   if (repository.fullName !== fullName) throw createServiceError(409, 'SOURCE_REPOSITORY_CHANGED');
   const commits = await getCommits(provider, repositoryId, branch);
@@ -315,6 +333,6 @@ module.exports = {
   getCommits,
   getRepositories,
   getSourceControlStatus,
-  saveSourceControlTokens,
+  saveOAuthConnection,
   deployRevision,
 };

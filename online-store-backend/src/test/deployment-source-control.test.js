@@ -3,6 +3,7 @@ const test = require('node:test');
 const Module = require('node:module');
 const originalLoad = Module._load;
 let runtimeConfiguration;
+let oauthConnections = [];
 let providerConfigurations = {};
 let runtimeAudit = [];
 let deploymentAudits = [];
@@ -19,6 +20,22 @@ const providerRuntimeConfiguration = {
   },
 };
 const providerRuntimeAudit = { create: async (entry) => { runtimeAudit.push(entry); } };
+const sourceOAuthConnections = {
+  find: (filter) => ({ select: () => ({ lean: async () => oauthConnections.filter((entry) => String(entry.userId) === String(filter.userId)).map(({ provider, expiresAt, connectedAt }) => ({ provider, expiresAt, connectedAt })) }) }),
+  findOne: (filter) => ({ lean: async () => oauthConnections.find((entry) => String(entry.userId) === String(filter.userId) && entry.provider === filter.provider) || null }),
+  findOneAndUpdate: async (filter, update) => {
+    let connection = oauthConnections.find((entry) => String(entry.userId) === String(filter.userId) && entry.provider === filter.provider);
+    if (!connection) { connection = { ...filter }; oauthConnections.push(connection); }
+    Object.assign(connection, update.$set || {});
+    return connection;
+  },
+  updateOne: async (filter, update) => {
+    const connection = oauthConnections.find((entry) => String(entry.userId) === String(filter.userId) && entry.provider === filter.provider);
+    if (!connection) return { modifiedCount: 0 };
+    Object.assign(connection, update.$set || {});
+    return { modifiedCount: 1 };
+  },
+};
 const providerConfigurationAudit = { create: async (entry) => { deploymentAudits.push(entry); } };
 const providerCatalogEntry = { findOne: (filter) => ({ lean: async () => providerConfigurations[filter.providerCode]?.provider || null }) };
 const providerConfiguration = { findOne: (filter) => ({ lean: async () => Object.values(providerConfigurations).find((entry) => entry.provider._id === filter.providerId)?.configuration || null }) };
@@ -30,6 +47,8 @@ const jsonResponse = (data, headers = {}) => ({
 });
 
 Module._load = function (request, parent, isMain) {
+  if (request === '../models/DeploymentSourceOAuthConnection' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return sourceOAuthConnections;
+  if (request === './deploymentSourceOAuthService' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return { refreshProviderToken: async () => { throw new Error('Unexpected token refresh'); } };
   if (request === '../models/ProviderRuntimeConfiguration' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerRuntimeConfiguration;
   if (request === '../models/ProviderRuntimeAudit' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerRuntimeAudit;
   if (request === '../models/ProviderConfigurationAudit' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerConfigurationAudit;
@@ -39,7 +58,7 @@ Module._load = function (request, parent, isMain) {
   if (request === '../models/PaymentMethod' && parent?.filename.endsWith('/vnpayRuntimeConfigService.js')) return {};
   return originalLoad.call(this, request, parent, isMain);
 };
-const { deployRevision, getBranches, getRepositories, getSourceControlStatus, saveSourceControlTokens } = require('../services/deploymentSourceControlService');
+const { deployRevision, getBranches, getRepositories, getSourceControlStatus, saveOAuthConnection } = require('../services/deploymentSourceControlService');
 Module._load = originalLoad;
 
 const originalFetch = globalThis.fetch;
@@ -49,6 +68,7 @@ let requests;
 test.beforeEach(() => {
   process.env.PROVIDER_CONFIG_ENCRYPTION_KEY = 'b'.repeat(64);
   runtimeConfiguration = null;
+  oauthConnections = [];
   providerConfigurations = {};
   runtimeAudit = [];
   deploymentAudits = [];
@@ -61,23 +81,26 @@ test.afterEach(() => {
   else process.env.PROVIDER_CONFIG_ENCRYPTION_KEY = originalEncryptionKey;
 });
 
-test('stores GitHub and GitLab read tokens encrypted and exposes only configuration state', async () => {
-  const githubToken = 'github-read-token-for-test-123456';
-  const gitlabToken = 'gitlab-read-token-for-test-123456';
-  const status = await saveSourceControlTokens({ githubToken, gitlabToken, updatedBy: 'admin-id', userName: 'admin' });
+test('stores OAuth tokens encrypted per admin and exposes only connection status', async () => {
+  const accessToken = 'github-oauth-access-token-for-test';
+  const status = await saveOAuthConnection({
+    provider: 'github', userId: 'admin-id', userName: 'admin',
+    tokens: { accessToken, refreshToken: 'github-refresh-token-for-test', expiresAt: new Date(Date.now() + 3600000) },
+  });
 
-  assert.deepEqual(status, { githubConfigured: true, gitlabConfigured: true });
-  assert.equal(runtimeConfiguration.providerCode, 'deployment_source_control');
-  assert.equal(JSON.stringify(runtimeConfiguration.encryptedSecrets).includes(githubToken), false);
-  assert.equal(JSON.stringify(runtimeConfiguration.encryptedSecrets).includes(gitlabToken), false);
-  assert.deepEqual(runtimeAudit[0].changedFields, ['GITHUB_READ_TOKEN', 'GITLAB_READ_TOKEN']);
-  assert.equal(JSON.stringify(status).includes(githubToken), false);
+  assert.equal(status.github.connected, true);
+  assert.equal(status.gitlab.connected, false);
+  assert.equal(JSON.stringify(oauthConnections).includes(accessToken), false);
+  assert.equal(JSON.stringify(oauthConnections).includes('github-refresh-token-for-test'), false);
+  assert.deepEqual(runtimeAudit[0].changedFields, ['GITHUB_OAUTH_CONNECTION']);
+  assert.equal(JSON.stringify(status).includes(accessToken), false);
+  assert.equal((await getSourceControlStatus('another-admin')).github.connected, false);
 });
 
 test('lists GitHub repositories from the authenticated API with pagination and no redirects', async () => {
-  const token = 'github-read-token-for-test-123456';
+  const token = 'github-oauth-access-token-for-test';
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
-  runtimeConfiguration = { encryptedSecrets: { GITHUB_READ_TOKEN: encryptSecret(token) } };
+  oauthConnections.push({ userId: 'admin-id', provider: 'github', encryptedAccessToken: encryptSecret(token), expiresAt: null });
   globalThis.fetch = async (url, options) => {
     requests.push({ url, options });
     return {
@@ -88,7 +111,7 @@ test('lists GitHub repositories from the authenticated API with pagination and n
     };
   };
 
-  const repositories = await getRepositories('github');
+  const repositories = await getRepositories('github', 'admin-id');
   assert.equal(repositories[0].fullName, 'org/store');
   assert.equal(requests[0].url, 'https://api.github.com/user/repos?visibility=all&affiliation=owner,collaborator,organization_member&per_page=100&page=1');
   assert.equal(requests[0].options.headers.authorization, `Bearer ${token}`);
@@ -97,7 +120,7 @@ test('lists GitHub repositories from the authenticated API with pagination and n
 
 test('loads GitHub branches from the repository endpoint path', async () => {
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
-  runtimeConfiguration = { encryptedSecrets: { GITHUB_READ_TOKEN: encryptSecret('github-read-token-for-test-123456') } };
+  oauthConnections.push({ userId: 'admin-id', provider: 'github', encryptedAccessToken: encryptSecret('github-oauth-access-token-for-test'), expiresAt: null });
   globalThis.fetch = async (url, options) => {
     requests.push({ url, options });
     if (url === 'https://api.github.com/repositories/123') {
@@ -106,14 +129,14 @@ test('loads GitHub branches from the repository endpoint path', async () => {
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => [{ name: 'main', commit: { sha: 'a'.repeat(40) } }] };
   };
 
-  const branches = await getBranches('github', '123');
+  const branches = await getBranches('github', '123', 'admin-id');
   assert.equal(branches[0].name, 'main');
   assert.equal(requests[1].url, 'https://api.github.com/repos/org/store/branches?per_page=100&page=1');
 });
 
 test('deploys the selected SHA to matched Vercel and Render staging services', async () => {
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
-  runtimeConfiguration = { encryptedSecrets: { GITHUB_READ_TOKEN: encryptSecret('github-read-token-for-test-123456') } };
+  oauthConnections.push({ userId: 'admin-id', provider: 'github', encryptedAccessToken: encryptSecret('github-oauth-access-token-for-test'), expiresAt: null });
   const vercelProvider = { _id: 'vercel-provider' };
   const renderProvider = { _id: 'render-provider' };
   providerConfigurations = {
@@ -148,7 +171,7 @@ test('deploys the selected SHA to matched Vercel and Render staging services', a
 
 test('refuses to deploy when the Render service is not configured for the staging branch', async () => {
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
-  runtimeConfiguration = { encryptedSecrets: { GITHUB_READ_TOKEN: encryptSecret('github-read-token-for-test-123456') } };
+  oauthConnections.push({ userId: 'admin-id', provider: 'github', encryptedAccessToken: encryptSecret('github-oauth-access-token-for-test'), expiresAt: null });
   const renderProvider = { _id: 'render-provider' };
   providerConfigurations = {
     render: { provider: renderProvider, configuration: { version: 1, values: { RENDER_SERVICE_ID: 'srv-production', RENDER_STAGING_BRANCH: 'staging' }, encryptedSecrets: { RENDER_API_KEY: encryptSecret('render-api-key-for-test-123456') } } },
@@ -171,7 +194,7 @@ test('refuses to deploy when the Render service is not configured for the stagin
 
 test('refuses to deploy a non-staging branch to Render', async () => {
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
-  runtimeConfiguration = { encryptedSecrets: { GITHUB_READ_TOKEN: encryptSecret('github-read-token-for-test-123456') } };
+  oauthConnections.push({ userId: 'admin-id', provider: 'github', encryptedAccessToken: encryptSecret('github-oauth-access-token-for-test'), expiresAt: null });
   providerConfigurations = {
     render: { provider: { _id: 'render-provider' }, configuration: { version: 1, values: { RENDER_SERVICE_ID: 'srv-staging', RENDER_STAGING_BRANCH: 'staging' }, encryptedSecrets: { RENDER_API_KEY: encryptSecret('render-api-key-for-test-123456') } } },
   };
@@ -194,7 +217,7 @@ test('refuses to deploy a non-staging branch to Render', async () => {
 
 test('rejects non-numeric GitLab repository IDs before calling the API', async () => {
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
-  runtimeConfiguration = { encryptedSecrets: { GITLAB_READ_TOKEN: encryptSecret('gitlab-read-token-for-test-123456') } };
-  await assert.rejects(getBranches('gitlab', '..'), { errorCode: 'INVALID_SOURCE_REPOSITORY' });
+  oauthConnections.push({ userId: 'admin-id', provider: 'gitlab', encryptedAccessToken: encryptSecret('gitlab-oauth-access-token-for-test'), expiresAt: null });
+  await assert.rejects(getBranches('gitlab', '..', 'admin-id'), { errorCode: 'INVALID_SOURCE_REPOSITORY' });
   assert.equal(requests.length, 0);
 });

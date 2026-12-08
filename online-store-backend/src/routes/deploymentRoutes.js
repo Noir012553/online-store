@@ -7,10 +7,11 @@ router.use('/config/runner-token/reveal', (req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   next();
 });
+router.get('/source-control/:provider/callback', deploymentController.completeSourceControlOAuth);
 router.use(protect, superAdmin);
 router.post('/config/runner-token/reveal', deploymentController.revealRunnerToken);
 router.get('/source-control/config', deploymentController.getSourceControlConfig);
-router.put('/source-control/config', deploymentController.updateSourceControlConfig);
+router.post('/source-control/:provider/connect', deploymentController.startSourceControlOAuth);
 router.get('/source-control/:provider/repositories', deploymentController.getSourceRepositories);
 router.get('/source-control/:provider/repositories/:repositoryId/branches', deploymentController.getSourceBranches);
 router.get('/source-control/:provider/repositories/:repositoryId/commits', deploymentController.getSourceCommits);
