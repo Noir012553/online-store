@@ -161,6 +161,34 @@ Cấu hình Runner ID và Runner token trong backend/Worker phải khớp với 
 
 Không coi việc API Cloudflare Tunnel còn kết nối là bằng chứng frontend Vercel/Render hoặc Netlify/Railway đã hoạt động, hoặc ngược lại.
 
+## Vấn đề: deploy staging và cutover production chưa nối thành một quy trình rõ ràng
+
+Trang `/admin/deployment` có hai nhóm thao tác dễ gây hiểu nhầm:
+
+- Chọn target `Vercel`, `Render` hoặc cả hai để gửi một revision từ GitHub/GitLab tới môi trường **staging/preview**.
+- Nút cutover/rollback đổi mode routing **production** giữa Tunnel và Vercel + Render.
+
+Hai nhóm này có tác động khác nhau. Deploy staging không chuyển traffic production; phản hồi thành công từ API source control chỉ cho biết nhà cung cấp đã nhận yêu cầu, không chứng minh deployment đã chạy `READY` hoặc hai dịch vụ đang chạy cùng SHA. Preflight chỉ gọi health endpoint đã cấu hình, không xác minh SHA và không thay thế smoke test.
+
+Ngoài ra, cutover hiện dừng `LaptopStoreBackend` và `LaptopStoreFrontend` trước khi Worker đổi mode sang Vercel + Render. Thứ tự này tránh hai luồng cùng phục vụ production nhưng có thể tạo khoảng gián đoạn trong lúc runner dừng dịch vụ và Worker hoàn tất health check.
+
+## Cách xử lý trên giao diện
+
+Giao diện hiện thể hiện luồng staging → production theo ba bước:
+
+1. **Deploy staging:** chọn cùng repository, branch và commit SHA; chọn cả Vercel Preview lẫn Render staging. Deploy một dịch vụ hoặc một phần thất bại không đủ điều kiện cutover.
+2. **Xác minh staging:** mở thông tin deployment của Vercel và Render, xác nhận cả hai đang chạy đúng SHA đã chọn, rồi thực hiện smoke test staging. Sau đó đánh dấu xác nhận trên giao diện.
+3. **Preflight và cutover:** chạy lại preflight Vercel + Render cho revision vừa xác minh. Nút cutover chỉ mở khi các bước staging trên cùng revision đã đạt, mode hiện tại là `tunnel`, switch được bật, runner online và không có job đang chạy. Cutover vẫn là thao tác production riêng, có bước xác nhận; deploy staging không tự chuyển traffic.
+
+Nếu thay repository, branch, SHA hoặc target, giao diện xóa xác nhận smoke test và preflight cũ để tránh dùng kết quả của revision trước. Chỉ deploy cả hai dịch vụ mới tạo điều kiện tiếp tục quy trình.
+
+## Giới hạn và yêu cầu vận hành
+
+- Các cổng staging/verification/preflight mới là **gating ở frontend**, không phải kiểm soát bảo mật phía backend. Backend hiện chưa lưu bằng chứng rằng provider đã chạy đúng SHA, và endpoint cutover không nhận kèm SHA staging đã được duyệt. Không coi checkbox hoặc nút enabled là bằng chứng độc lập; đối chiếu dashboard provider, Worker status, route Cloudflare và log traffic.
+- Health preflight không chứng minh đăng nhập, thanh toán, callback, upload, WebSocket hoặc quyền ghi dữ liệu hoạt động đúng. Chỉ cutover sau khi smoke test phù hợp đã được duyệt.
+- Không để Tunnel và Render đồng thời có quyền ghi vào cùng MongoDB. Giữ luồng cũ sẵn sàng cho rollback không đồng nghĩa được để cả hai backend cùng ghi.
+- Giao diện chưa loại bỏ deadtime của thứ tự cutover hiện tại. Muốn tránh downtime mà vẫn tránh split-brain cần một quy trình phối hợp route switch và quyền ghi có fencing/lease dùng chung; chưa được triển khai hoặc kiểm thử ở đây. Không đổi thứ tự dừng service/đổi mode chỉ để giảm deadtime nếu chưa có cơ chế bảo đảm chỉ một writer.
+
 ## DNS, callback và rollback
 
 - DNS là sổ định tuyến theo hostname; chỉ một cấu hình routing có hiệu lực cho một hostname tại một thời điểm. Giữ Cloudflare quản lý zone không đồng nghĩa mọi hostname phải trỏ tới cùng dịch vụ.
