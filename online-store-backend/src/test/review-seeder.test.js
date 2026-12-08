@@ -1,3 +1,4 @@
+const chai = require('chai');
 const expect = chai.expect;
 const sinon = require('sinon');
 const mongoose = require('mongoose');
@@ -16,12 +17,8 @@ describe('Review seeder', () => {
 
   beforeEach(() => {
     sandbox = sinon.createSandbox();
-    sandbox.stub(Review, 'deleteMany').resolves({ deletedCount: 0 });
-    sandbox.stub(Review, 'create').callsFake(async reviews => reviews.map((review, index) => ({
-      ...review,
-      _id: new mongoose.Types.ObjectId(String(index + 1).padStart(24, '0')),
-      product: { toString: () => String(review.product) },
-    })));
+    sandbox.stub(Review, 'bulkWrite').resolves({ upsertedCount: 1 });
+    sandbox.stub(Review, 'find').returns({ lean: async () => [] });
     sandbox.stub(Review, 'aggregate').resolves([]);
     sandbox.stub(Product, 'bulkWrite').resolves({ modifiedCount: 0 });
   });
@@ -36,25 +33,26 @@ describe('Review seeder', () => {
       .rejects(new TypeError('fetch failed'));
     seedReviews = loadReviewSeeder();
     const products = [{ _id: new mongoose.Types.ObjectId() }];
-    const users = [{ _id: new mongoose.Types.ObjectId() }];
 
-    await seedReviews(products, users, { skipTranslate: true });
+    await seedReviews(products, { skipTranslate: true });
 
-    sinon.assert.callOrder(fetchReviewerAssets, Review.deleteMany);
-    expect(Review.deleteMany.firstCall.args[0].product.$in).to.deep.equal([products[0]._id]);
-    expect(Review.deleteMany.firstCall.args[0].comment.$in).to.have.length(8);
-    expect(Review.create.firstCall.args[0][0].avatar).to.equal(null);
+    sinon.assert.callOrder(fetchReviewerAssets, Review.bulkWrite);
+    const seededReview = Review.bulkWrite.firstCall.args[0][0].updateOne.update.$setOnInsert;
+    expect(seededReview.kind).to.equal('testimonial');
+    expect(seededReview.isSeeded).to.equal(true);
+    expect(seededReview.user).to.equal(null);
+    expect(seededReview.avatar).to.equal(null);
   });
 
   it('skips reviewer avatar requests when requested', async () => {
     const fetchReviewerAssets = sandbox.stub(aboutMediaSeeder, 'seedAboutReviewers');
     seedReviews = loadReviewSeeder();
     const products = [{ _id: new mongoose.Types.ObjectId() }];
-    const users = [{ _id: new mongoose.Types.ObjectId() }];
 
-    await seedReviews(products, users, { skipTranslate: true, skipReviewerAvatars: true });
+    await seedReviews(products, { skipTranslate: true, skipReviewerAvatars: true });
 
     sinon.assert.notCalled(fetchReviewerAssets);
-    expect(Review.create.firstCall.args[0][0].avatar).to.equal(null);
+    const seededReview = Review.bulkWrite.firstCall.args[0][0].updateOne.update.$setOnInsert;
+    expect(seededReview.avatar).to.equal(null);
   });
 });

@@ -6,14 +6,28 @@
 
 const express = require('express');
 const router = express.Router();
+
 const {
   getProductReviews,
   createProductReview,
   updateReview,
   deleteReview,
   hardDeleteReview,
+  getAdminReviews,
+  createAdminTestimonial,
+  updateAdminReview,
+  setReviewActive,
+  deleteAdminReview,
+  restoreAdminReview,
 } = require('../controllers/reviewController');
 const { protect, admin } = require('../middleware/authMiddleware');
+
+router.get('/admin', protect, admin, getAdminReviews);
+router.post('/admin/testimonials', protect, admin, createAdminTestimonial);
+router.put('/admin/:id', protect, admin, updateAdminReview);
+router.patch('/admin/:id/active', protect, admin, setReviewActive);
+router.put('/admin/:id/restore', protect, admin, restoreAdminReview);
+router.delete('/admin/:id', protect, admin, deleteAdminReview);
 
 /**
  * GET /api/reviews/products/:productId/reviews - Lấy danh sách đánh giá sản phẩm (phân trang)

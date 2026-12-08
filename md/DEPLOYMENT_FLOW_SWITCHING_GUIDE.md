@@ -51,6 +51,31 @@ Trong chế độ Vercel + Render, Vercel cần được build với `NEXT_PUBLI
 
 Trong chế độ Netlify + Railway, cấu hình `NEXT_PUBLIC_API_BASE_URL` của frontend tới URL Railway staging/production tương ứng. Trước khi xem đây là phương án deploy được, xác nhận Netlify build adapter/runtime hỗ trợ các tính năng Next.js đang dùng và proxy/rewrite `/api/*` hoạt động đúng; không giả định hai nền tảng xử lý Next.js giống Vercel.
 
+## Quy trình deploy ít thao tác và ít lỗi
+
+### Mục tiêu đề xuất — chưa được cấu hình hoặc xác minh end-to-end
+
+Tách riêng ba việc: kiểm tra code, deploy phiên bản ứng dụng và chuyển traffic. Tunnel đang chạy checkout trên máy chủ nên có thể nhận thay đổi nhanh sau khi reload/restart phù hợp; Vercel/Render chạy artifact đã build, không tự lấy thay đổi ở máy dev. Nút chuyển mode chỉ đổi nơi nhận traffic, không build hay deploy code mới.
+
+Quy trình khuyến nghị:
+
+1. **Nhánh tính năng:** tạo commit trên nhánh làm việc và mở PR; không sửa trực tiếp nhánh production. CI chạy typecheck, test liên quan và build cho cả frontend/backend trước khi cho merge.
+2. **Preview theo PR:** Vercel tạo Preview để xem frontend. Backend Preview/Staging chỉ được kết nối dữ liệu sau khi đã xác minh candidate read-only, credential chỉ đọc và không có side effect ghi từ GET/background task. Các điều kiện đó hiện chưa hoàn tất; tới khi được xác minh, không dùng candidate để thao tác trên MongoDB production.
+3. **Tự deploy staging sau merge:** cấu hình Vercel Preview/Staging và Render Staging theo cùng nhánh staging, bật auto-deploy khi có commit mới. Kiểm tra commit SHA trên cả hai dịch vụ trùng nhau; không coi trạng thái “deploy thành công” riêng lẻ là bằng chứng frontend gọi đúng backend.
+4. **Smoke test staging:** kiểm tra frontend tải được, backend `/readyz` khỏe, rewrite `/api/*` trỏ đúng URL staging, đăng nhập admin và các API cần thiết trả đúng trạng thái. Với thay đổi review, xác nhận menu “Quản lý đánh giá” xuất hiện và `/api/reviews/admin` không còn `ROUTE_NOT_FOUND`. Chỉ chạy thao tác ghi khi staging có dữ liệu/credential được phê duyệt riêng.
+5. **Promote production:** tạo PR đã kiểm thử vào nhánh production. Triển khai backend tương thích trước frontend khi thay đổi thêm API; sau khi cả hai deployment khỏe và cùng phiên bản mong đợi mới chạy preflight rồi mới chuyển Worker traffic. Với thay đổi breaking API, cần giữ tương thích ngược hoặc triển khai theo hai bước backend/frontend.
+6. **Rollback:** nếu deploy lỗi, rollback deployment frontend và backend tới phiên bản tốt gần nhất, xác nhận health lại, rồi mới đổi traffic. Không dùng đổi mode Tunnel ↔ Vercel/Render để thay cho rollback code; không cho hai backend cùng có quyền ghi vào cùng MongoDB.
+
+### Cấu hình cần có để giảm thao tác thủ công
+
+- Chọn rõ một nhánh staging và một nhánh production; cấu hình Vercel/Render chỉ theo dõi đúng nhánh tương ứng. Tên branch, Root Directory, build/start command và environment variables phải lấy từ dashboard thật, không suy đoán.
+- Bật deploy tự động cho staging sau merge; giữ production sau merge vào nhánh production, có CI checks bắt buộc và approval phù hợp. Không bật auto-deploy production từ mọi nhánh hoặc từ commit chưa qua PR.
+- Lưu commit SHA đang chạy ở cả frontend và backend (deployment dashboard hoặc health metadata) để phát hiện hai dịch vụ lệch phiên bản.
+- Gắn health check cho frontend và backend; giữ preflight Worker như một cổng kiểm tra routing. Health check phải kiểm tra URL backend đúng môi trường, không chỉ kiểm tra frontend trả HTTP 200.
+- Không lưu secret trong Git, Markdown hoặc build log. Staging dùng environment riêng và không được nhận credential ghi production.
+
+**Giới hạn hiện tại:** auto-deploy, CI gates, kiểm tra commit SHA đồng bộ và smoke test end-to-end staging chưa được xác minh. Backend candidate read-only chưa được triển khai/kiểm thử với MongoDB quyền đọc thực tế và chưa audit hết side effect của GET; vì vậy chưa an toàn để bật staging test trên database production. Tới khi các điều kiện này hoàn tất, tiếp tục dùng quy trình deploy/kiểm tra thủ công hiện hành và không cutover production chỉ dựa trên việc deployment báo thành công.
+
 ## Các bước chuẩn bị an toàn
 
 ### 1. Giữ nguyên production hiện tại

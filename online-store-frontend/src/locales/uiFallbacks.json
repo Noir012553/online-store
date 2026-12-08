@@ -372,7 +372,8 @@
     "deployment_tunnel_domain_suggestion": "Domain website — chỉ dùng nếu đã trỏ trực tiếp tới Tunnel",
     "deployment_windows_runner": "Windows runner",
     "deployment_heartbeat": "Heartbeat: {time}",
-    "deployment_nav": "Chuyển luồng deploy"
+    "deployment_nav": "Chuyển luồng deploy",
+    "admin_reviews_nav": "Quản lý đánh giá"
   },
   "en": {
     "step_count": "Step {current} / {total}",
@@ -747,7 +748,8 @@
     "deployment_tunnel_domain_suggestion": "Website domain — use only if it points directly to Tunnel",
     "deployment_windows_runner": "Windows runner",
     "deployment_heartbeat": "Heartbeat: {time}",
-    "deployment_nav": "Deployment switching"
+    "deployment_nav": "Deployment switching",
+    "admin_reviews_nav": "Reviews management"
   },
   "pt": {
     "step_count": "Etapa {current} / {total}",

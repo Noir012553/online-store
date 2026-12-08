@@ -160,6 +160,17 @@ Lần chạy `npm test` trên bản tải về ghi nhận 69 test pass; các v�
 - Alt `null`, `0` và `"0"` được xem là không có nội dung ở luồng dịch/hash/import; UI không hiện mục ảnh mô tả nếu không có alt thực chất.
 - Regression tests mục tiêu, frontend typecheck, JSON locale và dev compilation đã pass. Không chạy `npm run build`; chưa chạy lại dịch thật 8 locale hoặc readiness report toàn catalog.
 
+### Phân loại review và trang quản trị review
+
+- **Vấn đề:** 604 document trong collection `reviews` có `user` không khớp với bất kỳ document `User` nào. Vì MongoDB không tự thực thi quan hệ tham chiếu, các ID này không chứng minh review được tạo bởi khách hàng hợp lệ; đồng thời cách nhận diện testimonial dựa trên thông tin user khiến review mẫu và review khách hàng bị trộn lẫn.
+- Người dùng đã kiểm tra bằng MONGOSH và đặt `user` của 604 document mồ côi thành `null`. Sau đó, theo xác nhận đã có backup, migration `online-store-backend/src/scripts/migrate-review-kinds.js` được chạy để phân loại review mẫu theo chữ ký `(name, comment)` khớp dữ liệu seeder; các legacy review không khớp được gán `customer_review`. Migration có dry-run mặc định và yêu cầu cờ xác nhận riêng khi áp dụng.
+- **Cách giải quyết:** thêm discriminator `kind: 'customer_review' | 'testimonial'` trong cùng collection `reviews`. Review khách chỉ được tạo qua luồng người dùng đã đăng nhập và gắn với user/product; admin không thể tạo review thay khách, nhưng có thể kiểm duyệt nội dung review hiện có. Admin có thể tạo và CRUD testimonial mẫu.
+- Thêm trang `/admin/reviews` với hai mục riêng cho review khách và testimonial mẫu; hỗ trợ tìm kiếm, lọc trạng thái, sửa, bật/tắt hiển thị, xóa mềm và khôi phục. API quản trị được bảo vệ bằng quyền admin và giao diện dùng quyền `manage:reviews`.
+- Storefront chỉ lấy testimonial đang bật, chưa xóa mềm. `Product.rating`, `Product.numReviews` và `Product.reviews` chỉ được tính từ customer review đang bật, chưa xóa mềm; testimonial không làm thay đổi điểm đánh giá sản phẩm.
+- Seeder testimonial được đổi sang upsert, không còn cần tạo User giả hoặc xóa toàn bộ reviews trước khi seed; các `_id` testimonial cũ được giữ lại.
+- Migration đã được áp dụng và kiểm tra lại: các review legacy được phân loại là testimonial với `user: null`; tại thời điểm kiểm tra chưa có customer review đang hoạt động được liên kết với User. Vì vậy rating/count sản phẩm được tính từ customer reviews là 0 cho tới khi có khách gửi review thật.
+- Frontend typecheck, test seeder, test tạo/liệt kê customer review, `node --check` backend và `git diff --check` đã đạt. Chưa kiểm thử CRUD trực tiếp trên trình duyệt với tài khoản admin: đường dẫn `/admin/reviews` chuyển về `/login` khi preview chưa có phiên đăng nhập admin.
+
 ## Phạm vi an toàn
 
 - Không ghi token, API key hoặc giá trị bí mật vào tài liệu này.

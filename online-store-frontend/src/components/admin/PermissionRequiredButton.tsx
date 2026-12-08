@@ -15,6 +15,7 @@ type Permission =
   | 'manage:customers'
   | 'manage:coupons'
   | 'manage:banners'
+  | 'manage:reviews'
   | 'manage:users'
   | 'manage:currency'
   | 'manage:translations';
@@ -63,6 +64,8 @@ export const PermissionRequiredButton: React.FC<PermissionRequiredButtonProps> =
         return can.manageCoupons;
       case 'manage:banners':
         return can.manageBanners;
+      case 'manage:reviews':
+        return can.manageReviews;
       case 'manage:users':
         return can.manageUsers;
       case 'manage:currency':

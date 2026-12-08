@@ -24,6 +24,7 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
     'manage:customers': can.manageCustomers,
     'manage:coupons': can.manageCoupons,
     'manage:banners': can.manageBanners,
+    'manage:reviews': can.manageReviews,
   };
 
   if (!permissionMap[permission]) {

@@ -1682,20 +1682,13 @@ const getTestimonials = asyncHandler(async (req, res) => {
       console.warn('Failed to load testimonial labels:', error.message);
     }
 
-    // Lấy reviews và populate user để kiểm tra role
-    const allReviews = await withTimeout(
-      Review.find({ isDeleted: false })
-        .populate('user', 'name role profileImage')
-        .sort({ rating: -1, createdAt: -1 })
-        .limit(limit * 5), // Lấy nhiều hơn để sau đó lọc bỏ admin
+    const filteredReviews = await withTimeout(
+      Review.find({ kind: 'testimonial', isActive: true, isDeleted: false })
+        .sort({ createdAt: -1 })
+        .limit(limit * 5)
+        .lean(),
       8000
     );
-
-    const filteredReviews = allReviews.filter((review) => {
-      const isCustomerReview = !review.user || review.user.role === 'user';
-      const isAboutReviewer = review.avatarAsset?.storageProvider === 'r2';
-      return isCustomerReview && isAboutReviewer && Boolean(review.avatar);
-    });
 
     // Chỉ tải cache nội dung đánh giá khi yêu cầu ngôn ngữ khác mặc định.
     let translationMap = {};
