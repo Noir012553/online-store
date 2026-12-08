@@ -5,6 +5,7 @@ const User = require('../models/User');
 const { callDeploymentRouter } = require('../services/deploymentRouterService');
 const { getDeploymentRouterConfigStatus, getStoredDeploymentRunnerToken, saveDeploymentRouterConfig } = require('../services/deploymentRouterConfigService');
 const sourceControlService = require('../services/deploymentSourceControlService');
+const stagingApprovalService = require('../services/deploymentStagingApprovalService');
 
 const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 const allowedModes = new Set(['tunnel', 'vercel-render']);
@@ -202,14 +203,31 @@ exports.deploySourceRevision = asyncHandler(async (req, res) => {
   }
   if (!await authenticateDeploymentAction(req, res)) return;
   try {
+    const attemptId = await stagingApprovalService.clearStagingRevision();
     const data = await sourceControlService.deployRevision({ ...body, user: req.user });
+    if (data.success && body.target === 'vercel-render') {
+      await stagingApprovalService.saveStagingDeployment({
+        revision: body,
+        deployments: data.deployments,
+        updatedBy: req.user._id,
+        attemptId,
+      });
+    }
     return res.status(data.success ? 202 : 207).json({ success: data.success, data });
   } catch (error) {
+    if (error.message === 'STAGING_DEPLOYMENT_INCOMPLETE') {
+      return res.status(502).json({ success: false, code: error.message });
+    }
+    if (error.message === 'STAGING_DEPLOYMENT_SUPERSEDED') {
+      return res.status(409).json({ success: false, code: error.message });
+    }
     return sourceControlError(res, error);
   }
 });
 
-const audit = async (req, action, outcome, { mode = null, jobId = null } = {}) => {
+const toAuditRevision = ({ provider, repositoryId, fullName, branch, sha }) => ({ provider, repositoryId, fullName, branch, sha });
+
+const audit = async (req, action, outcome, { mode = null, jobId = null, revision = null } = {}) => {
   if (process.env.DEPLOYMENT_CANDIDATE_READ_ONLY === 'true') return;
   await DeploymentAudit.create({
     action,
@@ -217,6 +235,7 @@ const audit = async (req, action, outcome, { mode = null, jobId = null } = {}) =
     actorName: String(req.user.name || req.user.username || req.user.email || req.user._id).slice(0, 160),
     mode,
     jobId,
+    revision,
     outcome,
   });
 };
@@ -228,6 +247,7 @@ const relay = async (req, res, action, path, options = {}, fields = {}) => {
     await audit(req, action, result.data?.status || (result.data?.passed === false ? 'failed' : result.status < 300 ? 'success' : 'rejected'), {
       mode: fields.mode || result.data?.mode || null,
       jobId: result.data?.id || fields.jobId || null,
+      revision: fields.revision || null,
     });
     return res.status(result.status).json(result.data);
   } catch (error) {
@@ -271,17 +291,57 @@ exports.preflight = asyncHandler(async (req, res) => {
   }, { mode: body.mode });
 });
 
+exports.verifyStagingRevision = asyncHandler(async (req, res) => {
+  noStore(res);
+  const body = req.body;
+  const allowedFields = ['provider', 'repositoryId', 'fullName', 'branch', 'sha', 'confirmed', 'password'];
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || Object.keys(body).some((key) => !allowedFields.includes(key))
+    || allowedFields.some((key) => typeof body[key] !== 'string' && key !== 'confirmed')
+    || body.confirmed !== true) {
+    return res.status(400).json({ success: false, code: 'STAGING_VERIFICATION_REQUIRED' });
+  }
+  if (!await authenticateDeploymentAction(req, res)) return;
+  try {
+    const data = await stagingApprovalService.createStagingApproval({
+      revision: body,
+      confirmed: body.confirmed,
+      userId: req.user._id,
+    });
+    await audit(req, 'staging-verification', 'approved', { mode: 'vercel-render', revision: toAuditRevision(body) });
+    return res.json({ success: true, data });
+  } catch (error) {
+    const knownErrors = ['INVALID_STAGING_REVISION', 'STAGING_VERIFICATION_REQUIRED', 'STAGING_DEPLOYMENT_NOT_CURRENT'];
+    const code = knownErrors.includes(error.message) ? error.message : 'STAGING_VERIFICATION_FAILED';
+    return res.status(knownErrors.includes(code) ? 400 : 500).json({ success: false, code });
+  }
+});
+
 exports.startCutover = asyncHandler(async (req, res) => {
   if (await switchingDisabled(req, res, 'cutover')) return;
   const body = req.body;
+  const allowedFields = ['confirmed', 'approvalId', 'provider', 'repositoryId', 'fullName', 'branch', 'sha'];
   if (!body || typeof body !== 'object' || Array.isArray(body)
-    || Object.keys(body).length !== 1 || body.confirmed !== true) {
+    || Object.keys(body).some((key) => !allowedFields.includes(key))
+    || allowedFields.some((key) => typeof body[key] !== 'string' && key !== 'confirmed')
+    || body.confirmed !== true) {
     noStore(res);
     return res.status(400).json({ success: false, code: 'CUTOVER_CONFIRMATION_REQUIRED' });
   }
+  try {
+    const consumed = await stagingApprovalService.consumeStagingApproval({ approvalId: body.approvalId, revision: toAuditRevision(body) });
+    if (!consumed) {
+      noStore(res);
+      await audit(req, 'cutover', 'staging-approval-rejected', { mode: 'vercel-render', revision: toAuditRevision(body) });
+      return res.status(409).json({ success: false, code: 'STAGING_APPROVAL_REQUIRED' });
+    }
+  } catch (error) {
+    noStore(res);
+    return res.status(400).json({ success: false, code: error.message === 'INVALID_STAGING_REVISION' ? error.message : 'STAGING_APPROVAL_REQUIRED' });
+  }
   return relay(req, res, 'cutover', '/__deployment/cutover', {
     method: 'POST', body: { mode: 'vercel-render', confirmed: true, actorId: String(req.user._id) },
-  }, { mode: 'vercel-render' });
+  }, { mode: 'vercel-render', revision: toAuditRevision(body) });
 });
 
 exports.rollback = asyncHandler(async (req, res) => {

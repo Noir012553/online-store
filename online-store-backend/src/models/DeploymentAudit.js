@@ -3,13 +3,20 @@ const mongoose = require('mongoose');
 const deploymentAuditSchema = new mongoose.Schema({
   action: {
     type: String,
-    enum: ['status', 'preflight', 'cutover', 'rollback'],
+    enum: ['status', 'preflight', 'staging-verification', 'cutover', 'rollback'],
     required: true,
   },
   actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   actorName: { type: String, required: true, maxlength: 160 },
   mode: { type: String, enum: ['tunnel', 'vercel-render'], default: null },
   jobId: { type: String, default: null, maxlength: 64 },
+  revision: {
+    provider: { type: String, enum: ['github', 'gitlab'], default: null },
+    repositoryId: { type: String, default: null, maxlength: 32 },
+    fullName: { type: String, default: null, maxlength: 256 },
+    branch: { type: String, default: null, maxlength: 256 },
+    sha: { type: String, default: null, maxlength: 64 },
+  },
   outcome: { type: String, required: true, maxlength: 40 },
 }, { timestamps: { createdAt: true, updatedAt: false } });
 

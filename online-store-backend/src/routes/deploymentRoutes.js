@@ -15,6 +15,7 @@ router.get('/source-control/:provider/repositories', deploymentController.getSou
 router.get('/source-control/:provider/repositories/:repositoryId/branches', deploymentController.getSourceBranches);
 router.get('/source-control/:provider/repositories/:repositoryId/commits', deploymentController.getSourceCommits);
 router.post('/source-control/deploy-preview', deploymentController.deploySourceRevision);
+router.post('/source-control/staging-verification', deploymentController.verifyStagingRevision);
 router.get('/config', deploymentController.getConfig);
 router.put('/config', deploymentController.updateConfig);
 router.get('/status', deploymentController.getStatus);
