@@ -169,6 +169,29 @@ test('refuses to deploy when the Render service is not configured for the stagin
   assert.equal(requests.some((request) => request.url.endsWith('/services/srv-production/deploys')), false);
 });
 
+test('refuses to deploy a non-staging branch to Render', async () => {
+  const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
+  runtimeConfiguration = { encryptedSecrets: { GITHUB_READ_TOKEN: encryptSecret('github-read-token-for-test-123456') } };
+  providerConfigurations = {
+    render: { provider: { _id: 'render-provider' }, configuration: { version: 1, values: { RENDER_SERVICE_ID: 'srv-staging', RENDER_STAGING_BRANCH: 'staging' }, encryptedSecrets: { RENDER_API_KEY: encryptSecret('render-api-key-for-test-123456') } } },
+  };
+  const sha = 'c'.repeat(40);
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url, options });
+    if (url === 'https://api.github.com/repositories/123') return jsonResponse({ id: 123, full_name: 'org/store', name: 'store', owner: { login: 'org' }, default_branch: 'main', private: true, html_url: 'https://github.com/org/store', clone_url: 'https://github.com/org/store.git' });
+    if (url.startsWith('https://api.github.com/repos/org/store/commits?')) return jsonResponse([{ sha, commit: { message: 'production change' } }], { link: '' });
+    if (url === 'https://api.render.com/v1/services/srv-staging') return jsonResponse({ repo: 'https://github.com/org/store.git', branch: 'staging' });
+    throw new Error(`Unexpected URL ${url}`);
+  };
+
+  await assert.rejects(
+    deployRevision({ provider: 'github', repositoryId: '123', fullName: 'org/store', branch: 'main', sha, target: 'render', user: { _id: 'admin-id' } }),
+    { errorCode: 'STAGING_DEPLOY_FAILED' },
+  );
+  assert.equal(requests.some((request) => request.url.endsWith('/services/srv-staging/deploys')), false);
+  assert.equal(deploymentAudits.length, 0);
+});
+
 test('rejects non-numeric GitLab repository IDs before calling the API', async () => {
   const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
   runtimeConfiguration = { encryptedSecrets: { GITLAB_READ_TOKEN: encryptSecret('gitlab-read-token-for-test-123456') } };

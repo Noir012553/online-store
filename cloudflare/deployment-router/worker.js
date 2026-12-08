@@ -37,6 +37,7 @@ const HOP_BY_HOP_HEADERS = new Set([
   "x-forwarded-proto",
 ]);
 const MODE_STORAGE_KEY = "mode";
+const TRANSITION_STORAGE_KEY = "transition";
 
 class ConfigurationError extends Error {}
 
@@ -365,6 +366,7 @@ export class DeploymentState {
         await this.state.storage.transaction(async (transaction) => {
           await transaction.put(`job:${id}`, job);
           await transaction.put(ACTIVE_JOB_STORAGE_KEY, id);
+          await transaction.put(TRANSITION_STORAGE_KEY, { jobId: id, sourceMode: mode, targetMode: job.target, startedAt: job.createdAt });
         });
         await this.recordEvent("cutover_queued", { actorId: job.actorId, jobId: id, mode: "vercel-render" });
         return json({ id, status: job.status, action: job.action, target: job.target, recovery: false, createdAt: job.createdAt, finishedAt: null }, 202);
@@ -393,9 +395,10 @@ export class DeploymentState {
           await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
         }
         const id = crypto.randomUUID();
-        const job = { id, status: "queued", action: "startTunnelApps", target: "tunnel", actorId: body.actorId || null, createdAt: Date.now() };
+        const job = { id, status: "queued", action: "startTunnelApps", sourceMode: mode, target: "tunnel", actorId: body.actorId || null, createdAt: Date.now() };
         await this.state.storage.put(`job:${id}`, job);
         await this.state.storage.put(ACTIVE_JOB_STORAGE_KEY, id);
+        await this.state.storage.put(TRANSITION_STORAGE_KEY, { jobId: id, sourceMode: mode, targetMode: job.target, startedAt: job.createdAt });
         await this.recordEvent("rollback_queued", { actorId: job.actorId, jobId: id, mode: "tunnel", renderStopped: true });
         return json({ id, status: job.status, action: job.action, target: job.target, recovery: false, createdAt: job.createdAt, finishedAt: null }, 202);
       });
@@ -461,39 +464,31 @@ export class DeploymentState {
         if (body.result !== expectedResult && body.result !== "failed") {
           return json({ error: "Runner result does not match the assigned action" }, 400);
         }
-        if (body.result === "failed") {
-          if (job.action === "stopTunnelApps") {
-            const recoveryJob = { ...job, status: "queued", action: "startTunnelApps", target: "tunnel", recovery: true, leaseExpiresAt: null };
-            await this.state.storage.put(`job:${job.id}`, recoveryJob);
-            await this.recordEvent("cutover_failed_recovery_queued", { actorId: job.actorId, jobId: job.id });
-            return json({ id: job.id, status: "queued", action: "startTunnelApps", recovery: true }, 202);
+        const recoveryAction = job.action === "stopTunnelApps" ? "startTunnelApps" : "stopTunnelApps";
+        const queueRecovery = async (eventType) => {
+          if (job.recovery) {
+            await this.state.storage.put(`job:${job.id}`, { ...job, status: "failed", finishedAt: Date.now() });
+            await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
+            await this.recordEvent("deployment_recovery_failed_manual_action_required", { actorId: job.actorId, jobId: job.id, action: job.action });
+            return json({ id: job.id, status: "failed", action: job.action, recovery: true }, 202);
           }
-          await this.state.storage.put(`job:${job.id}`, { ...job, status: "failed", finishedAt: Date.now() });
-          await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
-          await this.recordEvent("deployment_job_failed", { actorId: job.actorId, jobId: job.id, action: job.action });
-          return json({ id: job.id, status: "failed", action: job.action });
-        }
+          const recoveryJob = { ...job, status: "queued", action: recoveryAction, target: job.sourceMode, recovery: true, leaseExpiresAt: null };
+          await this.state.storage.put(`job:${job.id}`, recoveryJob);
+          await this.state.storage.put(TRANSITION_STORAGE_KEY, { jobId: job.id, sourceMode: job.sourceMode, targetMode: job.sourceMode, startedAt: job.createdAt });
+          await this.recordEvent(eventType, { actorId: job.actorId, jobId: job.id, recoveryAction });
+          return json({ id: job.id, status: "queued", action: recoveryAction, recovery: true }, 202);
+        };
+        if (body.result === "failed") return queueRecovery("deployment_recovery_queued");
         const mode = await this.state.storage.get(MODE_STORAGE_KEY);
-        const expectedMode = job.action === "stopTunnelApps" || job.recovery ? "tunnel" : "vercel-render";
-        const passed = mode === expectedMode && await preflight(job.target, this.config.origins, this.config.healthPaths, this.config.tunnelAccess);
-        if (!passed) {
-          if (job.action === "stopTunnelApps") {
-            const recoveryJob = { ...job, status: "queued", action: "startTunnelApps", target: "tunnel", recovery: true, leaseExpiresAt: null };
-            await this.state.storage.put(`job:${job.id}`, recoveryJob);
-            await this.recordEvent("target_preflight_failed_recovery_queued", { actorId: job.actorId, jobId: job.id });
-            return json({ id: job.id, status: "queued", action: "startTunnelApps", recovery: true }, 202);
-          }
-          await this.state.storage.put(`job:${job.id}`, { ...job, status: "failed", finishedAt: Date.now() });
-          await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
-          await this.recordEvent("rollback_health_check_failed", { actorId: job.actorId, jobId: job.id });
-          return json({ id: job.id, status: "failed", action: job.action });
-        }
+        const passed = mode === job.sourceMode && await preflight(job.target, this.config.origins, this.config.healthPaths, this.config.tunnelAccess);
+        if (!passed) return queueRecovery("deployment_preflight_recovery_queued");
         await this.state.storage.transaction(async (transaction) => {
           await transaction.put(MODE_STORAGE_KEY, job.target);
           await transaction.put(`job:${job.id}`, { ...job, status: "succeeded", finishedAt: Date.now() });
           await transaction.delete(ACTIVE_JOB_STORAGE_KEY);
+          await transaction.delete(TRANSITION_STORAGE_KEY);
         });
-        await this.recordEvent(job.action === "stopTunnelApps" ? "cutover_succeeded" : "rollback_succeeded", {
+        await this.recordEvent(job.target === "vercel-render" ? "cutover_succeeded" : "rollback_succeeded", {
           actorId: job.actorId, jobId: job.id, mode: job.target,
         });
         return json({ id: job.id, status: "succeeded", action: job.action });
@@ -513,8 +508,10 @@ export class DeploymentState {
         const runnerOnline = Boolean(heartbeat && Date.now() - heartbeat.lastHeartbeatAt <= RUNNER_HEARTBEAT_MAX_AGE_MS);
         const activeId = await this.state.storage.get(ACTIVE_JOB_STORAGE_KEY);
         const activeJob = activeId ? await this.state.storage.get(`job:${activeId}`) : null;
+        const transition = await this.state.storage.get(TRANSITION_STORAGE_KEY);
         return json({
           mode,
+          transition,
           runnerOnline,
           lastRunnerHeartbeatAt: heartbeat?.lastHeartbeatAt || null,
           activeJob: activeJob && ["queued", "processing"].includes(activeJob.status)
@@ -633,7 +630,13 @@ export default {
     try {
       const modeResponse = await requestState(config.stateBinding, "/status", "GET");
       if (!modeResponse.ok) return modeResponse;
-      const { mode } = await modeResponse.json();
+      const { mode, transition } = await modeResponse.json();
+      if (transition) {
+        return new Response(JSON.stringify({ error: "Deployment transition in progress" }), {
+          status: 503,
+          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "retry-after": "5" },
+        });
+      }
       const selected = modeOrigins(mode, config.origins);
       if (!selected) return json({ error: "Deployment mode is not configured" }, 503);
       if (mode === "tunnel" && !config.tunnelAccess) {
