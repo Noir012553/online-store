@@ -839,7 +839,7 @@ function DeploymentAdminPage() {
         {sourceError && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{sourceError}</p>}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('source_search')}
+          <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('source_control_search')}
             <input type="search" value={repositorySearch} onChange={(event) => setRepositorySearch(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
           </label>
           <p className="text-sm text-slate-600">{tr('source_control_status')}: GitHub {sourceStatus?.githubConfigured ? tr('source_control_configured') : tr('source_control_not_configured')} · GitLab {sourceStatus?.gitlabConfigured ? tr('source_control_configured') : tr('source_control_not_configured')}</p>
