@@ -145,6 +145,7 @@ const getDeploymentErrorMessage = (error: unknown, fallback: string, t: (key: st
   if (code === 'SOURCE_CONTROL_API_UNAVAILABLE' || code === 'SOURCE_CONTROL_API_FAILED' || code === 'VERCEL_API_UNAVAILABLE' || code === 'RENDER_API_UNAVAILABLE') return t('deployment_source_api_error', 'admin-deployment');
   if (code === 'VERCEL_SOURCE_REPOSITORY_MISMATCH') return t('deployment_source_vercel_mismatch', 'admin-deployment');
   if (code === 'RENDER_SOURCE_REPOSITORY_MISMATCH' || code === 'RENDER_STAGING_SERVICE_MISMATCH') return t('deployment_source_render_mismatch', 'admin-deployment');
+  if (error instanceof Error && error.message === 'network_error_title') return t('error_network_title', 'common');
   if (error instanceof Error && error.message === 'INVALID_RUNNER_TOKEN_RESPONSE') return t('deployment_error_invalid_runner_response', 'admin-deployment');
   return error instanceof Error && !['http_error', 'api_error'].includes(error.message) ? error.message : fallback;
 };
