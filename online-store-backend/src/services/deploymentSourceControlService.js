@@ -310,7 +310,7 @@ const deployRevision = async ({ provider, repositoryId, fullName, branch, sha, t
   const token = await getToken(provider, user._id);
   const repository = { ...await getRepository(provider, repositoryId, token), provider };
   if (repository.fullName !== fullName) throw createServiceError(409, 'SOURCE_REPOSITORY_CHANGED');
-  const commits = await getCommits(provider, repositoryId, branch);
+  const commits = await getCommits(provider, repositoryId, branch, user._id);
   if (!commits.some((commit) => commit.sha.toLowerCase() === sha.toLowerCase())) throw createServiceError(409, 'SOURCE_COMMIT_NOT_ON_BRANCH');
 
   const targets = target === 'vercel-render' ? ['vercel', 'render'] : [target];

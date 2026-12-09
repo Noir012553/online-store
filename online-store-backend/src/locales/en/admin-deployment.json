@@ -182,7 +182,7 @@
   "deployment_source_control_title": "Choose source code and deploy staging",
   "deployment_source_control_description": "Browse repositories, branches, and commits from GitHub/GitLab. Staging deployment does not change production traffic; cutover remains a separate action.",
   "deployment_source_control_connections": "Source-control accounts",
-  "deployment_source_control_oauth_help": "Sign in and authorize on GitHub/GitLab. You can open this page from any device; tokens are encrypted on the backend and stored per admin account.",
+  "deployment_source_control_oauth_help": "Sign in and authorize on GitHub/GitLab from any device. Tokens are encrypted per admin on the backend. GitHub uses the repo scope for private repositories; that scope may include write permissions even though this feature only calls read APIs.",
   "deployment_source_control_connect": "Connect",
   "deployment_source_control_reconnect": "Reconnect",
   "deployment_source_control_connected": "Source-control account connected.",

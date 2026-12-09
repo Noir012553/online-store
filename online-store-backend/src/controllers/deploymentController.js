@@ -149,6 +149,7 @@ exports.startSourceControlOAuth = asyncHandler(async (req, res) => {
     const authorizationUrl = await sourceOAuthService.createAuthorizationUrl({
       provider: req.params.provider,
       userId: req.user._id,
+      authVersion: req.user.authVersion || '0',
       returnOrigin: req.get('origin'),
       allowedOrigins: await getAllowedBrowserOrigins(),
     });
@@ -174,8 +175,8 @@ exports.completeSourceControlOAuth = asyncHandler(async (req, res) => {
   }
 
   try {
-    const user = await User.findById(oauthState.userId);
-    if (!user || user.isDeleted || user.role !== 'super-admin') {
+    const user = await User.findById(oauthState.userId).select('+authVersion');
+    if (!user || user.isDeleted || user.role !== 'super-admin' || (user.authVersion || '0') !== oauthState.authVersion) {
       return res.redirect(303, `${returnUrl.toString()}?sourceControl=unauthorized`);
     }
     const tokens = await sourceOAuthService.exchangeAuthorizationCode({

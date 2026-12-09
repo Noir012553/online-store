@@ -174,9 +174,10 @@ Ngoài ra, cutover hiện dừng `LaptopStoreBackend` và `LaptopStoreFrontend` 
 
 ## Cách xử lý trên giao diện
 
-Giao diện hiện thể hiện luồng staging → production theo ba bước:
+Giao diện hiện thể hiện luồng staging → production theo các bước:
 
-1. **Deploy staging:** chọn cùng repository, branch và commit SHA; chọn cả Vercel Preview lẫn Render staging. Deploy một dịch vụ hoặc một phần thất bại không đủ điều kiện cutover.
+0. **Kết nối source control:** Super Admin bấm kết nối GitHub hoặc GitLab, đăng nhập/ủy quyền ở provider rồi được redirect về cửa hàng. OAuth client và callback URL được cấu hình một lần ở backend; không cần cài ứng dụng hoặc lưu token trên máy admin. Callback dùng state dùng một lần và PKCE; access/refresh token được mã hóa, gắn với tài khoản admin. GitHub OAuth App dùng scope `repo` để đọc private repository nhưng scope này rộng hơn read-only; GitLab dùng `read_api read_repository`. Đăng ký callback theo route `/api/admin/deployment/source-control/{provider}/callback` trên backend production/staging tương ứng. Nếu chưa cấu hình client ID/secret/callback URL, thao tác kết nối sẽ báo chưa cấu hình.
+1. **Deploy staging:** sau khi OAuth hoàn tất, backend tải repository/branch/commit của tài khoản đang đăng nhập. Chọn cùng repository, branch và commit SHA; chọn cả Vercel Preview lẫn Render staging. Deploy một dịch vụ hoặc một phần thất bại không đủ điều kiện cutover.
 2. **Xác minh staging:** mở thông tin deployment của Vercel và Render, xác nhận cả hai đang chạy đúng SHA đã chọn, rồi thực hiện smoke test staging. Sau đó đánh dấu xác nhận trên giao diện.
 3. **Preflight và cutover:** chạy lại preflight Vercel + Render cho revision vừa xác minh. Nút cutover chỉ mở khi các bước staging trên cùng revision đã đạt, mode hiện tại là `tunnel`, switch được bật, runner online và không có job đang chạy. Cutover vẫn là thao tác production riêng, có bước xác nhận; deploy staging không tự chuyển traffic.
 

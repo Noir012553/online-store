@@ -55,21 +55,29 @@ const normalizeReturnOrigin = (origin, allowedOrigins) => {
   return parsed.origin;
 };
 
-const createAuthorizationUrl = async ({ provider, userId, returnOrigin, allowedOrigins }) => {
+const createAuthorizationUrl = async ({ provider, userId, authVersion, returnOrigin, allowedOrigins }) => {
   const config = getProviderConfig(provider);
-  if (!/^[a-f\d]{24}$/i.test(String(userId))) throw createOAuthError(401, 'SOURCE_CONTROL_OAUTH_ADMIN_REQUIRED');
+  if (!/^[a-f\d]{24}$/i.test(String(userId)) || typeof authVersion !== 'string') {
+    throw createOAuthError(401, 'SOURCE_CONTROL_OAUTH_ADMIN_REQUIRED');
+  }
   const origin = normalizeReturnOrigin(returnOrigin, allowedOrigins);
   const state = crypto.randomBytes(32).toString('base64url');
   const codeVerifier = crypto.randomBytes(48).toString('base64url');
   const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
-  await DeploymentSourceOAuthState.create({
-    stateHash: sha256(state),
-    provider,
-    userId,
-    returnOrigin: origin,
-    encryptedCodeVerifier: encryptSecret(codeVerifier),
-    expiresAt: new Date(Date.now() + STATE_TTL_MS),
-  });
+  try {
+    await DeploymentSourceOAuthState.create({
+      stateHash: sha256(state),
+      provider,
+      userId,
+      authVersion,
+      returnOrigin: origin,
+      encryptedCodeVerifier: encryptSecret(codeVerifier),
+      expiresAt: new Date(Date.now() + STATE_TTL_MS),
+    });
+  } catch (error) {
+    if (error.message === 'PROVIDER_CONFIG_STORE_UNAVAILABLE') throw createOAuthError(503, error.message);
+    throw error;
+  }
 
   const authorizationUrl = new URL(config.authorizeUrl);
   authorizationUrl.search = new URLSearchParams({
@@ -92,11 +100,17 @@ const consumeOAuthState = async ({ provider, state }) => {
     expiresAt: { $gt: new Date() },
   }).lean();
   if (!saved) throw createOAuthError(400, 'INVALID_SOURCE_CONTROL_OAUTH_STATE');
-  return {
-    userId: saved.userId,
-    returnOrigin: saved.returnOrigin,
-    codeVerifier: decryptSecret(saved.encryptedCodeVerifier),
-  };
+  try {
+    return {
+      userId: saved.userId,
+      authVersion: saved.authVersion,
+      returnOrigin: saved.returnOrigin,
+      codeVerifier: decryptSecret(saved.encryptedCodeVerifier),
+    };
+  } catch (error) {
+    if (error.message === 'PROVIDER_CONFIG_STORE_UNAVAILABLE') throw createOAuthError(503, error.message);
+    throw createOAuthError(503, 'PROVIDER_CONFIG_STORE_UNAVAILABLE');
+  }
 };
 
 const exchangeAuthorizationCode = async ({ provider, code, codeVerifier }) => {

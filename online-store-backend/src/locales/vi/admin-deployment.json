@@ -182,7 +182,7 @@
   "deployment_source_control_title": "Chọn mã nguồn và deploy staging",
   "deployment_source_control_description": "Xem repository, branch và commit từ GitHub/GitLab. Deploy staging không thay đổi traffic production; cutover vẫn là thao tác riêng.",
   "deployment_source_control_connections": "Kết nối tài khoản mã nguồn",
-  "deployment_source_control_oauth_help": "Đăng nhập và cấp quyền trên GitHub/GitLab. Bạn có thể mở trang này từ bất kỳ máy nào; token được lưu mã hóa theo tài khoản admin ở backend.",
+  "deployment_source_control_oauth_help": "Đăng nhập và cấp quyền trên GitHub/GitLab; có thể mở trang từ mọi máy. Backend mã hóa token theo admin. GitHub dùng scope repo để đọc private repo; scope này có thể bao gồm quyền ghi dù ứng dụng chỉ gọi API đọc.",
   "deployment_source_control_connect": "Kết nối",
   "deployment_source_control_reconnect": "Kết nối lại",
   "deployment_source_control_connected": "Đã kết nối source control.",
