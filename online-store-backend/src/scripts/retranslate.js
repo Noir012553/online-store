@@ -17,6 +17,7 @@ const {
 } = require('../utils/retranslateProgress');
 const { getMillisecondsUntilNextUtcMidnight } = require('../utils/utcSchedule');
 const { parseProductId } = require('../utils/retranslateProductFilter');
+const { parseRetranslateLanguages } = require('../utils/retranslateLanguageFilter');
 
 const execFileAsync = promisify(execFile);
 
@@ -55,6 +56,7 @@ async function main() {
     const options = {
       filter: {},
       lang: null,
+      languages: null,
       limit: 0,
       dryRun: args.includes('--dry-run'),
       validate: !args.includes('--no-validate'),
@@ -77,8 +79,18 @@ async function main() {
 
     // Parse language
     const langArg = args.find(arg => arg.startsWith('--lang='));
+    const langsArg = args.find(arg => arg.startsWith('--langs='));
+    if (langArg && langsArg) {
+      throw new Error('--lang and --langs cannot be used together');
+    }
     if (langArg) {
-      options.lang = langArg.split('=')[1];
+      options.lang = langArg.split('=').slice(1).join('=');
+    }
+    if (langsArg) {
+      options.languages = parseRetranslateLanguages(langsArg.split('=').slice(1).join('='));
+      if (!options.filter.entityId) {
+        throw new Error('--langs can only be used with --product-id');
+      }
     }
 
     // Parse limit
@@ -104,14 +116,17 @@ async function main() {
     if (resetProgress && options.retryUnresolved) {
       throw new Error('--reset-progress cannot be combined with --retry-unresolved');
     }
-    if (resetProgress && options.lang) {
-      throw new Error('--reset-progress cannot be combined with --lang because checkpoint progress is shared across languages');
+    if (resetProgress && (options.lang || options.languages)) {
+      throw new Error('--reset-progress cannot be combined with --lang or --langs because checkpoint progress is shared across languages');
     }
     if (options.retryUnresolved && options.lang && !options.filter.entityId) {
       throw new Error('--retry-unresolved can only be combined with --lang when --product-id is also set');
     }
-    if (options.retryUnresolved && options.filter.entityId && !options.lang) {
-      throw new Error('--retry-unresolved with --product-id requires --lang');
+    if (options.retryUnresolved && options.filter.entityId && !options.lang && !options.languages) {
+      throw new Error('--retry-unresolved with --product-id requires --lang or --langs');
+    }
+    if (options.retryUnresolved && options.languages && !options.filter.entityId) {
+      throw new Error('--retry-unresolved with --langs requires --product-id');
     }
     if (options.retryUnresolved && options.limit > 0 && !options.filter.entityId) {
       throw new Error('--retry-unresolved can only be combined with --limit when --product-id is also set');
@@ -151,10 +166,14 @@ async function main() {
         + `(${options.checkpoint.durableCompletedCount} stored in MongoDB).`,
       );
       if (options.retryUnresolved) {
-        const retryCount = await clearUnfixedCheckpointEntries(options.checkpoint, {
-          lang: options.lang,
-          filter: options.filter,
-        });
+        const languagesToRetry = options.languages || [options.lang];
+        let retryCount = 0;
+        for (const lang of languagesToRetry) {
+          retryCount += await clearUnfixedCheckpointEntries(options.checkpoint, {
+            lang,
+            filter: options.filter,
+          });
+        }
         console.log(`Cleared ${retryCount} unresolved completed item(s) for an explicit retry.`);
       }
     }
@@ -162,7 +181,19 @@ async function main() {
     console.log(`${CLI_SYMBOLS.success} Connected to MongoDB\n`);
 
     // Run retranslation
-    const result = await retranslateSeeder.retranslate(options);
+    const languagesToRun = options.languages || [options.lang];
+    const results = [];
+    for (const lang of languagesToRun) {
+      results.push(await retranslateSeeder.retranslate({ ...options, lang }));
+    }
+    const result = {
+      success: results.every(({ success }) => success),
+      dryRun: options.dryRun,
+      stats: {
+        quotaExceededCount: results.reduce((total, { stats }) => total + stats.quotaExceededCount, 0),
+        remainingCount: results.reduce((total, { stats }) => total + stats.remainingCount, 0),
+      },
+    };
 
     if (result.success) {
       console.log(`\n${CLI_SYMBOLS.success} Retranslation completed successfully!`);

@@ -17,7 +17,7 @@ Chuyển provider sang Cloudflare AI không tự đảm bảo bản dịch đạ
 
 ### 2. Dịch lại qua provider
 
-1. Chạy dry-run cho đúng `productId` và locale; kiểm tra số job, selector, candidate fields và checkpoint trước khi chạy thật. `--limit=1` giới hạn job, không bảo đảm một lần gọi provider.
+1. Chạy dry-run cho đúng `productId` và locale; kiểm tra số job, selector, candidate fields và checkpoint trước khi chạy thật. Với một sản phẩm cần nhiều locale, dùng `npm run retranslate -- --product-id=<productId> --langs=pt,fr --dry-run`; `--langs` chỉ dùng cùng `--product-id`, nhận locale active, không nhận locale lặp và không kết hợp với `--lang`. Locale được chạy tuần tự. `--limit` áp dụng riêng cho từng locale; `--limit=1` giới hạn một job mỗi locale, không bảo đảm một lần gọi provider. Dry-run vẫn kết nối MongoDB và lấy distributed run lock.
 2. Chạy tuần tự với concurrency thấp. Tôn trọng quota/rate limit; khi gặp 429 thì dừng theo chính sách retry/backoff, không tăng concurrency hoặc lặp vô hạn.
 3. Đối chiếu candidate với source trước commit: giữ nguyên model/SKU, brand, thông số, số lần xuất hiện của token kỹ thuật, giá trị số, đơn vị và ý nghĩa. Không đoán nội dung nguồn thiếu/sai.
 4. Chỉ commit locale khi mọi required field đạt validator, không có lỗi blocking, field manual được bảo vệ và source hash vẫn khớp ngay trước ghi. Provider `success` không đồng nghĩa quality approval.

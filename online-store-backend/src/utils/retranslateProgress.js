@@ -298,6 +298,8 @@ const clearProductFieldCheckpoint = async (checkpoint, productId, targetLang) =>
 const clearUnfixedCheckpointEntries = async (checkpoint, { lang = null, filter = {} } = {}) => {
   if (!checkpoint) return 0;
   const productId = filter.entityId ? String(filter.entityId) : null;
+  const languages = lang ? new Set(Array.isArray(lang) ? lang : [lang]) : null;
+  const matchesLanguage = key => !languages || [...languages].some(targetLang => key.startsWith(`catalog:${targetLang}:`));
   const matchesProduct = key => {
     if (!productId) return true;
     const [type, , keyProductId] = key.split(':');
@@ -307,7 +309,7 @@ const clearUnfixedCheckpointEntries = async (checkpoint, { lang = null, filter =
     .filter(([key, result]) => (
       !key.startsWith('product-field:')
       && !result.fixed
-      && (!lang || key.startsWith(`catalog:${lang}:`))
+      && matchesLanguage(key)
       && matchesProduct(key)
       && (productId || !filter.validationErrors || (result.validationErrors || []).includes(filter.validationErrors))
     ))
@@ -322,7 +324,7 @@ const clearUnfixedCheckpointEntries = async (checkpoint, { lang = null, filter =
   const fieldKeys = [...checkpoint.completed]
     .filter(([key, result]) => {
       if (!key.startsWith('product-field:')
-        || (lang && !key.startsWith(`product-field:${lang}:`))
+        || (languages && ![...languages].some(targetLang => key.startsWith(`product-field:${targetLang}:`)))
         || !matchesProduct(key)) {
         return false;
       }
