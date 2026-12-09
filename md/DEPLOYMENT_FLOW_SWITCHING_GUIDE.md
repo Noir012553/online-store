@@ -14,7 +14,7 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 
 - Frontend Next.js nằm trong `online-store-frontend`.
 - `online-store-frontend/next.config.ts` rewrite `/api/*` tới `NEXT_PUBLIC_API_BASE_URL`.
-- Giá trị mặc định tại `online-store-frontend/src/config.ts` là `https://backend.manln.online`.
+- Browser frontend mặc định suy API host thành `backend.<hostname storefront>` (bỏ `www`); `NEXT_PUBLIC_API_BASE_URL` là override tùy chọn. SSR và `next.config.ts` suy API host từ `NEXT_PUBLIC_SITE_URL` lúc build nếu override chưa đặt.
 - Một Cloudflare Tunnel tên `online-store` hiện có hai route ứng dụng: `manln.online` → `http://127.0.0.1:3000` (frontend) và `backend.manln.online` → `http://127.0.0.1:5000` (backend); DNS `cdn.manln.online` dùng R2. Không thay đổi DNS, Tunnel ingress, hostname hoặc port trong quá trình chuẩn bị các nền tảng khác.
 - Provider Catalog có metadata cho Vercel, Render và Cloudflare Tunnel nhưng chưa tự deploy ứng dụng hay quản lý routing.
 - Cloudflare Worker production `online-store.noir012553.workers.dev` đã được gắn routes `manln.online/*` và `backend.manln.online/*` trong zone `manln.online`. Tunnel origins vẫn phải là hostname riêng `tunnel-frontend.manln.online` và `tunnel-backend.manln.online`; không dùng public hostname làm origin vì có thể tạo vòng lặp.
@@ -41,14 +41,14 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 
 ## Quy ước cấu hình khi thay domain
 
-Phần này ghi nhận hướng triển khai cần thống nhất trước khi sửa code; tài liệu không có nghĩa là các biến hiện đã được gom hoặc thay đổi.
+Các quy tắc cấu hình hiện hành sau khi tách riêng storefront và API/backend:
 
-- Không hard-code hostname thay đổi giữa local, staging và production. Các endpoint/runtime host cần được cấu hình theo môi trường deploy, gồm `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL`, `FRONTEND_URL`, `BACKEND_URL`, `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` ở đúng ứng dụng/Worker sử dụng chúng. Chỉ đưa giá trị cần cho client vào biến `NEXT_PUBLIC_*`; không đưa secret vào frontend hoặc biến có tiền tố này.
+- Không hard-code hostname thay đổi giữa local, staging và production. Browser frontend suy API host từ hostname storefront; `NEXT_PUBLIC_API_BASE_URL` chỉ cần đặt khi preview/staging hoặc backend ở domain khác. `NEXT_PUBLIC_SITE_URL` cung cấp storefront origin cho SEO và suy API origin SSR/rewrites lúc build; `FRONTEND_URL`, `BACKEND_URL`, `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` vẫn cấu hình riêng ở đúng ứng dụng/Worker. Chỉ đưa giá trị cần cho client vào biến `NEXT_PUBLIC_*`; không đưa secret vào frontend hoặc biến có tiền tố này.
 - Callback OAuth là cấu hình backend riêng: `GITHUB_OAUTH_CALLBACK_URL` và `GITLAB_OAUTH_CALLBACK_URL`. Khi domain API callback thay đổi, cập nhật URL tương ứng trong OAuth App/Application và env backend. Client ID/secret không tự cần đổi chỉ vì mua domain mới; secret chỉ lưu trong secret store/env backend.
-- Domain canonical của cửa hàng (`branding.siteUrl`) hiện là thiết lập nghiệp vụ trong `/admin/settings`, không phải Tunnel origin. Giữ một nguồn cấu hình có chủ đích: cập nhật domain canonical qua trang admin; không tạo thêm env trùng giá trị này, ngoại trừ fallback đã được mô tả ở trên.
+- Domain canonical của cửa hàng (`branding.siteUrl`) là thiết lập runtime trong `/admin/settings`, không phải Tunnel origin. Browser frontend suy API host theo quy tắc `backend.<hostname storefront>`; SSR/rewrites dùng `NEXT_PUBLIC_SITE_URL` tại build time. Có thể đặt `NEXT_PUBLIC_API_BASE_URL` hoặc `BACKEND_URL` làm cấu hình riêng khi origin backend không theo quy tắc đó.
 - Hostname do Vercel, Render, Cloudflare/Tunnel hoặc nhà cung cấp khác cấp phải lấy từ dashboard của đúng dịch vụ; không đoán URL. Người có quyền quản trị domain/nhà cung cấp cần đăng nhập dashboard để thêm custom domain, DNS, route và TLS, hoặc cấp thông tin endpoint cần thiết. Chỉ tạo API token khi luồng tự động thật sự cần gọi API nhà cung cấp; token cần giới hạn quyền tối thiểu và lưu phía server, không gửi mật khẩu/secret qua chat hoặc ghi vào Markdown.
 - Mua domain mới tự nó không đòi hỏi API key mới. Nếu API token bị giới hạn theo zone/tài nguyên, người quản trị nhà cung cấp cần xác nhận quyền trên zone mới và điều chỉnh hoặc cấp token phù hợp. Nếu backend/Frontend giữ nguyên domain, OAuth callback và các URL tích hợp không đổi.
-- Checklist đổi domain: xác nhận domain mới và DNS/HTTPS; cập nhật custom domain/routing ở dashboard hosting/CDN/Tunnel; cập nhật env endpoint của từng môi trường; cập nhật `branding.siteUrl`; rà soát OAuth redirect URI, CORS/cookie origin, webhook và callback thanh toán; deploy/restart dịch vụ cần thiết rồi kiểm tra đăng nhập, API, ảnh, SEO URL và webhook. Lưu cấu hình deployment trong ứng dụng không tự sửa DNS hoặc cấu hình ở dashboard nhà cung cấp.
+- Checklist đổi domain: xác nhận domain mới và DNS/HTTPS; cập nhật custom domain/routing ở dashboard hosting/CDN/Tunnel; đặt `FRONTEND_URL`, `BACKEND_URL` và `NEXT_PUBLIC_SITE_URL` theo môi trường; chỉ đặt `NEXT_PUBLIC_API_BASE_URL` nếu backend không nằm tại `backend.<hostname storefront>`; cập nhật `branding.siteUrl`; cập nhật Worker public host bindings/routes nếu hostname public đổi; rà soát OAuth redirect URI, CORS/cookie origin, webhook và callback thanh toán; deploy/restart dịch vụ cần thiết rồi kiểm tra đăng nhập, API, ảnh, SEO URL và webhook. `/admin/deployment` chỉ điều phối traffic giữa upstream đã cấu hình, không tự sửa DNS, Worker bindings/routes hay cấu hình dashboard nhà cung cấp.
 
 ## Mô hình đích
 
@@ -58,7 +58,7 @@ Phần này ghi nhận hướng triển khai cần thống nhất trước khi s
 | Vercel + Render | Dự án Vercel, Root Directory `online-store-frontend` | Dịch vụ Render | Giữ hostname công khai; lớp điều phối chuyển traffic sang frontend Vercel |
 | Netlify + Railway | Site Netlify, thư mục publish/build theo cấu hình Next.js đã kiểm chứng | Dịch vụ Railway | Giữ hostname công khai; lớp điều phối chuyển traffic sang frontend Netlify |
 
-Trong chế độ Vercel + Render, Vercel cần được build với `NEXT_PUBLIC_API_BASE_URL` trỏ tới URL backend Render phù hợp. Vercel rewrite `/api/*` tới backend đó. Không dùng URL Render giả định; lấy URL thực tế từ dịch vụ Render đã tạo.
+Trong chế độ Vercel + Render, nếu frontend public hostname không theo `backend.<hostname storefront>` (ví dụ backend dùng hostname mặc định Render), Vercel cần được build với `NEXT_PUBLIC_API_BASE_URL` trỏ tới URL backend Render thực tế. Nếu đã gắn custom backend dưới `backend.<hostname storefront>`, có thể bỏ override. Vercel rewrite `/api/*` tới backend tương ứng.
 
 Trong chế độ Netlify + Railway, cấu hình `NEXT_PUBLIC_API_BASE_URL` của frontend tới URL Railway staging/production tương ứng. Trước khi xem đây là phương án deploy được, xác nhận Netlify build adapter/runtime hỗ trợ các tính năng Next.js đang dùng và proxy/rewrite `/api/*` hoạt động đúng; không giả định hai nền tảng xử lý Next.js giống Vercel.
 
@@ -126,7 +126,7 @@ Worker đặt trước hostname production và Durable Object state/queue đã �
 - **`tunnel`**: chuyển website tới frontend hiện tại; API và các dịch vụ liên quan tiếp tục dùng backend/Tunnel hiện tại.
 - **`vercel-render`**: chuyển website tới frontend Vercel; API `/api/*` của frontend Vercel được rewrite tới backend Render.
 
-Worker mặc định nhận hostname website `manln.online` và API `backend.manln.online`; có thể cấu hình `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` trong Wrangler cho môi trường khác. Hai hostname phải khác nhau và không được dùng làm upstream origin để tránh vòng lặp. Worker chuyển cả hostname website và API theo một mode duy nhất, khóa job đồng thời, ghi sự kiện Durable Object, kiểm tra health trước/sau và chỉ đổi mode sau khi thao tác service hoàn tất. Khi stop thất bại hoặc health check candidate thất bại, Worker xếp job `startTunnelApps` để phục hồi. Nếu runner offline, cần xử lý thủ công trên Windows; không coi recovery tự động là bảo đảm khi runner/control plane mất kết nối. `netlify-railway` chưa được Worker hỗ trợ. Cấu hình hostname linh hoạt không tự thêm mode VPS hoặc runner Linux.
+Worker yêu cầu hostname website và API được cấu hình riêng bằng `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST`; không có hostname public mặc định trong code. Hai hostname phải khác nhau, khớp DNS/Worker routes và không được dùng làm upstream origin để tránh vòng lặp. Worker chuyển traffic của cả hai hostname theo một mode duy nhất; `/admin/deployment` chỉ đổi upstream mode và không thay các hostname public. Worker khóa job đồng thời, ghi sự kiện Durable Object, kiểm tra health trước/sau và chỉ đổi mode sau khi thao tác service hoàn tất. Khi stop thất bại hoặc health check candidate thất bại, Worker xếp job `startTunnelApps` để phục hồi. Nếu runner offline, cần xử lý thủ công trên Windows; không coi recovery tự động là bảo đảm khi runner/control plane mất kết nối. `netlify-railway` chưa được Worker hỗ trợ. Cấu hình hostname linh hoạt không tự thêm mode VPS hoặc runner Linux.
 
 ### Nút dừng dịch vụ Tunnel
 

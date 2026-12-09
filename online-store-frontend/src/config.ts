@@ -3,31 +3,29 @@
  * Tập trung cấu hình runtime cho URL backend.
  */
 
-/**
- * Trình duyệt production suy ra backend từ hostname cửa hàng; SSR và preview dùng URL này làm dự phòng.
- */
-export const PRODUCTION_BACKEND_URL = 'https://backend.manln.online';
+const getConfiguredBackendOrigin = (): string => (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
+
+const backendOriginFromStorefront = (hostname: string): string =>
+  `https://backend.${hostname.replace(/^www\./i, '')}`;
 
 export const getBackendOrigin = (): string => {
-  if (typeof window === 'undefined') {
-    return (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || PRODUCTION_BACKEND_URL).replace(/\/+$/, '');
+  const configuredOrigin = getConfiguredBackendOrigin();
+  if (configuredOrigin) return configuredOrigin;
+
+  if (typeof window !== 'undefined') {
+    const { hostname } = window.location;
+    if (['localhost', '127.0.0.1'].includes(hostname)) return 'http://localhost:5000';
+    return backendOriginFromStorefront(hostname);
   }
 
-  const { hostname, protocol } = window.location;
-  if (hostname === 'localhost' || hostname === '127.0.0.1') return 'http://localhost:5000';
-
-  const isPreviewHost = hostname.endsWith('.vercel.app')
-    || hostname.endsWith('.builderio.xyz')
-    || hostname.endsWith('.builderio.dev');
-  if (isPreviewHost) {
-    return (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || PRODUCTION_BACKEND_URL).replace(/\/+$/, '');
+  const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!storefrontUrl) return '';
+  try {
+    const storefront = new URL(storefrontUrl);
+    return backendOriginFromStorefront(storefront.hostname);
+  } catch {
+    return '';
   }
-  if (process.env.NODE_ENV !== 'production') {
-    return process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') || '';
-  }
-
-  const storefrontHostname = hostname.replace(/^www\./i, '');
-  return `${protocol}//backend.${storefrontHostname}`;
 };
 
 export const BACKEND_URL = getBackendOrigin();
