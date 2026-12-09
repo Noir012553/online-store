@@ -34,6 +34,7 @@ test.beforeEach(() => {
     FRONTEND_URL: process.env.FRONTEND_URL,
     BACKEND_URL: process.env.BACKEND_URL,
     NODE_ENV: process.env.NODE_ENV,
+    PORT: process.env.PORT,
   };
   originalReadyState = mongoose.connection.readyState;
   mongoose.connection.readyState = 1;
@@ -57,25 +58,38 @@ test.afterEach(() => {
   }
 });
 
-test('configured storefront origin replaces the frontend fallback while backend origin stays independent', async () => {
+test('configured storefront origin replaces the frontend fallback and determines the backend origin', async () => {
   await loadStorefrontOrigin({ force: true });
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
   assert.ok(origins.includes('https://www.new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
+  assert.equal(await getBackendOrigin(), 'https://backend.new-store.example.test');
+});
+
+test('backend origin follows storefront changes even when BACKEND_URL is configured', async () => {
+  setStorefrontOrigin('https://www.changed-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://backend.changed-store.example.test');
+  setStorefrontOrigin('https://another-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://backend.another-store.example.test');
+});
+
+test('backend origin uses configured or local fallback when the storefront is local', async () => {
+  process.env.NODE_ENV = 'development';
+  setStorefrontOrigin('http://localhost:3000');
   assert.equal(await getBackendOrigin(), 'https://api.example.test');
-});
-
-test('backend origin stays independent from storefront when BACKEND_URL is configured', async () => {
-  settings.branding.siteUrl = 'https://changed-store.example.test';
-  process.env.BACKEND_URL = 'https://api.changed.example.test';
-  assert.equal(await getBackendOrigin(), 'https://api.changed.example.test');
-});
-
-test('backend origin does not derive a hostname from a non-local storefront', async () => {
   delete process.env.BACKEND_URL;
-  settings.branding.siteUrl = 'https://new-store.example.test';
+  process.env.PORT = '5100';
+  assert.equal(await getBackendOrigin(), 'http://localhost:5100');
+});
+
+test('backend origin uses valid fallbacks when the storefront is missing or invalid', async () => {
+  settings.branding.siteUrl = 'http://untrusted.example.test';
   await loadStorefrontOrigin({ force: true });
+  assert.equal(await getBackendOrigin(), 'https://backend.old-store.example.test');
+  delete process.env.FRONTEND_URL;
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+  delete process.env.BACKEND_URL;
   assert.equal(await getBackendOrigin(), '');
 });
 
