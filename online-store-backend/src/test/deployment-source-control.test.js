@@ -54,11 +54,12 @@ Module._load = function (request, parent, isMain) {
   if (request === '../models/ProviderConfigurationAudit' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerConfigurationAudit;
   if (request === '../models/ProviderCatalogEntry' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerCatalogEntry;
   if (request === '../models/ProviderConfiguration' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerConfiguration;
+  if (request === '../models/ProviderRuntimeConfiguration' && parent?.filename.endsWith('/deploymentSourceControlService.js')) return providerRuntimeConfiguration;
   if (request === '../models/ProviderRuntimeConfiguration' && parent?.filename.endsWith('/vnpayRuntimeConfigService.js')) return providerRuntimeConfiguration;
   if (request === '../models/PaymentMethod' && parent?.filename.endsWith('/vnpayRuntimeConfigService.js')) return {};
   return originalLoad.call(this, request, parent, isMain);
 };
-const { deployRevision, getBranches, getRepositories, getSourceControlStatus, saveOAuthConnection } = require('../services/deploymentSourceControlService');
+const { deployRevision, getBranches, getRepositories, getSourceControlStatus, getStagingDeploymentStatus, saveOAuthConnection } = require('../services/deploymentSourceControlService');
 Module._load = originalLoad;
 
 const originalFetch = globalThis.fetch;
@@ -167,6 +168,59 @@ test('deploys the selected SHA to matched Vercel and Render staging services', a
   const renderRequest = requests.find((request) => request.url.endsWith('/services/srv-staging/deploys'));
   assert.deepEqual(JSON.parse(renderRequest.options.body), { commitId: sha });
   assert.equal(deploymentAudits.length, 2);
+});
+
+test('confirms staging only when both providers report the exact deployed SHA as ready', async () => {
+  const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
+  const sha = 'd'.repeat(40);
+  runtimeConfiguration = { providerCode: 'deployment_source_control', values: { stagingDeployment: {
+    provider: 'github', repositoryId: '123', fullName: 'org/store', branch: 'staging', sha, target: 'vercel-render',
+    deploymentIds: [{ provider: 'vercel', deploymentId: 'dpl-preview' }, { provider: 'render', deploymentId: 'dep-staging' }],
+  } } };
+  const vercelProvider = { _id: 'vercel-provider' };
+  const renderProvider = { _id: 'render-provider' };
+  providerConfigurations = {
+    vercel: { provider: vercelProvider, configuration: { values: { VERCEL_PROJECT_ID: 'project-id' }, encryptedSecrets: { VERCEL_ACCESS_TOKEN: encryptSecret('vercel-access-token-for-test') } } },
+    render: { provider: renderProvider, configuration: { values: { RENDER_SERVICE_ID: 'srv-staging', RENDER_STAGING_URL: 'https://store-staging.onrender.com' }, encryptedSecrets: { RENDER_API_KEY: encryptSecret('render-api-key-for-test-123456') } } },
+  };
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    if (url === 'https://api.vercel.com/v13/deployments/dpl-preview') return jsonResponse({ readyState: 'READY', meta: { githubCommitSha: sha }, url: 'store-preview.vercel.app' });
+    if (url === 'https://api.render.com/v1/services/srv-staging/deploys/dep-staging') return jsonResponse({ status: 'live', commit: { id: sha } });
+    throw new Error(`Unexpected URL ${url}`);
+  };
+
+  const result = await getStagingDeploymentStatus({ provider: 'github', repositoryId: '123', fullName: 'org/store', branch: 'staging', sha });
+
+  assert.equal(result.ready, true);
+  assert.deepEqual(result.deployments.map(({ provider, state, status, sha: deployedSha }) => ({ provider, state, status, sha: deployedSha })), [
+    { provider: 'vercel', state: 'READY', status: 'ready', sha },
+    { provider: 'render', state: 'live', status: 'ready', sha },
+  ]);
+  assert.ok(requests.every((request) => request.options.headers.authorization.startsWith('Bearer ')));
+});
+
+test('does not approve staging when a provider is still deploying or serves another SHA', async () => {
+  const { encryptSecret } = require('../services/vnpayRuntimeConfigService');
+  const sha = 'e'.repeat(40);
+  runtimeConfiguration = { providerCode: 'deployment_source_control', values: { stagingDeployment: {
+    provider: 'gitlab', repositoryId: '456', fullName: 'group/store', branch: 'staging', sha, target: 'vercel-render',
+    deploymentIds: [{ provider: 'vercel', deploymentId: 'dpl-preview' }, { provider: 'render', deploymentId: 'dep-staging' }],
+  } } };
+  providerConfigurations = {
+    vercel: { provider: { _id: 'vercel-provider' }, configuration: { values: {}, encryptedSecrets: { VERCEL_ACCESS_TOKEN: encryptSecret('vercel-access-token-for-test') } } },
+    render: { provider: { _id: 'render-provider' }, configuration: { values: { RENDER_SERVICE_ID: 'srv-staging' }, encryptedSecrets: { RENDER_API_KEY: encryptSecret('render-api-key-for-test-123456') } } },
+  };
+  globalThis.fetch = async (url) => {
+    if (url === 'https://api.vercel.com/v13/deployments/dpl-preview') return jsonResponse({ readyState: 'BUILDING', meta: { gitlabCommitSha: sha } });
+    if (url === 'https://api.render.com/v1/services/srv-staging/deploys/dep-staging') return jsonResponse({ status: 'live', commit: { id: 'f'.repeat(40) } });
+    throw new Error(`Unexpected URL ${url}`);
+  };
+
+  const result = await getStagingDeploymentStatus({ provider: 'gitlab', repositoryId: '456', fullName: 'group/store', branch: 'staging', sha });
+
+  assert.equal(result.ready, false);
+  assert.deepEqual(result.deployments.map(({ status }) => status), ['deploying', 'sha_mismatch']);
 });
 
 test('refuses to deploy when the Render service is not configured for the staging branch', async () => {

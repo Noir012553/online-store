@@ -633,6 +633,20 @@ export interface DeploymentStagingApproval {
   sha: string;
 }
 
+export interface DeploymentProviderStatus {
+  provider: 'vercel' | 'render';
+  deploymentId?: string;
+  status: 'ready' | 'deploying' | 'failed' | 'unverified' | 'sha_mismatch' | 'error';
+  state: string;
+  sha?: string | null;
+  url?: string | null;
+}
+
+export interface DeploymentStagingStatus {
+  ready: boolean;
+  deployments: DeploymentProviderStatus[];
+}
+
 export interface DeploymentSourceControlStatus {
   github: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
   gitlab: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
@@ -652,6 +666,16 @@ export const deploymentAPI = {
   deploySourceRevision: (data: DeploymentRevisionRequest) => apiCall<{ success: boolean; data: DeploymentRevisionResult }>('/admin/deployment/source-control/deploy-preview', {
     method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
   }),
+  getStagingDeploymentStatus: (data: DeploymentStagingRevision) => {
+    const query = new URLSearchParams({
+      provider: data.provider,
+      repositoryId: data.repositoryId,
+      fullName: data.fullName,
+      branch: data.branch,
+      sha: data.sha,
+    });
+    return apiCall<{ success: boolean; data: DeploymentStagingStatus }>(`/admin/deployment/source-control/staging-status?${query}`, { skipCache: true, skipErrorToast: true });
+  },
   verifyStagingRevision: (data: DeploymentStagingRevision & { confirmed: true; password: string }) => apiCall<{ success: boolean; data: DeploymentStagingApproval }>('/admin/deployment/source-control/staging-verification', {
     method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
   }),

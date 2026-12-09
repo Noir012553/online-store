@@ -223,6 +223,16 @@ exports.getSourceCommits = asyncHandler(async (req, res) => {
   }
 });
 
+exports.getStagingDeploymentStatus = asyncHandler(async (req, res) => {
+  noStore(res);
+  try {
+    const data = await sourceControlService.getStagingDeploymentStatus(req.query);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return sourceControlError(res, error);
+  }
+});
+
 exports.deploySourceRevision = asyncHandler(async (req, res) => {
   noStore(res);
   const body = req.body;
@@ -334,6 +344,10 @@ exports.verifyStagingRevision = asyncHandler(async (req, res) => {
   }
   if (!await authenticateDeploymentAction(req, res)) return;
   try {
+    const deploymentStatus = await sourceControlService.getStagingDeploymentStatus(body);
+    if (!deploymentStatus.ready) {
+      return res.status(409).json({ success: false, code: 'STAGING_DEPLOYMENTS_NOT_READY', data: deploymentStatus });
+    }
     const data = await stagingApprovalService.createStagingApproval({
       revision: body,
       confirmed: body.confirmed,
@@ -342,9 +356,9 @@ exports.verifyStagingRevision = asyncHandler(async (req, res) => {
     await audit(req, 'staging-verification', 'approved', { mode: 'vercel-render', revision: toAuditRevision(body) });
     return res.json({ success: true, data });
   } catch (error) {
-    const knownErrors = ['INVALID_STAGING_REVISION', 'STAGING_VERIFICATION_REQUIRED', 'STAGING_DEPLOYMENT_NOT_CURRENT'];
+    const knownErrors = ['INVALID_STAGING_REVISION', 'STAGING_VERIFICATION_REQUIRED', 'STAGING_DEPLOYMENT_NOT_CURRENT', 'STAGING_DEPLOYMENTS_NOT_READY'];
     const code = knownErrors.includes(error.message) ? error.message : 'STAGING_VERIFICATION_FAILED';
-    return res.status(knownErrors.includes(code) ? 400 : 500).json({ success: false, code });
+    return res.status(code === 'STAGING_DEPLOYMENTS_NOT_READY' ? 409 : knownErrors.includes(code) ? 400 : 500).json({ success: false, code });
   }
 });
 

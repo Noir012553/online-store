@@ -3,6 +3,7 @@ const ProviderConfiguration = require('../models/ProviderConfiguration');
 const ProviderConfigurationAudit = require('../models/ProviderConfigurationAudit');
 const DeploymentSourceOAuthConnection = require('../models/DeploymentSourceOAuthConnection');
 const ProviderRuntimeAudit = require('../models/ProviderRuntimeAudit');
+const ProviderRuntimeConfiguration = require('../models/ProviderRuntimeConfiguration');
 const { decryptSecret, encryptSecret } = require('./vnpayRuntimeConfigService');
 const { refreshProviderToken } = require('./deploymentSourceOAuthService');
 
@@ -303,6 +304,86 @@ const getRenderDeployment = async ({ repository, branch, sha, user }) => {
   return { provider: 'render', deploymentId: deployment.id, state: deployment.status || 'created', url: safeUrl, sha };
 };
 
+const getVercelDeploymentStatus = async (deploymentId, sha) => {
+  const { values, secrets } = await getProviderConfiguration('vercel');
+  const accessToken = secrets.VERCEL_ACCESS_TOKEN && decryptSecret(secrets.VERCEL_ACCESS_TOKEN);
+  const teamId = String(values.VERCEL_TEAM_ID || '');
+  if (!accessToken || (teamId && !/^[A-Za-z0-9_-]{1,128}$/.test(teamId))) {
+    throw createServiceError(409, 'VERCEL_STAGING_CONFIG_INCOMPLETE');
+  }
+  const teamQuery = teamId ? `?teamId=${encodeURIComponent(teamId)}` : '';
+  const deployment = await requestDeploymentApi('vercel', `https://api.vercel.com/v13/deployments/${encodeURIComponent(deploymentId)}${teamQuery}`, accessToken);
+  const state = String(deployment.readyState || 'UNKNOWN').toUpperCase();
+  const deployedSha = deployment.meta?.githubCommitSha || deployment.meta?.gitlabCommitSha || deployment.meta?.gitCommitSha || deployment.gitSource?.sha || '';
+  const status = ['ERROR', 'CANCELED'].includes(state)
+    ? 'failed'
+    : state !== 'READY' ? 'deploying'
+      : !deployedSha ? 'unverified'
+        : deployedSha.toLowerCase() === sha.toLowerCase() ? 'ready' : 'sha_mismatch';
+  let url = null;
+  if (typeof deployment.url === 'string') {
+    try {
+      const parsed = new URL(deployment.url.startsWith('https://') ? deployment.url : `https://${deployment.url}`);
+      if (parsed.protocol === 'https:' && parsed.hostname.toLowerCase().endsWith('.vercel.app')) url = parsed.toString();
+    } catch {}
+  }
+  return { provider: 'vercel', deploymentId, state, status, sha: deployedSha || null, url };
+};
+
+const getRenderDeploymentStatus = async (deploymentId, sha) => {
+  const { values, secrets } = await getProviderConfiguration('render');
+  const apiKey = secrets.RENDER_API_KEY && decryptSecret(secrets.RENDER_API_KEY);
+  const serviceId = String(values.RENDER_SERVICE_ID || '');
+  if (!apiKey || !/^srv-[A-Za-z0-9_-]+$/.test(serviceId)) throw createServiceError(409, 'RENDER_STAGING_CONFIG_INCOMPLETE');
+  const deployment = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}/deploys/${encodeURIComponent(deploymentId)}`, apiKey);
+  const state = String(deployment.status || 'UNKNOWN').toLowerCase();
+  const deployedSha = deployment.commit?.id || deployment.commitId || '';
+  const status = ['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled', 'deactivated'].includes(state)
+    ? 'failed'
+    : state !== 'live' ? 'deploying'
+      : !deployedSha ? 'unverified'
+        : deployedSha.toLowerCase() === sha.toLowerCase() ? 'ready' : 'sha_mismatch';
+  const configuredUrl = values.RENDER_STAGING_URL || '';
+  let url = null;
+  try {
+    const parsed = new URL(configuredUrl);
+    if (parsed.protocol === 'https:') url = parsed.toString();
+  } catch {}
+  return { provider: 'render', deploymentId, state, status, sha: deployedSha || null, url };
+};
+
+const getStagingDeploymentStatus = async ({ provider, repositoryId, fullName, branch, sha }) => {
+  const repositoryParts = typeof fullName === 'string' ? fullName.split('/') : [];
+  if (!SOURCE_PROVIDERS.has(provider) || typeof repositoryId !== 'string'
+    || !repositoryId.length || repositoryId.length > 32 || ![...repositoryId].every((character) => character >= '0' && character <= '9')
+    || repositoryParts.length !== 2 || repositoryParts.some((part) => !part.trim() || part.length > 128 || [...part].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127))
+    || typeof branch !== 'string' || !branch.trim() || branch.length > 255 || [...branch].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    || typeof sha !== 'string' || !/^[a-f0-9]{40,64}$/i.test(sha)) {
+    throw createServiceError(400, 'INVALID_STAGING_REVISION');
+  }
+  const configuration = await ProviderRuntimeConfiguration.findOne({ providerCode: SOURCE_CONTROL_CODE }).lean();
+  const stagingDeployment = configuration?.values?.stagingDeployment;
+  if (!stagingDeployment || stagingDeployment.target !== 'vercel-render'
+    || stagingDeployment.provider !== provider || stagingDeployment.repositoryId !== repositoryId
+    || stagingDeployment.fullName !== fullName || stagingDeployment.branch !== branch
+    || stagingDeployment.sha?.toLowerCase() !== sha.toLowerCase()) {
+    throw createServiceError(409, 'STAGING_DEPLOYMENT_NOT_CURRENT');
+  }
+
+  const deploymentResults = await Promise.all(['vercel', 'render'].map(async (providerTarget) => {
+    const entry = stagingDeployment.deploymentIds?.find((deployment) => deployment.provider === providerTarget);
+    if (!entry?.deploymentId) return { provider: providerTarget, status: 'unverified', state: 'MISSING_DEPLOYMENT_ID' };
+    try {
+      return providerTarget === 'vercel'
+        ? await getVercelDeploymentStatus(entry.deploymentId, sha)
+        : await getRenderDeploymentStatus(entry.deploymentId, sha);
+    } catch (error) {
+      return { provider: providerTarget, status: 'error', state: error.errorCode || 'STATUS_CHECK_FAILED' };
+    }
+  }));
+  return { ready: deploymentResults.every((deployment) => deployment.status === 'ready'), deployments: deploymentResults };
+};
+
 const deployRevision = async ({ provider, repositoryId, fullName, branch, sha, target, user }) => {
   if (!SOURCE_PROVIDERS.has(provider) || !TARGETS.has(target) || typeof sha !== 'string' || !/^[a-f0-9]{40,64}$/i.test(sha)) {
     throw createServiceError(400, 'INVALID_DEPLOYMENT_REVISION');
@@ -333,6 +414,7 @@ module.exports = {
   getCommits,
   getRepositories,
   getSourceControlStatus,
+  getStagingDeploymentStatus,
   saveOAuthConnection,
   deployRevision,
 };
