@@ -39,6 +39,17 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 - Không tự dùng domain website làm Tunnel origin. Worker origin phải là hostname riêng trỏ trực tiếp tới từng dịch vụ Tunnel; forward về hostname đã đi qua Worker có thể tạo vòng lặp.
 - Trước khi coi cấu hình này hoạt động, triển khai backend có schema/API `branding.siteUrl`, xác nhận `GET /api/settings/admin` và `GET /api/settings/public`, lưu thử domain hợp lệ rồi kiểm tra canonical/hreflang/OG trên trang sản phẩm. Không lưu khi form chưa tải được cấu hình.
 
+## Quy ước cấu hình khi thay domain
+
+Phần này ghi nhận hướng triển khai cần thống nhất trước khi sửa code; tài liệu không có nghĩa là các biến hiện đã được gom hoặc thay đổi.
+
+- Không hard-code hostname thay đổi giữa local, staging và production. Các endpoint/runtime host cần được cấu hình theo môi trường deploy, gồm `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL`, `FRONTEND_URL`, `BACKEND_URL`, `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` ở đúng ứng dụng/Worker sử dụng chúng. Chỉ đưa giá trị cần cho client vào biến `NEXT_PUBLIC_*`; không đưa secret vào frontend hoặc biến có tiền tố này.
+- Callback OAuth là cấu hình backend riêng: `GITHUB_OAUTH_CALLBACK_URL` và `GITLAB_OAUTH_CALLBACK_URL`. Khi domain API callback thay đổi, cập nhật URL tương ứng trong OAuth App/Application và env backend. Client ID/secret không tự cần đổi chỉ vì mua domain mới; secret chỉ lưu trong secret store/env backend.
+- Domain canonical của cửa hàng (`branding.siteUrl`) hiện là thiết lập nghiệp vụ trong `/admin/settings`, không phải Tunnel origin. Giữ một nguồn cấu hình có chủ đích: cập nhật domain canonical qua trang admin; không tạo thêm env trùng giá trị này, ngoại trừ fallback đã được mô tả ở trên.
+- Hostname do Vercel, Render, Cloudflare/Tunnel hoặc nhà cung cấp khác cấp phải lấy từ dashboard của đúng dịch vụ; không đoán URL. Người có quyền quản trị domain/nhà cung cấp cần đăng nhập dashboard để thêm custom domain, DNS, route và TLS, hoặc cấp thông tin endpoint cần thiết. Chỉ tạo API token khi luồng tự động thật sự cần gọi API nhà cung cấp; token cần giới hạn quyền tối thiểu và lưu phía server, không gửi mật khẩu/secret qua chat hoặc ghi vào Markdown.
+- Mua domain mới tự nó không đòi hỏi API key mới. Nếu API token bị giới hạn theo zone/tài nguyên, người quản trị nhà cung cấp cần xác nhận quyền trên zone mới và điều chỉnh hoặc cấp token phù hợp. Nếu backend/Frontend giữ nguyên domain, OAuth callback và các URL tích hợp không đổi.
+- Checklist đổi domain: xác nhận domain mới và DNS/HTTPS; cập nhật custom domain/routing ở dashboard hosting/CDN/Tunnel; cập nhật env endpoint của từng môi trường; cập nhật `branding.siteUrl`; rà soát OAuth redirect URI, CORS/cookie origin, webhook và callback thanh toán; deploy/restart dịch vụ cần thiết rồi kiểm tra đăng nhập, API, ảnh, SEO URL và webhook. Lưu cấu hình deployment trong ứng dụng không tự sửa DNS hoặc cấu hình ở dashboard nhà cung cấp.
+
 ## Mô hình đích
 
 | Chế độ | Frontend | Backend/API | DNS và hostname production |
