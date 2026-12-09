@@ -39,6 +39,17 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 - Không tự dùng domain website làm Tunnel origin. Worker origin phải là hostname riêng trỏ trực tiếp tới từng dịch vụ Tunnel; forward về hostname đã đi qua Worker có thể tạo vòng lặp.
 - Trước khi coi cấu hình này hoạt động, triển khai backend có schema/API `branding.siteUrl`, xác nhận `GET /api/settings/admin` và `GET /api/settings/public`, lưu thử domain hợp lệ rồi kiểm tra canonical/hreflang/OG trên trang sản phẩm. Không lưu khi form chưa tải được cấu hình.
 
+## Quy ước cấu hình khi thay domain
+
+Phần này ghi nhận hướng triển khai cần thống nhất trước khi sửa code; tài liệu không có nghĩa là các biến hiện đã được gom hoặc thay đổi.
+
+- Không hard-code hostname thay đổi giữa local, staging và production. Các endpoint/runtime host cần được cấu hình theo môi trường deploy, gồm `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL`, `FRONTEND_URL`, `BACKEND_URL`, `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` ở đúng ứng dụng/Worker sử dụng chúng. Chỉ đưa giá trị cần cho client vào biến `NEXT_PUBLIC_*`; không đưa secret vào frontend hoặc biến có tiền tố này.
+- Callback OAuth là cấu hình backend riêng: `GITHUB_OAUTH_CALLBACK_URL` và `GITLAB_OAUTH_CALLBACK_URL`. Khi domain API callback thay đổi, cập nhật URL tương ứng trong OAuth App/Application và env backend. Client ID/secret không tự cần đổi chỉ vì mua domain mới; secret chỉ lưu trong secret store/env backend.
+- Domain canonical của cửa hàng (`branding.siteUrl`) hiện là thiết lập nghiệp vụ trong `/admin/settings`, không phải Tunnel origin. Giữ một nguồn cấu hình có chủ đích: cập nhật domain canonical qua trang admin; không tạo thêm env trùng giá trị này, ngoại trừ fallback đã được mô tả ở trên.
+- Hostname do Vercel, Render, Cloudflare/Tunnel hoặc nhà cung cấp khác cấp phải lấy từ dashboard của đúng dịch vụ; không đoán URL. Người có quyền quản trị domain/nhà cung cấp cần đăng nhập dashboard để thêm custom domain, DNS, route và TLS, hoặc cấp thông tin endpoint cần thiết. Chỉ tạo API token khi luồng tự động thật sự cần gọi API nhà cung cấp; token cần giới hạn quyền tối thiểu và lưu phía server, không gửi mật khẩu/secret qua chat hoặc ghi vào Markdown.
+- Mua domain mới tự nó không đòi hỏi API key mới. Nếu API token bị giới hạn theo zone/tài nguyên, người quản trị nhà cung cấp cần xác nhận quyền trên zone mới và điều chỉnh hoặc cấp token phù hợp. Nếu backend/Frontend giữ nguyên domain, OAuth callback và các URL tích hợp không đổi.
+- Checklist đổi domain: xác nhận domain mới và DNS/HTTPS; cập nhật custom domain/routing ở dashboard hosting/CDN/Tunnel; cập nhật env endpoint của từng môi trường; cập nhật `branding.siteUrl`; rà soát OAuth redirect URI, CORS/cookie origin, webhook và callback thanh toán; deploy/restart dịch vụ cần thiết rồi kiểm tra đăng nhập, API, ảnh, SEO URL và webhook. Lưu cấu hình deployment trong ứng dụng không tự sửa DNS hoặc cấu hình ở dashboard nhà cung cấp.
+
 ## Mô hình đích
 
 | Chế độ | Frontend | Backend/API | DNS và hostname production |
@@ -168,7 +179,7 @@ Trang `/admin/deployment` có hai nhóm thao tác dễ gây hiểu nhầm:
 - Chọn target `Vercel`, `Render` hoặc cả hai để gửi một revision từ GitHub/GitLab tới môi trường **staging/preview**.
 - Nút cutover/rollback đổi mode routing **production** giữa Tunnel và Vercel + Render.
 
-Hai nhóm này có tác động khác nhau. Deploy staging không chuyển traffic production; phản hồi thành công từ API source control chỉ cho biết nhà cung cấp đã nhận yêu cầu, không chứng minh deployment đã chạy `READY` hoặc hai dịch vụ đang chạy cùng SHA. Preflight chỉ gọi health endpoint đã cấu hình, không xác minh SHA và không thay thế smoke test.
+Hai nhóm này có tác động khác nhau. Deploy staging không chuyển traffic production; phản hồi thành công ban đầu chỉ cho biết nhà cung cấp đã nhận yêu cầu. Backend hiện truy vấn deployment ID tại Vercel và Render, chờ trạng thái `READY`/`live`, rồi so sánh SHA trước khi cho lưu smoke-test approval. Trạng thái không nhận diện được SHA, SHA khác, deployment lỗi hoặc API provider lỗi đều không đủ điều kiện xác minh. Preflight chỉ gọi health endpoint đã cấu hình và không thay thế smoke test. Approval vẫn là xác nhận của Super Admin, không tự chứng minh toàn bộ chức năng staging.
 
 Ngoài ra, cutover hiện dừng `LaptopStoreBackend` và `LaptopStoreFrontend` trước khi Worker đổi mode sang Vercel + Render. Thứ tự này tránh hai luồng cùng phục vụ production nhưng có thể tạo khoảng gián đoạn trong lúc runner dừng dịch vụ và Worker hoàn tất health check.
 
@@ -185,8 +196,9 @@ Nếu thay repository, branch, SHA hoặc target, giao diện xóa xác nhận s
 
 ## Giới hạn và yêu cầu vận hành
 
-- Backend lưu revision staging cuối cùng mà API đã nhận yêu cầu deploy thành công cho cả Vercel và Render. Super Admin phải xác nhận lại password khi ghi nhận smoke test; backend lưu approval gắn với provider/repository/branch/SHA, có hạn 4 giờ và chỉ dùng một lần. Mọi yêu cầu deploy mới xóa deployment/approval đang lưu. Endpoint cutover bắt buộc approval ID và đúng revision đó; thiếu, sai revision hoặc hết hạn sẽ bị từ chối. Đây là kiểm soát backend cho human attestation, không phải bằng chứng provider đã chạy `READY` hoặc SHA đang phục vụ; vẫn phải đối chiếu dashboard Vercel/Render và làm smoke test thật.
-- Preflight theo revision và trạng thái `READY` từ provider vẫn chưa được xác minh ở backend. Preflight UI gắn với revision đang chọn nhưng Worker chỉ kiểm tra health; Worker cũng chạy lại health trong cutover. Không coi checkbox, approval server-side hay nút enabled là bằng chứng độc lập về SHA hoặc toàn bộ chức năng; đối chiếu dashboard provider, Worker status, route Cloudflare và log traffic.
+- Backend lưu revision staging cuối cùng mà API đã nhận yêu cầu deploy thành công cho cả Vercel và Render. Trước khi ghi nhận smoke test, backend truy vấn đúng deployment ID của từng provider, yêu cầu Vercel `READY` và Render `live`, rồi xác nhận SHA khớp revision. Không nhận diện được SHA, trạng thái chưa sẵn sàng, provider API lỗi hoặc SHA không khớp đều chặn approval. Super Admin phải xác nhận lại password; approval gắn provider/repository/branch/SHA, hết hạn sau 4 giờ và chỉ dùng một lần. Mọi deploy mới xóa deployment/approval đang lưu.
+- Endpoint cutover bắt buộc approval ID và đúng revision; thiếu, sai revision hoặc hết hạn sẽ bị từ chối. Trạng thái provider được kiểm tra khi ghi nhận smoke test, chưa được kiểm tra lại nguyên tử ngay tại cutover; không deploy revision khác hoặc thay đổi staging trong khoảng này. Status API không thay thế smoke test thật, kiểm tra URL/runtime hoặc đối chiếu dashboard provider.
+- Preflight UI gắn với revision đang chọn nhưng Worker chỉ kiểm tra health; Worker cũng chạy lại health trong cutover. Không coi approval hoặc health là bằng chứng về toàn bộ chức năng; đối chiếu dashboard provider, Worker status, route Cloudflare và log traffic.
 - Health preflight không chứng minh đăng nhập, thanh toán, callback, upload, WebSocket hoặc quyền ghi dữ liệu hoạt động đúng. Chỉ cutover sau khi smoke test phù hợp đã được duyệt.
 - Không để Tunnel và Render đồng thời có quyền ghi vào cùng MongoDB. Giữ luồng cũ sẵn sàng cho rollback không đồng nghĩa được để cả hai backend cùng ghi.
 - Giao diện chưa loại bỏ deadtime của thứ tự cutover hiện tại. Muốn tránh downtime mà vẫn tránh split-brain cần một quy trình phối hợp route switch và quyền ghi có fencing/lease dùng chung; chưa được triển khai hoặc kiểm thử ở đây. Không đổi thứ tự dừng service/đổi mode chỉ để giảm deadtime nếu chưa có cơ chế bảo đảm chỉ một writer.
