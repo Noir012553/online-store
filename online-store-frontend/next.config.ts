@@ -53,8 +53,20 @@ const nextConfig: NextConfig = {
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
   const configuredBackendUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
-  const backendUrl = configuredBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
-  if (!backendUrl) throw new Error('NEXT_PUBLIC_API_BASE_URL is required outside development');
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  let inferredBackendUrl = '';
+  if (configuredSiteUrl) {
+    try {
+      const storefront = new URL(configuredSiteUrl);
+      inferredBackendUrl = ['localhost', '127.0.0.1'].includes(storefront.hostname)
+        ? 'http://localhost:5000'
+        : `${storefront.protocol}//backend.${storefront.hostname.replace(/^www\./i, '')}`;
+    } catch {
+      inferredBackendUrl = '';
+    }
+  }
+  const backendUrl = configuredBackendUrl || inferredBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+  if (!backendUrl) throw new Error('NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_API_BASE_URL is required outside development');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
   return {
