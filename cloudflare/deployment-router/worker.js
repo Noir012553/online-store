@@ -11,10 +11,6 @@ const RUNNER_HEARTBEAT_MAX_AGE_MS = 90_000;
 const ACTIVE_JOB_STORAGE_KEY = "activeJob";
 const AUDIT_STORAGE_KEY = "auditEvents";
 const RUNNER_HEARTBEAT_STORAGE_KEY = "runnerHeartbeat";
-const DEFAULT_PUBLIC_HOSTS = {
-  frontend: "manln.online",
-  backend: "backend.manln.online",
-};
 const HEALTH_PATHS = {
   tunnelFrontend: "/",
   tunnelBackend: "/readyz",
@@ -48,10 +44,9 @@ function json(data, status = 200) {
   });
 }
 
-function publicHostname(value, fallback, name) {
-  const candidate = value === undefined || value === "" ? fallback : value;
-  if (typeof candidate !== "string") throw new ConfigurationError(`Invalid ${name}`);
-  const hostname = candidate.trim().toLowerCase();
+function publicHostname(value, name) {
+  if (typeof value !== "string" || !value.trim()) throw new ConfigurationError(`Missing ${name}`);
+  const hostname = value.trim().toLowerCase();
   if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(hostname)) {
     throw new ConfigurationError(`Invalid ${name}`);
   }
@@ -101,8 +96,8 @@ function healthPath(value, fallback, name) {
 function getRoutingConfig(env) {
   const production = env.NODE_ENV !== "development" && env.NODE_ENV !== "test";
   const publicHosts = {
-    frontend: publicHostname(env.DEPLOYMENT_PUBLIC_FRONTEND_HOST, DEFAULT_PUBLIC_HOSTS.frontend, "DEPLOYMENT_PUBLIC_FRONTEND_HOST"),
-    backend: publicHostname(env.DEPLOYMENT_PUBLIC_BACKEND_HOST, DEFAULT_PUBLIC_HOSTS.backend, "DEPLOYMENT_PUBLIC_BACKEND_HOST"),
+    frontend: publicHostname(env.DEPLOYMENT_PUBLIC_FRONTEND_HOST, "DEPLOYMENT_PUBLIC_FRONTEND_HOST"),
+    backend: publicHostname(env.DEPLOYMENT_PUBLIC_BACKEND_HOST, "DEPLOYMENT_PUBLIC_BACKEND_HOST"),
   };
   if (publicHosts.frontend === publicHosts.backend) throw new ConfigurationError("Public frontend and backend hosts must differ");
   const publicHostSet = new Set(Object.values(publicHosts));
@@ -360,7 +355,7 @@ export class DeploymentState {
         if (!passed) return json({ error: "Target preflight failed; no job was created" }, 502);
         const id = crypto.randomUUID();
         const job = {
-          id, status: "queued", action: "stopTunnelApps", target: "vercel-render",
+          id, status: "queued", action: "stopTunnelApps", sourceMode: mode, target: "vercel-render",
           actorId: body.actorId || null, createdAt: Date.now(),
         };
         await this.state.storage.transaction(async (transaction) => {

@@ -6,7 +6,6 @@ const imageHosts = [
   'cdn.hstatic.net',
   'product.hstatic.net',
   'upload.wikimedia.org',
-  'cdn.manln.online',
 ];
 
 const r2PublicPatterns = [
@@ -53,18 +52,20 @@ const nextConfig: NextConfig = {
 
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
-  // Giữ backend production làm mặc định; chỉ ghi đè biến này ở local hoặc staging.
-  const backendUrl = (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || 'https://backend.manln.online').replace(/\/+$/, '');
+  const configuredBackendUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  const backendUrl = configuredBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+  if (!backendUrl) throw new Error('NEXT_PUBLIC_API_BASE_URL is required outside development');
+  const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
   return {
     beforeFiles: [
       {
         source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
+        destination: `${normalizedBackendUrl}/api/:path*`,
       },
       {
         source: '/sitemap.xml',
-        destination: `${backendUrl}/api/products/sitemap.xml`,
+        destination: `${normalizedBackendUrl}/api/products/sitemap.xml`,
       },
       {
         source: '/sitemap',

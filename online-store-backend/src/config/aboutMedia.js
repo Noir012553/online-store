@@ -1,24 +1,26 @@
+const frontendOrigin = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+
 const ABOUT_MEDIA = {
   team: [
     {
       key: 'team-1',
       publicId: 'legacy/about/team/team-1',
-      sourceUrl: 'https://manln.online/images/team/team-1.jpg',
+      sourceUrl: `${frontendOrigin}/images/team/team-1.jpg`,
     },
     {
       key: 'team-2',
       publicId: 'legacy/about/team/team-2',
-      sourceUrl: 'https://manln.online/images/team/team-2.jpg',
+      sourceUrl: `${frontendOrigin}/images/team/team-2.jpg`,
     },
     {
       key: 'team-3',
       publicId: 'legacy/about/team/team-3',
-      sourceUrl: 'https://manln.online/images/team/team-3.jpg',
+      sourceUrl: `${frontendOrigin}/images/team/team-3.jpg`,
     },
     {
       key: 'team-4',
       publicId: 'legacy/about/team/team-4',
-      sourceUrl: 'https://manln.online/images/team/team-4.jpg',
+      sourceUrl: `${frontendOrigin}/images/team/team-4.jpg`,
     },
   ],
   reviewers: [

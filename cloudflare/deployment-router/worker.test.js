@@ -7,6 +7,10 @@ const RUNNER_TOKEN = "a-runner-token-that-is-long-enough";
 const TUNNEL_ACCESS_CLIENT_ID = "access-client-id.example";
 const TUNNEL_ACCESS_CLIENT_SECRET = "a-tunnel-access-client-secret";
 const RUNNER_ID = "runner-1";
+const PUBLIC_HOSTS = {
+  DEPLOYMENT_PUBLIC_FRONTEND_HOST: "shop.example.com",
+  DEPLOYMENT_PUBLIC_BACKEND_HOST: "api.shop.example.com",
+};
 const ORIGINS = {
   TUNNEL_FRONTEND_ORIGIN: "https://tunnel-frontend.example.net",
   TUNNEL_BACKEND_ORIGIN: "https://tunnel-backend.example.net",
@@ -40,13 +44,8 @@ function setup(mode = "tunnel") {
       return operation;
     },
   };
-  const stateObject = new DeploymentState(serialState, {
-    ...ORIGINS,
-    TUNNEL_ACCESS_CLIENT_ID,
-    TUNNEL_ACCESS_CLIENT_SECRET,
-    NODE_ENV: "production",
-  });
   const env = {
+    ...PUBLIC_HOSTS,
     ...ORIGINS,
     TUNNEL_ACCESS_CLIENT_ID,
     TUNNEL_ACCESS_CLIENT_SECRET,
@@ -54,18 +53,19 @@ function setup(mode = "tunnel") {
     DEPLOYMENT_CONTROL_TOKEN: TOKEN,
     DEPLOYMENT_RUNNER_TOKEN: RUNNER_TOKEN,
     DEPLOYMENT_RUNNER_ID: RUNNER_ID,
-    DEPLOYMENT_STATE: {
-      idFromName(name) { assert.equal(name, "global-deployment-mode"); return name; },
-      get(id) {
-        assert.equal(id, "global-deployment-mode");
-        return { fetch: (request) => stateObject.fetch(request) };
-      },
+  };
+  const stateObject = new DeploymentState(serialState, env);
+  env.DEPLOYMENT_STATE = {
+    idFromName(name) { assert.equal(name, "global-deployment-mode"); return name; },
+    get(id) {
+      assert.equal(id, "global-deployment-mode");
+      return { fetch: (request) => stateObject.fetch(request) };
     },
   };
   return { env, values, writes };
 }
 
-function request(path, { method = "GET", host = "manln.online", token = TOKEN, body, headers = {} } = {}) {
+function request(path, { method = "GET", host = PUBLIC_HOSTS.DEPLOYMENT_PUBLIC_FRONTEND_HOST, token = TOKEN, body, headers = {} } = {}) {
   const requestHeaders = new Headers(headers);
   if (token !== null) requestHeaders.set("authorization", `Bearer ${token}`);
   if (body !== undefined) requestHeaders.set("content-type", "application/json");
@@ -328,7 +328,7 @@ test("ordinary routing preserves path, query, method and body while selecting th
     return new Response("proxied", { status: 201 });
   }, async () => {
     const response = await worker.fetch(new Request(
-      "https://backend.manln.online/orders/42?view=full&x=1",
+      "https://api.shop.example.com/orders/42?view=full&x=1",
       { method: "POST", headers: { host: "attacker.example", "x-forwarded-host": "evil" }, body: "payload" },
     ), env);
     assert.equal(response.status, 201);
@@ -338,15 +338,15 @@ test("ordinary routing preserves path, query, method and body while selecting th
 
 test("public routing hosts can be configured without changing their default routes", async () => {
   const { env } = setup();
-  env.DEPLOYMENT_PUBLIC_FRONTEND_HOST = "shop.example.com";
-  env.DEPLOYMENT_PUBLIC_BACKEND_HOST = "api.example.com";
+  env.DEPLOYMENT_PUBLIC_FRONTEND_HOST = "new-shop.example.com";
+  env.DEPLOYMENT_PUBLIC_BACKEND_HOST = "api.new-shop.example.com";
   let calls = 0;
   await withFetch(async (input) => {
     calls++;
     assert.equal(input.url, "https://tunnel-frontend.example.net/products");
     return new Response("proxied");
   }, async () => {
-    const configuredHost = await worker.fetch(request("/products", { host: "shop.example.com" }), env);
+    const configuredHost = await worker.fetch(request("/products", { host: "new-shop.example.com" }), env);
     const previousHost = await worker.fetch(request("/products"), env);
     assert.equal(configuredHost.status, 200);
     assert.equal(previousHost.status, 421);
@@ -376,7 +376,7 @@ test("WebSocket upgrade headers are forwarded to the selected upstream", async (
     return new Response("proxied");
   }, async () => {
     const response = await worker.fetch(new Request(
-      "https://backend.manln.online/socket.io/?EIO=4&transport=websocket",
+      "https://api.shop.example.com/socket.io/?EIO=4&transport=websocket",
       { headers: {
         connection: "keep-alive, Upgrade",
         upgrade: "websocket",
@@ -436,7 +436,7 @@ test("non-HTTPS origins are rejected in production", async () => {
 
 test("public Worker hostnames cannot be configured as Tunnel upstreams", async () => {
   const { env } = setup();
-  env.TUNNEL_FRONTEND_ORIGIN = "https://manln.online";
+  env.TUNNEL_FRONTEND_ORIGIN = "https://shop.example.com";
   const response = await worker.fetch(request("/"), env);
   assert.equal(response.status, 503);
 });

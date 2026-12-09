@@ -25,7 +25,7 @@
   "debug_origin": "Origine:",
   "debug_cloudflare": "È Tunnel Cloudflare:",
   "debug_node_env": "Ambiente Node:",
-  "debug_cloudflare_yes": "⚠️ SÌ (manln.online)",
+  "debug_cloudflare_yes": "⚠️ SÌ (host Cloudflare)",
   "debug_cloudflare_no": "✅ NO (localhost)",
   "debug_headers": "📋 Intestazioni della Risposta del Server",
   "debug_loading": "Caricamento...",

@@ -51,10 +51,10 @@ Nếu chỉ đổi frontend và backend vẫn giữ nguyên hostname, phạm vi 
 Rà soát các cấu hình theo môi trường đang triển khai:
 
 - Backend: `FRONTEND_URL` chỉ là fallback cho domain cửa hàng; `BACKEND_URL`, `GOOGLE_CALLBACK_URL_PROD`, `VNPAY_RETURN_URL`, `VNPAY_CALLBACK_URL` vẫn là cấu hình riêng.
-- Frontend build/SSR: `NEXT_PUBLIC_SITE_URL` là fallback SEO; `NEXT_PUBLIC_API_BASE_URL`/`NEXT_PUBLIC_SOCKET_URL` chỉ cần cho Builder/Vercel preview hoặc SSR/rewrites có override. Browser production trên custom domain tự suy ra `backend.<hostname-cửa hàng>`.
+- Frontend build/SSR: `NEXT_PUBLIC_SITE_URL` là fallback SEO; `NEXT_PUBLIC_API_BASE_URL` cấu hình đích cho Next.js rewrites/SSR và preview, bắt buộc ngoài development; `NEXT_PUBLIC_SOCKET_URL` chỉ dùng khi Socket.IO có host riêng hoặc preview cần override. Browser production trên custom domain tự suy ra `backend.<hostname-cửa hàng>`.
 - Lưu `siteUrl` tại `/admin/settings`. Backend dùng origin runtime này cho sitemap/SEO, link storefront, CORS và Socket.IO; cookie đăng nhập dùng domain của `siteUrl` để hỗ trợ subdomain.
 - `/admin/deployment` chỉ lưu origin tham chiếu cho luồng deployment; không đổi DNS hoặc cấu hình nhà cung cấp.
-- CORS/Socket.IO backend không còn cần sửa hostname cố định cho storefront. Next.js `allowedOrigins`/image hosts, SSR/ISR API fallback và proxy/rewrites vẫn là cấu hình build-time cần rà soát nếu domain tương ứng đổi.
+- CORS/Socket.IO backend không còn cần sửa hostname cố định cho storefront. Next.js image hosts được lấy từ URL R2 public; `NEXT_PUBLIC_API_BASE_URL` điều khiển rewrites/SSR và cần cấu hình đúng trước build/deploy. Hostname Cloudflare frontend dùng ở trang debug cũng đọc từ `NEXT_PUBLIC_CLOUDFLARE_FRONTEND_HOST`.
 - Kiểm tra OAuth callback, cookie domain/refresh token, API proxy, ảnh, upload và websocket. Người dùng sẽ cần đăng nhập lại sau khi domain đổi.
 
 ### Env key đã tìm thấy trong source
@@ -66,11 +66,12 @@ Danh sách dưới đây là tên key được quét từ source, không khẳng
 | Domain storefront | `FRONTEND_URL` | Fallback khi `siteUrl` trong admin trống. |
 | Domain/backend | `BACKEND_URL` | Fallback cho link backend khi `siteUrl` trống/local và một số SSR, docs hoặc tooling; production browser backend host được suy ra từ `siteUrl` domain convention. |
 | Frontend build | `NEXT_PUBLIC_SITE_URL` | Fallback SEO; đồng bộ nếu đổi domain hoặc public settings không tải được. |
-| Frontend API | `NEXT_PUBLIC_API_BASE_URL` | Browser production trên custom domain tự suy ra `backend.<domain>`; key này override preview, development hostname khác hoặc cấu hình SSR/rewrites và có thể cần build/deploy lại. |
-| Socket.IO | `NEXT_PUBLIC_SOCKET_URL` | Browser production trên custom domain tự suy ra `backend.<domain>`; key này chỉ override preview hoặc môi trường Socket.IO độc lập. |
+| Frontend API | `NEXT_PUBLIC_API_BASE_URL` | Đích Next.js rewrites/SSR và preview; bắt buộc ngoài development, cần build/deploy lại khi đổi. Browser production trên custom domain vẫn suy ra `backend.<domain>` cho request trực tiếp. |
+| Socket.IO | `NEXT_PUBLIC_SOCKET_URL` | Override khi dùng host Socket.IO riêng hoặc preview; nếu bỏ trống, browser production suy ra `backend.<domain>`. |
 | Google OAuth | `GOOGLE_CALLBACK_URL_PROD`, `GOOGLE_CALLBACK_URL_DEV` | Chỉ khi callback URL của môi trường tương ứng đổi; phải đồng bộ với cấu hình OAuth bên ngoài. |
 | VNPay | `VNPAY_RETURN_URL`, `VNPAY_CALLBACK_URL` | Chỉ khi URL callback đổi; phải đồng bộ với cấu hình merchant bên ngoài. |
-| CDN/ảnh R2 | `NEXT_PUBLIC_R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL_2` đến `R2_PUBLIC_BASE_URL_9` | Chỉ khi public hostname của ảnh/CDN đổi. Các suffix R2 được tạo động trong source. |
+| CDN/ảnh R2 | `NEXT_PUBLIC_R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL_2` đến `R2_PUBLIC_BASE_URL_9` | Chỉ khi public hostname của ảnh/CDN đổi. Các suffix R2 được tạo động trong source; frontend image optimizer chỉ cho phép host lấy từ các URL này. |
+| Cloudflare frontend debug | `NEXT_PUBLIC_CLOUDFLARE_FRONTEND_HOST` | Hostname tùy chọn để trang debug nhận diện frontend; không ảnh hưởng routing. |
 | Control plane deployment | `DEPLOYMENT_ROUTER_URL` | Không đổi theo domain storefront; chỉ đổi nếu URL router/control plane deployment đổi. |
 | Endpoint dịch vụ khác | `GHN_API_URL`, `EMAIL_HOST`, `REDIS_URL` | API vận chuyển, SMTP host và Redis; không đổi chỉ vì domain cửa hàng đổi. |
 | Test/tooling | `API_BASE_URL`, `BASE_URL`, `EXPORT_BACKEND_BASE_URL`, `TEST_API_BASE_URL`, `TEST_BASE_URL` | Chỉ rà soát cho test, script hoặc export job ở môi trường tương ứng. |

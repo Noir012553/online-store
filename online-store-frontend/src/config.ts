@@ -3,14 +3,11 @@
  * Tập trung cấu hình runtime cho URL backend.
  */
 
-/**
- * Trình duyệt production suy ra backend từ hostname cửa hàng; SSR và preview dùng URL này làm dự phòng.
- */
-export const PRODUCTION_BACKEND_URL = 'https://backend.manln.online';
+const getConfiguredBackendOrigin = (): string => (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
 
 export const getBackendOrigin = (): string => {
   if (typeof window === 'undefined') {
-    return (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || PRODUCTION_BACKEND_URL).replace(/\/+$/, '');
+    return getConfiguredBackendOrigin();
   }
 
   const { hostname, protocol } = window.location;
@@ -20,7 +17,7 @@ export const getBackendOrigin = (): string => {
     || hostname.endsWith('.builderio.xyz')
     || hostname.endsWith('.builderio.dev');
   if (isPreviewHost) {
-    return (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || PRODUCTION_BACKEND_URL).replace(/\/+$/, '');
+    return getConfiguredBackendOrigin();
   }
   if (process.env.NODE_ENV !== 'production') {
     return process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') || '';
