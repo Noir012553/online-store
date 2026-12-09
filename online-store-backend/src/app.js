@@ -145,7 +145,7 @@ app.use('/api', (req, res, next) => {
   debugApi('request:start', {
     requestId,
     method: req.method,
-    path: req.originalUrl,
+    path: getLoggedApiPath(req),
     userAgent: req.get('user-agent') || null,
     contentLength: req.get('content-length') || null,
     mongoReadyState: mongoose.connection.readyState,
@@ -155,7 +155,7 @@ app.use('/api', (req, res, next) => {
     debugApi('request:finish', {
       requestId,
       method: req.method,
-      path: req.originalUrl,
+      path: getLoggedApiPath(req),
       status: res.statusCode,
       durationMs: Date.now() - startedAt,
       mongoReadyState: mongoose.connection.readyState,
@@ -166,7 +166,7 @@ app.use('/api', (req, res, next) => {
     debugApi('request:close', {
       requestId,
       method: req.method,
-      path: req.originalUrl,
+      path: getLoggedApiPath(req),
       status: res.statusCode,
       durationMs: Date.now() - startedAt,
       headersSent: res.headersSent,
@@ -236,6 +236,12 @@ let startupReady = false;
 let serverStarted = false;
 app.set('getStartupReadiness', () => ({ startupReady }));
 
+const getLoggedApiPath = (req) => {
+  const pathname = new URL(req.originalUrl, 'http://localhost').pathname;
+  if (/^\/api\/admin\/deployment\/source-control\/(github|gitlab)\/callback$/.test(pathname)) return pathname;
+  return req.originalUrl;
+};
+
 const scheduleReconnect = (delay) => {
   if (reconnectTimer) return;
 
@@ -272,7 +278,7 @@ const requireDatabase = (req, res, next) => {
   debugApi('database:blocked', {
     requestId: req.apiRequestId,
     method: req.method,
-    path: req.originalUrl,
+    path: getLoggedApiPath(req),
     readyState: mongoose.connection.readyState,
     startupReady,
   });

@@ -560,6 +560,7 @@ export interface DeploymentAuditEvent {
   actorName: string;
   mode: 'tunnel' | 'vercel-render' | null;
   jobId: string | null;
+  revision?: { provider: 'github' | 'gitlab' | null; repositoryId: string | null; fullName: string | null; branch: string | null; sha: string | null } | null;
   outcome: string;
   createdAt: string;
 }
@@ -618,10 +619,29 @@ export interface DeploymentRevisionResult {
   deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }>;
 }
 
+export interface DeploymentStagingRevision {
+  provider: 'github' | 'gitlab';
+  repositoryId: string;
+  fullName: string;
+  branch: string;
+  sha: string;
+}
+
+export interface DeploymentStagingApproval {
+  id: string;
+  expiresAt: string;
+  sha: string;
+}
+
+export interface DeploymentSourceControlStatus {
+  github: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
+  gitlab: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
+}
+
 export const deploymentAPI = {
-  getSourceControlConfig: () => apiCall<{ success: boolean; data: { githubConfigured: boolean; gitlabConfigured: boolean } }>('/admin/deployment/source-control/config', { skipCache: true, skipErrorToast: true }),
-  saveSourceControlConfig: (data: { githubToken: string; gitlabToken: string; password: string }) => apiCall<{ success: boolean; data: { githubConfigured: boolean; gitlabConfigured: boolean } }>('/admin/deployment/source-control/config', {
-    method: 'PUT', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipAuthRecovery: true,
+  getSourceControlConfig: () => apiCall<{ success: boolean; data: DeploymentSourceControlStatus }>('/admin/deployment/source-control/config', { skipCache: true, skipErrorToast: true }),
+  startSourceControlOAuth: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: { authorizationUrl: string } }>(`/admin/deployment/source-control/${provider}/connect`, {
+    method: 'POST', body: JSON.stringify({}), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
   }),
   getSourceRepositories: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: DeploymentSourceRepository[] }>(`/admin/deployment/source-control/${provider}/repositories`, { skipCache: true, skipErrorToast: true }),
   getSourceBranches: (provider: 'github' | 'gitlab', repositoryId: string) => apiCall<{ success: boolean; data: DeploymentSourceBranch[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/branches`, { skipCache: true, skipErrorToast: true }),
@@ -630,6 +650,9 @@ export const deploymentAPI = {
     return apiCall<{ success: boolean; data: DeploymentSourceCommit[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/commits?${query}`, { skipCache: true, skipErrorToast: true });
   },
   deploySourceRevision: (data: DeploymentRevisionRequest) => apiCall<{ success: boolean; data: DeploymentRevisionResult }>('/admin/deployment/source-control/deploy-preview', {
+    method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
+  }),
+  verifyStagingRevision: (data: DeploymentStagingRevision & { confirmed: true; password: string }) => apiCall<{ success: boolean; data: DeploymentStagingApproval }>('/admin/deployment/source-control/staging-verification', {
     method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
   }),
   getConfig: () => apiCall<{ success: boolean; data: DeploymentRouterConfig }>('/admin/deployment/config', { skipCache: true, skipErrorToast: true }),
@@ -652,8 +675,8 @@ export const deploymentAPI = {
   preflight: (mode: DeploymentStatus['mode']) => apiCall<{ mode: DeploymentStatus['mode']; passed: boolean }>('/admin/deployment/preflight', {
     method: 'POST', body: JSON.stringify({ mode }), skipErrorToast: true,
   }),
-  cutover: () => apiCall<DeploymentJob>('/admin/deployment/cutover', {
-    method: 'POST', body: JSON.stringify({ confirmed: true }), skipErrorToast: true,
+  cutover: (data: DeploymentStagingRevision & { confirmed: true; approvalId: string }) => apiCall<DeploymentJob>('/admin/deployment/cutover', {
+    method: 'POST', body: JSON.stringify(data), skipErrorToast: true,
   }),
   rollback: () => apiCall<DeploymentJob>('/admin/deployment/rollback', {
     method: 'POST', body: JSON.stringify({ confirmed: true, renderStopped: true }), skipErrorToast: true,

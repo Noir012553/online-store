@@ -59,16 +59,16 @@ Tách riêng ba việc: kiểm tra code, deploy phiên bản ứng dụng và ch
 
 Quy trình khuyến nghị:
 
-1. **Nhánh tính năng:** tạo commit trên nhánh làm việc và mở PR; không sửa trực tiếp nhánh production. CI chạy typecheck, test liên quan và build cho cả frontend/backend trước khi cho merge.
+1. **Nhánh tính năng:** tạo commit trên nhánh làm việc và mở PR vào nhánh staging; không sửa trực tiếp nhánh production. Nút Push chỉ đẩy nhánh hiện đang checkout, không tự đẩy cùng commit sang nhánh staging hoặc production. Đưa code vào staging bằng PR/merge theo quy trình bảo vệ nhánh; sau khi merge, xác nhận `staging` chứa commit dự kiến. Không dùng `curl` thay cho Git push/PR hoặc để vượt qua branch protection. CI chạy typecheck, test liên quan và build cho cả frontend/backend trước khi cho merge.
 2. **Preview theo PR:** Vercel tạo Preview để xem frontend. Backend Preview/Staging chỉ được kết nối dữ liệu sau khi đã xác minh candidate read-only, credential chỉ đọc và không có side effect ghi từ GET/background task. Các điều kiện đó hiện chưa hoàn tất; tới khi được xác minh, không dùng candidate để thao tác trên MongoDB production.
-3. **Tự deploy staging sau merge:** cấu hình Vercel Preview/Staging và Render Staging theo cùng nhánh staging, bật auto-deploy khi có commit mới. Kiểm tra commit SHA trên cả hai dịch vụ trùng nhau; không coi trạng thái “deploy thành công” riêng lẻ là bằng chứng frontend gọi đúng backend.
+3. **Tự deploy staging sau merge:** cấu hình Vercel Preview/Staging và Render Staging theo cùng nhánh staging, bật auto-deploy khi có commit mới. Kiểm tra commit SHA trên cả hai dịch vụ trùng nhau và tương ứng với commit đã merge vào `staging`; không coi trạng thái “deploy thành công” riêng lẻ là bằng chứng frontend gọi đúng backend.
 4. **Smoke test staging:** kiểm tra frontend tải được, backend `/readyz` khỏe, rewrite `/api/*` trỏ đúng URL staging, đăng nhập admin và các API cần thiết trả đúng trạng thái. Với thay đổi review, xác nhận menu “Quản lý đánh giá” xuất hiện và `/api/reviews/admin` không còn `ROUTE_NOT_FOUND`. Chỉ chạy thao tác ghi khi staging có dữ liệu/credential được phê duyệt riêng.
 5. **Promote production:** tạo PR đã kiểm thử vào nhánh production. Triển khai backend tương thích trước frontend khi thay đổi thêm API; sau khi cả hai deployment khỏe và cùng phiên bản mong đợi mới chạy preflight rồi mới chuyển Worker traffic. Với thay đổi breaking API, cần giữ tương thích ngược hoặc triển khai theo hai bước backend/frontend.
 6. **Rollback:** nếu deploy lỗi, rollback deployment frontend và backend tới phiên bản tốt gần nhất, xác nhận health lại, rồi mới đổi traffic. Không dùng đổi mode Tunnel ↔ Vercel/Render để thay cho rollback code; không cho hai backend cùng có quyền ghi vào cùng MongoDB.
 
 ### Cấu hình cần có để giảm thao tác thủ công
 
-- Chọn rõ một nhánh staging và một nhánh production; cấu hình Vercel/Render chỉ theo dõi đúng nhánh tương ứng. Tên branch, Root Directory, build/start command và environment variables phải lấy từ dashboard thật, không suy đoán.
+- Chọn rõ một nhánh staging và một nhánh production; cấu hình Vercel/Render chỉ theo dõi đúng nhánh tương ứng. Nút Push trong workspace chỉ cập nhật nhánh checkout hiện tại; để cập nhật staging, tạo/merge PR vào `staging` theo branch protection rồi xác minh commit SHA ở GitHub và dashboard provider. Tên branch, Root Directory, build/start command và environment variables phải lấy từ dashboard thật, không suy đoán.
 - Bật deploy tự động cho staging sau merge; giữ production sau merge vào nhánh production, có CI checks bắt buộc và approval phù hợp. Không bật auto-deploy production từ mọi nhánh hoặc từ commit chưa qua PR.
 - Lưu commit SHA đang chạy ở cả frontend và backend (deployment dashboard hoặc health metadata) để phát hiện hai dịch vụ lệch phiên bản.
 - Gắn health check cho frontend và backend; giữ preflight Worker như một cổng kiểm tra routing. Health check phải kiểm tra URL backend đúng môi trường, không chỉ kiểm tra frontend trả HTTP 200.
@@ -174,9 +174,10 @@ Ngoài ra, cutover hiện dừng `LaptopStoreBackend` và `LaptopStoreFrontend` 
 
 ## Cách xử lý trên giao diện
 
-Giao diện hiện thể hiện luồng staging → production theo ba bước:
+Giao diện hiện thể hiện luồng staging → production theo các bước:
 
-1. **Deploy staging:** chọn cùng repository, branch và commit SHA; chọn cả Vercel Preview lẫn Render staging. Deploy một dịch vụ hoặc một phần thất bại không đủ điều kiện cutover.
+0. **Kết nối source control:** Super Admin bấm kết nối GitHub hoặc GitLab, đăng nhập/ủy quyền ở provider rồi được redirect về cửa hàng. OAuth client và callback URL được cấu hình một lần ở backend; không cần cài ứng dụng hoặc lưu token trên máy admin. Callback dùng state dùng một lần và PKCE; access/refresh token được mã hóa, gắn với tài khoản admin. GitHub OAuth App dùng scope `repo` để đọc private repository nhưng scope này rộng hơn read-only; GitLab dùng `read_api read_repository`. Đăng ký callback theo route `/api/admin/deployment/source-control/{provider}/callback` trên backend production/staging tương ứng. Nếu chưa cấu hình client ID/secret/callback URL, thao tác kết nối sẽ báo chưa cấu hình.
+1. **Deploy staging:** sau khi OAuth hoàn tất, backend tải repository/branch/commit của tài khoản đang đăng nhập. Chọn cùng repository, branch và commit SHA; chọn cả Vercel Preview lẫn Render staging. Deploy một dịch vụ hoặc một phần thất bại không đủ điều kiện cutover.
 2. **Xác minh staging:** mở thông tin deployment của Vercel và Render, xác nhận cả hai đang chạy đúng SHA đã chọn, rồi thực hiện smoke test staging. Sau đó đánh dấu xác nhận trên giao diện.
 3. **Preflight và cutover:** chạy lại preflight Vercel + Render cho revision vừa xác minh. Nút cutover chỉ mở khi các bước staging trên cùng revision đã đạt, mode hiện tại là `tunnel`, switch được bật, runner online và không có job đang chạy. Cutover vẫn là thao tác production riêng, có bước xác nhận; deploy staging không tự chuyển traffic.
 
@@ -184,7 +185,8 @@ Nếu thay repository, branch, SHA hoặc target, giao diện xóa xác nhận s
 
 ## Giới hạn và yêu cầu vận hành
 
-- Các cổng staging/verification/preflight mới là **gating ở frontend**, không phải kiểm soát bảo mật phía backend. Backend hiện chưa lưu bằng chứng rằng provider đã chạy đúng SHA, và endpoint cutover không nhận kèm SHA staging đã được duyệt. Không coi checkbox hoặc nút enabled là bằng chứng độc lập; đối chiếu dashboard provider, Worker status, route Cloudflare và log traffic.
+- Backend lưu revision staging cuối cùng mà API đã nhận yêu cầu deploy thành công cho cả Vercel và Render. Super Admin phải xác nhận lại password khi ghi nhận smoke test; backend lưu approval gắn với provider/repository/branch/SHA, có hạn 4 giờ và chỉ dùng một lần. Mọi yêu cầu deploy mới xóa deployment/approval đang lưu. Endpoint cutover bắt buộc approval ID và đúng revision đó; thiếu, sai revision hoặc hết hạn sẽ bị từ chối. Đây là kiểm soát backend cho human attestation, không phải bằng chứng provider đã chạy `READY` hoặc SHA đang phục vụ; vẫn phải đối chiếu dashboard Vercel/Render và làm smoke test thật.
+- Preflight theo revision và trạng thái `READY` từ provider vẫn chưa được xác minh ở backend. Preflight UI gắn với revision đang chọn nhưng Worker chỉ kiểm tra health; Worker cũng chạy lại health trong cutover. Không coi checkbox, approval server-side hay nút enabled là bằng chứng độc lập về SHA hoặc toàn bộ chức năng; đối chiếu dashboard provider, Worker status, route Cloudflare và log traffic.
 - Health preflight không chứng minh đăng nhập, thanh toán, callback, upload, WebSocket hoặc quyền ghi dữ liệu hoạt động đúng. Chỉ cutover sau khi smoke test phù hợp đã được duyệt.
 - Không để Tunnel và Render đồng thời có quyền ghi vào cùng MongoDB. Giữ luồng cũ sẵn sàng cho rollback không đồng nghĩa được để cả hai backend cùng ghi.
 - Giao diện chưa loại bỏ deadtime của thứ tự cutover hiện tại. Muốn tránh downtime mà vẫn tránh split-brain cần một quy trình phối hợp route switch và quyền ghi có fencing/lease dùng chung; chưa được triển khai hoặc kiểm thử ở đây. Không đổi thứ tự dừng service/đổi mode chỉ để giảm deadtime nếu chưa có cơ chế bảo đảm chỉ một writer.
