@@ -20,6 +20,7 @@ const User = require('../models/User');
 
 const { getProvider: getCatalogProvider } = require('../services/providerCatalogRegistry');
 const { deployVercelPreview } = require('../services/vercelPreviewDeploymentService');
+const { backendOriginFromStorefront } = require('../services/storefrontOriginService');
 
 const RUNTIME_SCHEMAS = {
   smtp: [
@@ -130,7 +131,7 @@ const getProviderSchema = async (providerCode) => {
 
   const settings = await StoreSettings.findOne({ key: 'storefront' }).lean();
   const storefront = httpsOrigin(settings?.branding?.siteUrl);
-  const backend = httpsOrigin(process.env.BACKEND_URL);
+  const backend = backendOriginFromStorefront(storefront) || httpsOrigin(process.env.BACKEND_URL);
   const suggestions = {
     PAYPAL_RETURN_URL: storefront && `${storefront}/return?method=paypal`,
     PAYPAL_CANCEL_URL: storefront && `${storefront}/return?method=paypal&status=cancelled`,

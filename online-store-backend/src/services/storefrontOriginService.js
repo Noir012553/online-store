@@ -61,11 +61,22 @@ const getStorefrontOrigin = async () => (
   || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000')
 );
 
+const backendOriginFromStorefront = (origin) => {
+  const normalizedOrigin = normalizeOrigin(origin);
+  if (!normalizedOrigin) return '';
+  const hostname = new URL(normalizedOrigin).hostname;
+  if (['localhost', '127.0.0.1'].includes(hostname)) return '';
+  if (hostname.includes(':')) return '';
+  return `https://backend.${hostname.replace(/^www\./i, '')}`;
+};
+
 const getBackendOrigin = async () => {
+  const storefrontOrigin = await getStorefrontOrigin();
+  const inferredOrigin = backendOriginFromStorefront(storefrontOrigin);
+  if (inferredOrigin) return inferredOrigin;
+
   const configuredOrigin = normalizeOrigin(process.env.BACKEND_URL);
   if (configuredOrigin) return configuredOrigin;
-
-  const storefrontOrigin = await getStorefrontOrigin();
   if (storefrontOrigin && ['localhost', '127.0.0.1'].includes(new URL(storefrontOrigin).hostname)) {
     return `http://localhost:${process.env.PORT || 5000}`;
   }
@@ -89,6 +100,7 @@ const getAllowedBrowserOrigins = async () => {
 };
 
 module.exports = {
+  backendOriginFromStorefront,
   getAllowedBrowserOrigins,
   getBackendOrigin,
   getStorefrontOrigin,
