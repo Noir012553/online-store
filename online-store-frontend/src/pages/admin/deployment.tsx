@@ -443,8 +443,12 @@ function DeploymentAdminPage() {
     setSourceLoading(true);
     deploymentAPI.getSourceControlConfig().then(async (response) => {
       if (!active) return;
-      setSourceStatus(response.data);
-      const providers = (['github', 'gitlab'] as const).filter((provider) => response.data[provider].connected);
+      const sourceStatus = {
+        github: response.data?.github || { connected: false, connectedAt: null, expiresAt: null },
+        gitlab: response.data?.gitlab || { connected: false, connectedAt: null, expiresAt: null },
+      };
+      setSourceStatus(sourceStatus);
+      const providers = (['github', 'gitlab'] as const).filter((provider) => sourceStatus[provider]?.connected === true);
       const lists = await Promise.all(providers.map(async (provider) => {
         try {
           return { provider, repositories: (await deploymentAPI.getSourceRepositories(provider)).data };
@@ -455,7 +459,11 @@ function DeploymentAdminPage() {
       }));
       if (active) setRepositories(lists.flatMap(({ provider, repositories: entries }) => entries.map((repository) => ({ ...repository, provider }))));
     }).catch(() => {
-      if (active) setSourceError(tr('source_control_load_error'));
+      if (active) {
+        setSourceStatus(null);
+        setRepositories([]);
+        setSourceError(tr('source_control_load_error'));
+      }
     }).finally(() => {
       if (active) setSourceLoading(false);
     });
@@ -948,9 +956,9 @@ function DeploymentAdminPage() {
           <div className="mt-3 flex flex-wrap gap-3">
             {(['github', 'gitlab'] as const).map((provider) => <div key={provider} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
               <span className="font-medium capitalize">{provider}</span>
-              <span className="text-xs text-slate-500">{sourceStatus?.[provider].connected ? tr('source_control_configured') : tr('source_control_not_configured')}</span>
+              <span className="text-xs text-slate-500">{sourceStatus?.[provider]?.connected ? tr('source_control_configured') : tr('source_control_not_configured')}</span>
               <Button type="button" size="sm" variant="outline" disabled={Boolean(sourceConnecting) || sourceLoading} onClick={() => void connectSourceControl(provider)}>
-                {sourceConnecting === provider && <LoaderCircle className="animate-spin" />} {tr(sourceStatus?.[provider].connected ? 'source_control_reconnect' : 'source_control_connect')}
+                {sourceConnecting === provider && <LoaderCircle className="animate-spin" />} {tr(sourceStatus?.[provider]?.connected ? 'source_control_reconnect' : 'source_control_connect')}
               </Button>
             </div>)}
           </div>
@@ -962,7 +970,7 @@ function DeploymentAdminPage() {
           <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('source_control_search')}
             <input type="search" value={repositorySearch} onChange={(event) => setRepositorySearch(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
           </label>
-          <p className="text-sm text-slate-600">{tr('source_control_status')}: GitHub {sourceStatus?.github.connected ? tr('source_control_configured') : tr('source_control_not_configured')} · GitLab {sourceStatus?.gitlab.connected ? tr('source_control_configured') : tr('source_control_not_configured')}</p>
+          <p className="text-sm text-slate-600">{tr('source_control_status')}: GitHub {sourceStatus?.github?.connected ? tr('source_control_configured') : tr('source_control_not_configured')} · GitLab {sourceStatus?.gitlab?.connected ? tr('source_control_configured') : tr('source_control_not_configured')}</p>
         </div>
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <table className="w-full min-w-[680px] text-left text-sm">
