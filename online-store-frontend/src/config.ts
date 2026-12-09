@@ -6,25 +6,14 @@
 const getConfiguredBackendOrigin = (): string => (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
 
 export const getBackendOrigin = (): string => {
-  if (typeof window === 'undefined') {
-    return getConfiguredBackendOrigin();
+  const configuredOrigin = getConfiguredBackendOrigin();
+  if (configuredOrigin) return configuredOrigin;
+
+  if (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return 'http://localhost:5000';
   }
 
-  const { hostname, protocol } = window.location;
-  if (hostname === 'localhost' || hostname === '127.0.0.1') return 'http://localhost:5000';
-
-  const isPreviewHost = hostname.endsWith('.vercel.app')
-    || hostname.endsWith('.builderio.xyz')
-    || hostname.endsWith('.builderio.dev');
-  if (isPreviewHost) {
-    return getConfiguredBackendOrigin();
-  }
-  if (process.env.NODE_ENV !== 'production') {
-    return process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') || '';
-  }
-
-  const storefrontHostname = hostname.replace(/^www\./i, '');
-  return `${protocol}//backend.${storefrontHostname}`;
+  return '';
 };
 
 export const BACKEND_URL = getBackendOrigin();

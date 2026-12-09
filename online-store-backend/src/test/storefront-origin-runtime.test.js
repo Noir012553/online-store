@@ -39,7 +39,7 @@ test.beforeEach(() => {
   mongoose.connection.readyState = 1;
   process.env.NODE_ENV = 'production';
   process.env.FRONTEND_URL = 'https://old-store.example.test';
-  process.env.BACKEND_URL = 'https://backend.old-store.example.test';
+  process.env.BACKEND_URL = 'https://api.example.test';
   settings = { branding: { siteUrl: 'https://new-store.example.test' } };
   StoreSettings.findOne = () => createSettingsQuery();
   setStorefrontOrigin('');
@@ -57,13 +57,26 @@ test.afterEach(() => {
   }
 });
 
-test('configured storefront origin replaces the frontend environment fallback and derives the backend host', async () => {
+test('configured storefront origin replaces the frontend fallback while backend origin stays independent', async () => {
   await loadStorefrontOrigin({ force: true });
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
   assert.ok(origins.includes('https://www.new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
-  assert.equal(await getBackendOrigin(), 'https://backend.new-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+});
+
+test('backend origin stays independent from storefront when BACKEND_URL is configured', async () => {
+  settings.branding.siteUrl = 'https://changed-store.example.test';
+  process.env.BACKEND_URL = 'https://api.changed.example.test';
+  assert.equal(await getBackendOrigin(), 'https://api.changed.example.test');
+});
+
+test('backend origin does not derive a hostname from a non-local storefront', async () => {
+  delete process.env.BACKEND_URL;
+  settings.branding.siteUrl = 'https://new-store.example.test';
+  await loadStorefrontOrigin({ force: true });
+  assert.equal(await getBackendOrigin(), '');
 });
 
 test('empty or invalid stored origins fall back to the configured frontend origin', async () => {

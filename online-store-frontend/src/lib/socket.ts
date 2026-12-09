@@ -20,12 +20,8 @@ const getSocketURL = (): string => {
   const hostname = window.location.hostname;
   if (hostname === 'localhost' || hostname === '127.0.0.1') return 'http://localhost:5000';
 
-  const envSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
-  if (envSocketUrl && (hostname.endsWith('.vercel.app') || hostname.endsWith('.builderio.xyz') || hostname.endsWith('.builderio.dev'))) {
-    return envSocketUrl.replace(/\/+$/, '');
-  }
-
-  return getBackendOrigin();
+  const envSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
+  return envSocketUrl ? envSocketUrl.replace(/\/+$/, '') : getBackendOrigin();
 };
 
 export const initSocket = (): Socket => {
