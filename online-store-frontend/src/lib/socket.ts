@@ -14,7 +14,7 @@ const attachedEvents = new Set<string>();
 
 const getSocketURL = (): string => {
   if (typeof window === 'undefined') {
-    return 'http://localhost:5000';
+    return getBackendOrigin();
   }
 
   const hostname = window.location.hostname;

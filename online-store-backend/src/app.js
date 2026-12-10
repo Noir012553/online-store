@@ -114,10 +114,26 @@ app.use((req, res, next) => {
 /**
  * CORS requests are limited to the configured storefront origin and local development.
  */
+const isAllowedBuilderPreviewOrigin = (origin) => {
+  const suffixes = (process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES || '')
+    .split(',')
+    .map((suffix) => suffix.trim().toLowerCase())
+    .filter((suffix) => /^\.[a-z0-9.-]+$/.test(suffix));
+  if (!origin || suffixes.length === 0) return false;
+
+  try {
+    const parsedOrigin = new URL(origin);
+    return parsedOrigin.protocol === 'https:'
+      && parsedOrigin.origin === origin
+      && suffixes.some((suffix) => parsedOrigin.hostname.endsWith(suffix));
+  } catch {
+    return false;
+  }
+};
+
 const corsOptions = {
   origin: (origin, callback) => {
-    const isBuilderDev = origin && /\.builderio\.(xyz|dev)$/.test(origin);
-    if (!origin || isBuilderDev) return callback(null, true);
+    if (!origin || isAllowedBuilderPreviewOrigin(origin)) return callback(null, true);
 
     getAllowedBrowserOrigins().then((allowedOrigins) => {
       if (allowedOrigins.includes(origin)) return callback(null, true);
@@ -587,7 +603,7 @@ server.headersTimeout = 66000;
 const io = new Server(server, {
   cors: {
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
+      if (!origin || isAllowedBuilderPreviewOrigin(origin)) return callback(null, true);
 
       if (process.env.NODE_ENV === 'development') {
         return callback(null, true);

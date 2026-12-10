@@ -3,14 +3,22 @@
  * Tập trung cấu hình runtime cho URL backend.
  */
 
-const getConfiguredBackendOrigin = (): string => (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || '').replace(/\/+$/, '');
+const backendOriginFromStorefront = (hostname: string, protocol = 'https:'): string =>
+  `${protocol}//backend.${hostname.replace(/^www\./i, '')}`;
 
-const backendOriginFromStorefront = (hostname: string): string =>
-  `https://backend.${hostname.replace(/^www\./i, '')}`;
+const backendOriginFromStorefrontUrl = (storefrontUrl: string): string => {
+  try {
+    const storefront = new URL(storefrontUrl);
+    if (['localhost', '127.0.0.1'].includes(storefront.hostname)) return 'http://localhost:5000';
+    return backendOriginFromStorefront(storefront.hostname, storefront.protocol);
+  } catch {
+    return '';
+  }
+};
 
 export const getBackendOrigin = (): string => {
-  const configuredOrigin = getConfiguredBackendOrigin();
-  if (configuredOrigin) return configuredOrigin;
+  const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim().replace(/\/+$/, '');
+  if (builderBackendOrigin) return builderBackendOrigin;
 
   if (typeof window !== 'undefined') {
     const { hostname } = window.location;
@@ -19,17 +27,12 @@ export const getBackendOrigin = (): string => {
   }
 
   const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!storefrontUrl) return '';
-  try {
-    const storefront = new URL(storefrontUrl);
-    return backendOriginFromStorefront(storefront.hostname);
-  } catch {
-    return '';
-  }
+  return storefrontUrl ? backendOriginFromStorefrontUrl(storefrontUrl) : '';
 };
 
 export const BACKEND_URL = getBackendOrigin();
-export const getApiBaseUrl = (): string => `${getBackendOrigin()}/api`;
+export const getApiBaseUrl = (): string =>
+  typeof window === 'undefined' ? `${getBackendOrigin()}/api` : '/api';
 
 /**
  * Cổng frontend trong môi trường phát triển.
