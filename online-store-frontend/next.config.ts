@@ -52,8 +52,15 @@ const nextConfig: NextConfig = {
 
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
-  const configuredBackendUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  let configuredBackendUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredBackendUrl && configuredSiteUrl) {
+    try {
+      if (new URL(configuredBackendUrl).origin === new URL(configuredSiteUrl).origin) configuredBackendUrl = '';
+    } catch {
+      configuredBackendUrl = '';
+    }
+  }
   let inferredBackendUrl = '';
   if (configuredSiteUrl) {
     try {
