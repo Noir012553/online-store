@@ -17,11 +17,7 @@ const getSocketURL = (): string => {
     return getBackendOrigin();
   }
 
-  const hostname = window.location.hostname;
-  if (hostname === 'localhost' || hostname === '127.0.0.1') return 'http://localhost:5000';
-
-  const envSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
-  return envSocketUrl ? envSocketUrl.replace(/\/+$/, '') : getBackendOrigin();
+  return getBackendOrigin();
 };
 
 export const initSocket = (): Socket => {

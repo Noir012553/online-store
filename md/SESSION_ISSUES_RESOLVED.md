@@ -100,7 +100,7 @@
 
 ### Thiết lập môi trường và phạm vi quyền thao tác
 
-- Backend local nạp cấu hình từ `.env`; seed log xác nhận biến môi trường đã được nạp. Frontend có thể cần `NEXT_PUBLIC_API_BASE_URL` để trỏ API tới backend đang chạy thay vì URL mặc định.
+- Backend local nạp cấu hình từ `.env`; seed log xác nhận biến môi trường đã được nạp. Frontend hiện suy backend từ `NEXT_PUBLIC_SITE_URL`; Builder có thể dùng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` làm override. `NEXT_PUBLIC_API_BASE_URL` không được frontend đọc.
 - Trước lệnh đọc/ghi MongoDB, xác nhận `MONGO_URI` trỏ đúng database local/dev. Không chép URI, password, token, API key hoặc giá trị của biến môi trường vào Markdown, log chia sẻ hay lệnh minh họa; chỉ ghi tên biến hoặc dùng placeholder.
 - Người dùng đã cho phép dùng cấu hình môi trường, MongoDB, terminal và PowerShell cho các bước kiểm tra/sửa dữ liệu trong phạm vi công việc này. Do dữ liệu và `.env` nằm trên máy Windows local, một số thao tác không truy cập được từ môi trường assistant; khi đó người dùng chạy lệnh PowerShell cục bộ và gửi lại output.
 - Quyền này không bao gồm xóa database, chạy `npm run clear`, thay đổi dữ liệu rộng ngoài mục tiêu, hoặc vượt qua giới hạn ACL. Xác nhận riêng trước thao tác phá hủy hoặc có phạm vi lớn; quyền truy cập thực tế phụ thuộc ACL của môi trường.

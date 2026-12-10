@@ -17,6 +17,9 @@ const backendOriginFromStorefrontUrl = (storefrontUrl: string): string => {
 };
 
 export const getBackendOrigin = (): string => {
+  const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim().replace(/\/+$/, '');
+  if (builderBackendOrigin) return builderBackendOrigin;
+
   const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (storefrontUrl) return backendOriginFromStorefrontUrl(storefrontUrl);
 

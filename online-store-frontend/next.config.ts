@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
 
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
+  const builderBackendUrl = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim();
   const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   let storefrontBackendUrl = '';
   if (storefrontUrl) {
@@ -64,7 +65,7 @@ const nextConfig: NextConfig = {
       storefrontBackendUrl = '';
     }
   }
-  const backendUrl = storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+  const backendUrl = builderBackendUrl || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
   if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL before building the frontend. See online-store-frontend/.env.example.');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
