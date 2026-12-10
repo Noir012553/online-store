@@ -161,7 +161,7 @@ export function SearchDropdown({
       setIsOpen(true);
       setSelectedIndex(-1);
     } catch (error) {
-      if (requestId !== requestIdRef.current) return;
+      if (requestId !== requestIdRef.current || controller?.signal.aborted) return;
       setSuggestions([]);
       setHasError(true);
       setIsOpen(true);

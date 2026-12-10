@@ -790,10 +790,16 @@ async function executeRequest<T = any>(
 ): Promise<T> {
   const controller = new AbortController();
   const externalSignal = fetchOptions.signal;
+  if (externalSignal?.aborted) {
+    throw externalSignal.reason || new DOMException('The request was aborted', 'AbortError');
+  }
+
+  let didTimeout = false;
   const abortRequest = () => controller.abort(externalSignal?.reason);
   externalSignal?.addEventListener('abort', abortRequest, { once: true });
   const timeoutId = setTimeout(() => {
-    controller.abort(new Error(`request_timeout`));
+    didTimeout = true;
+    controller.abort(new Error('request_timeout'));
   }, timeout);
   const startTime = Date.now();
   const methodName = method || 'GET';
@@ -1051,14 +1057,10 @@ async function executeRequest<T = any>(
       throw error;
     }
 
-    // Kiểm tra lỗi hủy request do timeout hoặc do trình duyệt/Next.js.
-    const isAbortError = error && (
-      (error as any).name === 'AbortError' ||
-      (error as any).name === 'TimeoutError' ||
-      (error instanceof Error && error.message.includes('timeout'))
-    );
+    const isTimeoutError = didTimeout
+      || (error instanceof Error && (error.name === 'TimeoutError' || error.message === 'request_timeout'));
 
-    if (isAbortError) {
+    if (isTimeoutError) {
       debugApi('timeout:detected', {
         requestId,
         endpoint: endpointName,
