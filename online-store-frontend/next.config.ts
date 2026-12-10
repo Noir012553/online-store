@@ -52,28 +52,9 @@ const nextConfig: NextConfig = {
 
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
-  let configuredBackendUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
-  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configuredBackendUrl && configuredSiteUrl) {
-    try {
-      if (new URL(configuredBackendUrl).origin === new URL(configuredSiteUrl).origin) configuredBackendUrl = '';
-    } catch {
-      configuredBackendUrl = '';
-    }
-  }
-  let inferredBackendUrl = '';
-  if (configuredSiteUrl) {
-    try {
-      const storefront = new URL(configuredSiteUrl);
-      inferredBackendUrl = ['localhost', '127.0.0.1'].includes(storefront.hostname)
-        ? 'http://localhost:5000'
-        : `${storefront.protocol}//backend.${storefront.hostname.replace(/^www\./i, '')}`;
-    } catch {
-      inferredBackendUrl = '';
-    }
-  }
-  const backendUrl = configuredBackendUrl || inferredBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
-  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL to the storefront origin; set NEXT_PUBLIC_API_BASE_URL only when the API uses a different domain. See online-store-frontend/.env.example.');
+  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_ORIGIN?.trim()
+    || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_BACKEND_ORIGIN to the API server origin. See online-store-frontend/.env.example.');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
   return {
