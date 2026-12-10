@@ -66,7 +66,7 @@ const nextConfig: NextConfig = {
     }
   }
   const backendUrl = configuredBackendUrl || inferredBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
-  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_API_BASE_URL in online-store-frontend/.env.local or the build environment. See online-store-frontend/.env.example.');
+  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL to the storefront origin; set NEXT_PUBLIC_API_BASE_URL only when the API uses a different domain. See online-store-frontend/.env.example.');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
   return {
