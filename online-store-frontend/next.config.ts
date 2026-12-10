@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
   const builderBackendUrl = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim();
   const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const configuredBackendUrl = process.env.BACKEND_URL?.trim();
   let storefrontBackendUrl = '';
   if (storefrontUrl) {
     try {
@@ -65,8 +66,8 @@ const nextConfig: NextConfig = {
       storefrontBackendUrl = '';
     }
   }
-  const backendUrl = builderBackendUrl || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
-  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL before building the frontend. See online-store-frontend/.env.example.');
+  const backendUrl = builderBackendUrl || configuredBackendUrl || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL or BACKEND_URL before building the frontend. See online-store-frontend/.env.example.');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
   return {
