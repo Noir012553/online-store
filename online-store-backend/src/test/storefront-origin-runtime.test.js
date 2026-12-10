@@ -35,6 +35,7 @@ test.beforeEach(() => {
     BACKEND_URL: process.env.BACKEND_URL,
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT,
+    BUILDER_PREVIEW_ORIGIN_SUFFIXES: process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES,
   };
   originalReadyState = mongoose.connection.readyState;
   mongoose.connection.readyState = 1;
@@ -136,6 +137,20 @@ test('admin setting updates refresh the allowed storefront origin immediately', 
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
+});
+
+test('Express CORS accepts Builder preview origins only when their suffix is configured', async () => {
+  process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES = '.builderio.dev';
+  const allowed = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://preview.builderio.dev')
+    .expect(200);
+  assert.equal(allowed.headers['access-control-allow-origin'], 'https://preview.builderio.dev');
+
+  const rejected = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://preview.builderio.dev.attacker.test');
+  assert.notEqual(rejected.headers['access-control-allow-origin'], 'https://preview.builderio.dev.attacker.test');
 });
 
 test('Express CORS accepts the runtime storefront and rejects the stale environment origin', async () => {
