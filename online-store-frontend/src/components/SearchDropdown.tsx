@@ -161,7 +161,7 @@ export function SearchDropdown({
       setIsOpen(true);
       setSelectedIndex(-1);
     } catch (error) {
-      if (requestId !== requestIdRef.current) return;
+      if (controller?.signal.aborted || requestId !== requestIdRef.current) return;
       setSuggestions([]);
       setHasError(true);
       setIsOpen(true);
@@ -193,6 +193,7 @@ export function SearchDropdown({
       if (debounceTimer.current) {
         clearTimeout(debounceTimer.current);
       }
+      requestIdRef.current += 1;
       searchControllerRef.current?.abort();
     };
   }, [currencyCode, locale, searchQuery, fetchSuggestions]);
