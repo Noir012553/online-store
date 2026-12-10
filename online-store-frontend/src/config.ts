@@ -3,10 +3,31 @@
  * Tập trung cấu hình runtime cho URL backend.
  */
 
+const backendOriginFromStorefront = (hostname: string, protocol = 'https:'): string =>
+  `${protocol}//backend.${hostname.replace(/^www\./i, '')}`;
+
+const backendOriginFromStorefrontUrl = (storefrontUrl: string): string => {
+  try {
+    const storefront = new URL(storefrontUrl);
+    if (['localhost', '127.0.0.1'].includes(storefront.hostname)) return 'http://localhost:5000';
+    return backendOriginFromStorefront(storefront.hostname, storefront.protocol);
+  } catch {
+    return '';
+  }
+};
+
 export const getBackendOrigin = (): string => {
-  const configuredOrigin = process.env.NEXT_PUBLIC_BACKEND_ORIGIN?.trim().replace(/\/+$/, '');
-  if (configuredOrigin) return configuredOrigin;
-  return process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '';
+  const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim().replace(/\/+$/, '');
+  if (builderBackendOrigin) return builderBackendOrigin;
+
+  if (typeof window !== 'undefined') {
+    const { hostname } = window.location;
+    if (['localhost', '127.0.0.1'].includes(hostname)) return 'http://localhost:5000';
+    return backendOriginFromStorefront(hostname);
+  }
+
+  const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  return storefrontUrl ? backendOriginFromStorefrontUrl(storefrontUrl) : '';
 };
 
 export const BACKEND_URL = getBackendOrigin();
