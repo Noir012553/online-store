@@ -13,8 +13,8 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 ## Trạng thái hiện tại
 
 - Frontend Next.js nằm trong `online-store-frontend`.
-- `online-store-frontend/next.config.ts` rewrite `/api/*` tới `NEXT_PUBLIC_API_BASE_URL`.
-- Browser frontend mặc định suy API host thành `backend.<hostname storefront>` (bỏ `www`); `NEXT_PUBLIC_API_BASE_URL` là override tùy chọn. SSR và `next.config.ts` suy API host từ `NEXT_PUBLIC_SITE_URL` lúc build nếu override chưa đặt.
+- `online-store-frontend/next.config.ts` rewrite `/api/*` tới backend suy từ `NEXT_PUBLIC_SITE_URL`; Builder có thể override bằng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN`.
+- Browser REST, SSR, rewrite và Socket.IO dùng `backend.<hostname storefront>` (bỏ `www`) theo `NEXT_PUBLIC_SITE_URL`, trừ khi Builder override được đặt.
 - Một Cloudflare Tunnel tên `online-store` hiện có hai route ứng dụng: `manln.online` → `http://127.0.0.1:3000` (frontend) và `backend.manln.online` → `http://127.0.0.1:5000` (backend); DNS `cdn.manln.online` dùng R2. Không thay đổi DNS, Tunnel ingress, hostname hoặc port trong quá trình chuẩn bị các nền tảng khác.
 - Provider Catalog có metadata cho Vercel, Render và Cloudflare Tunnel nhưng chưa tự deploy ứng dụng hay quản lý routing.
 - Cloudflare Worker production `online-store.noir012553.workers.dev` đã được gắn routes `manln.online/*` và `backend.manln.online/*` trong zone `manln.online`. Tunnel origins vẫn phải là hostname riêng `tunnel-frontend.manln.online` và `tunnel-backend.manln.online`; không dùng public hostname làm origin vì có thể tạo vòng lặp.
@@ -43,12 +43,12 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 
 Các quy tắc cấu hình hiện hành sau khi tách riêng storefront và API/backend:
 
-- Không hard-code hostname thay đổi giữa local, staging và production. Browser frontend suy API host từ hostname storefront; `NEXT_PUBLIC_API_BASE_URL` chỉ cần đặt khi preview/staging hoặc backend ở domain khác. `NEXT_PUBLIC_SITE_URL` cung cấp storefront origin cho SEO và suy API origin SSR/rewrites lúc build; `FRONTEND_URL`, `BACKEND_URL`, `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` vẫn cấu hình riêng ở đúng ứng dụng/Worker. Chỉ đưa giá trị cần cho client vào biến `NEXT_PUBLIC_*`; không đưa secret vào frontend hoặc biến có tiền tố này.
+- Không hard-code hostname thay đổi giữa local, staging và production. `NEXT_PUBLIC_SITE_URL` cung cấp storefront origin cho SEO và suy backend origin `backend.<hostname storefront>` cho API/SSR/rewrites/Socket.IO lúc build. Chỉ Builder dùng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` khi backend không theo quy ước đó; các domain custom của nền tảng khác nên được map về hostname backend quy ước. `FRONTEND_URL`, `BACKEND_URL`, `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST` vẫn cấu hình riêng ở đúng ứng dụng/Worker. Chỉ đưa giá trị cần cho client vào biến `NEXT_PUBLIC_*`; không đưa secret vào frontend hoặc biến có tiền tố này.
 - Callback OAuth là cấu hình backend riêng: `GITHUB_OAUTH_CALLBACK_URL` và `GITLAB_OAUTH_CALLBACK_URL`. Khi domain API callback thay đổi, cập nhật URL tương ứng trong OAuth App/Application và env backend. Client ID/secret không tự cần đổi chỉ vì mua domain mới; secret chỉ lưu trong secret store/env backend.
-- Domain canonical của cửa hàng (`branding.siteUrl`) là thiết lập runtime trong `/admin/settings`, không phải Tunnel origin. Browser frontend suy API host theo quy tắc `backend.<hostname storefront>`; SSR/rewrites dùng `NEXT_PUBLIC_SITE_URL` tại build time. Có thể đặt `NEXT_PUBLIC_API_BASE_URL` hoặc `BACKEND_URL` làm cấu hình riêng khi origin backend không theo quy tắc đó.
+- Domain canonical của cửa hàng (`branding.siteUrl`) là thiết lập runtime trong `/admin/settings`, không phải Tunnel origin. Frontend suy backend host theo quy tắc `backend.<hostname storefront>` từ `NEXT_PUBLIC_SITE_URL` tại build time; Builder có thể đặt `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` để override. `BACKEND_URL` là cấu hình backend riêng, không điều khiển frontend rewrite.
 - Hostname do Vercel, Render, Cloudflare/Tunnel hoặc nhà cung cấp khác cấp phải lấy từ dashboard của đúng dịch vụ; không đoán URL. Người có quyền quản trị domain/nhà cung cấp cần đăng nhập dashboard để thêm custom domain, DNS, route và TLS, hoặc cấp thông tin endpoint cần thiết. Chỉ tạo API token khi luồng tự động thật sự cần gọi API nhà cung cấp; token cần giới hạn quyền tối thiểu và lưu phía server, không gửi mật khẩu/secret qua chat hoặc ghi vào Markdown.
 - Mua domain mới tự nó không đòi hỏi API key mới. Nếu API token bị giới hạn theo zone/tài nguyên, người quản trị nhà cung cấp cần xác nhận quyền trên zone mới và điều chỉnh hoặc cấp token phù hợp. Nếu backend/Frontend giữ nguyên domain, OAuth callback và các URL tích hợp không đổi.
-- Checklist đổi domain: xác nhận domain mới và DNS/HTTPS; cập nhật custom domain/routing ở dashboard hosting/CDN/Tunnel; đặt `FRONTEND_URL`, `BACKEND_URL` và `NEXT_PUBLIC_SITE_URL` theo môi trường; chỉ đặt `NEXT_PUBLIC_API_BASE_URL` nếu backend không nằm tại `backend.<hostname storefront>`; cập nhật `branding.siteUrl`; cập nhật Worker public host bindings/routes nếu hostname public đổi; rà soát OAuth redirect URI, CORS/cookie origin, webhook và callback thanh toán; deploy/restart dịch vụ cần thiết rồi kiểm tra đăng nhập, API, ảnh, SEO URL và webhook. `/admin/deployment` chỉ điều phối traffic giữa upstream đã cấu hình, không tự sửa DNS, Worker bindings/routes hay cấu hình dashboard nhà cung cấp.
+- Checklist đổi domain: xác nhận domain mới và DNS/HTTPS; cập nhật custom domain/routing ở dashboard hosting/CDN/Tunnel; đặt `FRONTEND_URL`, `BACKEND_URL` và `NEXT_PUBLIC_SITE_URL` theo môi trường; chỉ đặt `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` cho Builder khi backend khác quy ước `backend.<hostname storefront>`; cập nhật `branding.siteUrl`; cập nhật Worker public host bindings/routes nếu hostname public đổi; rà soát OAuth redirect URI, CORS/cookie origin, webhook và callback thanh toán; deploy/restart dịch vụ cần thiết rồi kiểm tra đăng nhập, API, ảnh, SEO URL và webhook. `/admin/deployment` chỉ điều phối traffic giữa upstream đã cấu hình, không tự sửa DNS, Worker bindings/routes hay cấu hình dashboard nhà cung cấp.
 
 ## Mô hình đích
 
@@ -58,9 +58,9 @@ Các quy tắc cấu hình hiện hành sau khi tách riêng storefront và API/
 | Vercel + Render | Dự án Vercel, Root Directory `online-store-frontend` | Dịch vụ Render | Giữ hostname công khai; lớp điều phối chuyển traffic sang frontend Vercel |
 | Netlify + Railway | Site Netlify, thư mục publish/build theo cấu hình Next.js đã kiểm chứng | Dịch vụ Railway | Giữ hostname công khai; lớp điều phối chuyển traffic sang frontend Netlify |
 
-Trong chế độ Vercel + Render, nếu frontend public hostname không theo `backend.<hostname storefront>` (ví dụ backend dùng hostname mặc định Render), Vercel cần được build với `NEXT_PUBLIC_API_BASE_URL` trỏ tới URL backend Render thực tế. Nếu đã gắn custom backend dưới `backend.<hostname storefront>`, có thể bỏ override. Vercel rewrite `/api/*` tới backend tương ứng.
+Trong chế độ Vercel + Render, gắn custom domain `backend.<hostname storefront>` vào backend Render để frontend dùng `NEXT_PUBLIC_SITE_URL` duy nhất. Frontend hiện không đọc biến `NEXT_PUBLIC_API_BASE_URL`; URL backend mặc định do quy ước hostname suy ra.
 
-Trong chế độ Netlify + Railway, cấu hình `NEXT_PUBLIC_API_BASE_URL` của frontend tới URL Railway staging/production tương ứng. Trước khi xem đây là phương án deploy được, xác nhận Netlify build adapter/runtime hỗ trợ các tính năng Next.js đang dùng và proxy/rewrite `/api/*` hoạt động đúng; không giả định hai nền tảng xử lý Next.js giống Vercel.
+Trong chế độ Netlify + Railway, gắn custom domain `backend.<hostname storefront>` vào Railway để frontend dùng `NEXT_PUBLIC_SITE_URL` duy nhất. Trước khi xem đây là phương án deploy được, xác nhận Netlify build adapter/runtime hỗ trợ các tính năng Next.js đang dùng và proxy/rewrite `/api/*` hoạt động đúng; không giả định hai nền tảng xử lý Next.js giống Vercel.
 
 ## Quy trình deploy ít thao tác và ít lỗi
 
@@ -102,7 +102,7 @@ Quy trình khuyến nghị:
 - Theo yêu cầu vận hành, không tạo database khác. Candidate chỉ được dùng MongoDB credential có quyền đọc, cùng namespace production; không cấp credential ghi.
 - Backend có gate `DEPLOYMENT_CANDIDATE_READ_ONLY=true`: từ chối HTTP method ghi, chặn mọi đường dẫn webhook ở mọi method, không chạy worker/scheduler ghi dữ liệu và từ chối Socket.IO. Candidate phải đồng thời dùng `MONGO_READ_ONLY_URI`; nếu biến này thiếu, backend không kết nối bằng `MONGO_URI` dự phòng. Analytics cache-clear chỉ nhận POST. Policy có test offline nhưng chưa được triển khai trên Render, kiểm thử với MongoDB quyền đọc thực tế hoặc audit hết side effect của mọi GET endpoint; không kết nối candidate cho tới khi các kiểm tra này hoàn tất.
 - Tạo candidate backend Render và frontend Vercel Preview từ nhánh phù hợp; frontend dùng Root Directory `online-store-frontend`. Lấy URL do từng dashboard cấp.
-- Khi đã có read-only gate, cấu hình `NEXT_PUBLIC_API_BASE_URL` của Vercel Preview thành URL candidate Render; không cho candidate thực hiện mutation trên dữ liệu production.
+- Khi đã có read-only gate, gắn candidate Render với backend custom domain theo quy ước `backend.<hostname storefront>` trước khi build Vercel Preview; không cho candidate thực hiện mutation trên dữ liệu production.
 - Kiểm thử riêng cách Vercel xử lý SSR, image optimization, rewrites/proxy `/api/*`, cookies và websocket; nếu tính năng nào không tương thích thì dừng trước khi gắn hostname production.
 - Không đưa token, secret, connection string hoặc giá trị biến môi trường nhạy cảm vào tài liệu, Git, log hay ảnh chụp.
 
@@ -117,7 +117,7 @@ Chỉ sau khi read-only gate và giới hạn truy cập được xác minh, ki�
 - Theo dõi log của Vercel/Render; nếu có request mutation tới database production, dừng candidate và thu hồi quyền truy cập cho tới khi nguyên nhân được khắc phục.
 - Chỉ chạy kiểm thử ghi có kiểm soát sau khi luồng production đã được chuyển và có xác nhận rõ ràng về tác động.
 
-Frontend có một số luồng sử dụng `BACKEND_URL` trực tiếp ngoài các request `/api/*` (ví dụ URL ảnh và Socket.IO). Vì vậy chỉ đổi rewrite chưa đủ để xác nhận toàn bộ ứng dụng hoạt động trên backend Render hoặc Railway; cần kiểm thử từng luồng và cấu hình build/runtime tương ứng.
+Frontend dùng backend origin suy từ `NEXT_PUBLIC_SITE_URL` (hoặc Builder override) cho SSR và Socket.IO; vì vậy chỉ đổi rewrite chưa đủ để xác nhận toàn bộ ứng dụng hoạt động trên backend Render hoặc Railway. Cần kiểm thử từng luồng và xác nhận custom domain backend trỏ đúng dịch vụ.
 
 ## Cơ chế chuyển toàn bộ
 

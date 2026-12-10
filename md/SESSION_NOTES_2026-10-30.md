@@ -88,7 +88,7 @@ Bài học: với cổng thanh toán có chữ ký HMAC, phải biết chính x�
 
 ## 5. Deploy qua Cloudflare Tunnel: kinh nghiệm tích lũy
 
-- **Tunnel config**: `npm run tunnel` dùng `scripts/tunnel.js` + `.cloudflared/config.windows.yml`. Backend bind localhost, tunnel expose ra `backend.manln.online`; frontend Next.js rewrite `/api/:path*` → `NEXT_PUBLIC_API_BASE_URL` (mặc định production domain). CORS allowlist gồm `manln.online`, `backend.manln.online`, localhost.
+- **Tunnel config**: `npm run tunnel` dùng `scripts/tunnel.js` + `.cloudflared/config.windows.yml`. Backend bind localhost, tunnel expose ra `backend.manln.online`; frontend Next.js rewrite `/api/:path*` suy từ `NEXT_PUBLIC_SITE_URL`, với `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` làm override riêng cho Builder. CORS allowlist gồm `manln.online`, `backend.manln.online`, localhost.
 - **Bẫy binary**: từng gặp `cloudflared.exe` là Git LFS pointer (file văn bản) → `spawn UNKNOWN`. Kiểm tra header `MZ` trước khi spawn (`hasWindowsExecutableHeader`); fix là tải binary Windows chính thức thay file pointer.
 - **Timeout khi response chậm**: tunnel/proxy cắt kết nối với request xử lý ~110s (case import 500 ở mục 2). Request nặng phải chia chunk; không tăng vô hạn timeout mà giảm size payload.
 - **trust proxy**: backend set `trust proxy 'loopback'` để lấy đúng IP client từ header khi qua tunnel; rate limiter per-IP chỉ chính xác khi cấu hình này đúng.

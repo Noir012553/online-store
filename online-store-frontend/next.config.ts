@@ -66,7 +66,7 @@ const nextConfig: NextConfig = {
     }
   }
   const backendUrl = builderBackendUrl || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
-  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL for storefront builds or NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN for Builder builds. See online-store-frontend/.env.example.');
+  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL before building the frontend. See online-store-frontend/.env.example.');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
   return {
