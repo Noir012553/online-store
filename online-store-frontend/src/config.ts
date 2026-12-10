@@ -26,6 +26,9 @@ export const getBackendOrigin = (): string => {
     return backendOriginFromStorefront(hostname);
   }
 
+  const backendUrl = process.env.BACKEND_URL?.trim();
+  if (backendUrl) return backendUrl.replace(/\/+$/, '');
+
   const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   return storefrontUrl ? backendOriginFromStorefrontUrl(storefrontUrl) : '';
 };

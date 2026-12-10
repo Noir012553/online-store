@@ -65,7 +65,7 @@ const nextConfig: NextConfig = {
       storefrontBackendUrl = '';
     }
   }
-  const backendUrl = builderBackendUrl || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+  const backendUrl = builderBackendUrl || process.env.BACKEND_URL?.trim() || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
   if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL for storefront builds or NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN for Builder builds. See online-store-frontend/.env.example.');
   const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
 
