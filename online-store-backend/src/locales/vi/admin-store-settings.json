@@ -25,7 +25,7 @@
   "brand": "Thương hiệu",
   "store_name": "Tên cửa hàng",
   "site_domain": "Tên miền website",
-  "site_domain_help": "Nhập origin HTTPS của cửa hàng, có thể bỏ https://. Dùng cho SEO, link storefront và allowlist CORS/Socket.IO. Frontend suy API thành backend.<domain cửa hàng> từ NEXT_PUBLIC_SITE_URL; NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN chỉ dùng để ghi đè backend riêng cho Builder. Cookie đăng nhập dùng chung cho các subdomain cùng domain gốc; đổi domain có thể yêu cầu đăng nhập lại. Lưu mục này không đổi DNS, hostname public, Tunnel/Worker hay cấu hình đối tác.",
+  "site_domain_help": "Nhập origin HTTPS của cửa hàng, có thể bỏ https://. Dùng cho SEO, link storefront và allowlist CORS/Socket.IO. Frontend suy API thành backend.<domain cửa hàng> từ NEXT_PUBLIC_SITE_URL ở mọi môi trường frontend. Cookie đăng nhập dùng chung cho các subdomain cùng domain gốc; đổi domain có thể yêu cầu đăng nhập lại. Lưu mục này không đổi DNS, hostname public, Tunnel/Worker hay cấu hình đối tác.",
   "support_email": "Email hỗ trợ",
   "logo_main": "Logo chính",
   "logo_dark": "Logo nền tối",

@@ -17,8 +17,8 @@ const backendOriginFromStorefrontUrl = (storefrontUrl: string): string => {
 };
 
 export const getBackendOrigin = (): string => {
-  const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim().replace(/\/+$/, '');
-  if (builderBackendOrigin) return builderBackendOrigin;
+  const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (storefrontUrl) return backendOriginFromStorefrontUrl(storefrontUrl);
 
   if (typeof window !== 'undefined') {
     const { hostname } = window.location;
@@ -26,11 +26,7 @@ export const getBackendOrigin = (): string => {
     return backendOriginFromStorefront(hostname);
   }
 
-  const backendUrl = process.env.BACKEND_URL?.trim();
-  if (backendUrl) return backendUrl.replace(/\/+$/, '');
-
-  const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  return storefrontUrl ? backendOriginFromStorefrontUrl(storefrontUrl) : '';
+  return process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '';
 };
 
 export const BACKEND_URL = getBackendOrigin();
