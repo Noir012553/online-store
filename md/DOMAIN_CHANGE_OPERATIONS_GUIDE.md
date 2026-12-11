@@ -26,6 +26,82 @@ Mua domain mới không tự chuyển website sang domain đó. Cần cấu hìn
 - Browser REST gọi same-origin `/api`; Next.js rewrite, SSR và Socket.IO dùng cùng backend origin được resolve từ `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` hoặc `BACKEND_URL` khi build/start. `/admin/deployment` chỉ chuyển nguồn traffic theo hostname Worker đã cấu hình, không đổi hostname public hay DNS. Giao diện `/admin/domain` chỉ lưu `siteUrl`, không báo rằng toàn bộ domain đã chuyển. Quản lý đổi tên miền là bước riêng sau bước Chuyển luồng deploy trong quy trình Admin.
 - `FRONTEND_URL` là fallback khi `siteUrl` trống; `NEXT_PUBLIC_SITE_URL` cung cấp storefront origin cho SEO/fallback. `BACKEND_URL` là HTTPS origin backend/API dùng nhất quán cho Next rewrite, SSR, Socket.IO và backend-generated links; `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` chỉ ghi đè origin đó trên Builder. Đảm bảo backend hostname tương thích với CORS, cookie và Socket.IO.
 
+## Runbook: chuyển hai domain mua tại Nhân Hòa
+
+Dùng `DOMAIN_A` và `DOMAIN_B` dưới đây làm chỗ giữ chỗ; thay bằng tên miền thật khi lập bảng triển khai, không ghi mật khẩu, API token, Tunnel token hoặc Access secret vào tài liệu này. Tài liệu không biết hai domain bạn mua là gì, đang dùng nhà cung cấp frontend/backend nào, hay domain thứ hai định làm gì, nên hãy chốt các mục ở phần 1 trước khi thay đổi DNS.
+
+### 1. Chọn vai trò của hai domain trước
+
+Khuyến nghị an toàn cho cấu hình hiện tại:
+
+| Vai trò | Hostname mẫu | Cấu hình liên quan |
+| --- | --- | --- |
+| Storefront chính | `https://DOMAIN_A` | `/admin/domain` → `branding.siteUrl`; `NEXT_PUBLIC_SITE_URL` là fallback SEO |
+| Backend/API | `https://api.DOMAIN_A` | `BACKEND_URL`; nếu đi qua Worker thì `DEPLOYMENT_PUBLIC_BACKEND_HOST=api.DOMAIN_A` |
+| Domain thứ hai | `DOMAIN_B` | Dùng làm alias chuyển hướng về `DOMAIN_A`, hoặc giữ riêng cho mục đích đã xác định; không tự biến thành API host |
+
+**Không nên mặc định dùng hai domain gốc khác nhau làm storefront và API.** Backend đặt refresh-cookie theo domain storefront, còn Socket.IO kết nối trực tiếp tới backend origin; hai domain gốc khác nhau có thể làm cookie cross-site/Socket.IO không hoạt động như cấu hình cùng domain. Ưu tiên storefront `DOMAIN_A` và API là subdomain `api.DOMAIN_A`; nếu bắt buộc API phải ở `DOMAIN_B`, cần kiểm thử đăng nhập/refresh, cookie, CORS, Socket.IO, checkout và OAuth trên staging trước khi cutover.
+
+Trong mã hiện tại, Worker có đúng một public frontend host và một public backend host; hai hostname phải khác nhau. Hai domain cùng muốn hiển thị hai storefront độc lập hoặc hai frontend alias không được tự hỗ trợ chỉ bằng cách thêm DNS; cần có kế hoạch redirect/Worker routing riêng.
+
+Trước khi tiếp tục, ghi lại: tên đầy đủ của hai domain, vai trò từng hostname, frontend/backend provider, mode traffic hiện tại (`tunnel` hay `vercel-render`), quyền quản lý Cloudflare zone/Worker/Tunnel và ai có quyền rollback. Lấy origin backend từ dashboard provider, không đoán URL. Tài liệu trạng thái hiện ghi production Worker dùng route theo hostname; xác minh trạng thái đang chạy ngay trước khi thay đổi.
+
+### 2. Thêm từng domain vào Cloudflare và chuẩn bị DNS
+
+Nếu muốn Cloudflare quản lý DNS/Tunnel/Worker cho mỗi domain gốc:
+
+1. Đăng nhập Cloudflare, onboard `DOMAIN_A` như một zone riêng, sau đó lặp lại với `DOMAIN_B` nếu domain thứ hai cũng cần Cloudflare. Mỗi zone có cặp nameserver được Cloudflare cấp riêng; không lấy cặp của domain kia và không dùng nameserver Cloudflare mẫu từ Internet.
+2. Trước khi đổi nameserver, kiểm kê toàn bộ record đang dùng: `A`, `AAAA`, `CNAME`, `MX`, `TXT` (SPF/DKIM/DMARC, xác minh Google/OAuth), subdomain API/CDN và các record TXT xác minh khác. Cloudflare scan có thể thiếu record; tạo/đối chiếu thủ công. Nếu domain chưa có dịch vụ email thì không tạo MX theo phỏng đoán.
+3. Nếu DNSSEC đang bật ở registrar/provider DNS cũ, xử lý DS/DNSSEC theo hướng dẫn của Cloudflare trước khi chuyển; cấu hình DS cũ lệch với nameserver mới có thể làm domain không phân giải được. Bật lại DNSSEC chỉ sau khi Cloudflare zone active và cấu hình DS mới đã đồng bộ.
+4. Giữ zone cũ và DNS cũ hoạt động trong thời gian chuyển tiếp. Không xóa domain cũ, zone cũ hoặc Tunnel cũ trước khi hostname mới được xác minh.
+
+Nhân Hòa hướng dẫn thao tác đổi nameserver trong hệ thống DNS của họ tại [`zonedns.vn`](https://zonedns.vn/): đăng nhập → chọn đúng domain → **Đổi DNS** → nhập chính xác nameserver được Cloudflare cấp cho domain đó → cập nhật. Làm riêng cho từng domain cần chuyển DNS. Thao tác này đổi nơi quản lý DNS; sau khi Cloudflare trở thành authoritative, các record phải được quản lý ở Cloudflare, không phải ở DNS cũ của Nhân Hòa. Xác minh trạng thái zone trong Cloudflare và có thể tra cứu nameserver qua [`whois.nhanhoa.com`](https://whois.nhanhoa.com/). Không có thời gian lan truyền cố định bảo đảm; đợi trạng thái authoritative cập nhật trước khi tiếp tục.
+
+### 3. Cấu hình hostname public và upstream đúng lớp
+
+**Nếu production đang đi qua Cloudflare Worker** (như cấu hình được ghi nhận trong repo):
+
+1. Thêm custom domain vào hosting frontend/backend tương ứng và chờ TLS/HTTPS sẵn sàng trước khi chuyển traffic. Với Vercel/Render, khai báo hostname trong đúng project/service và lấy origin backend thật từ dashboard.
+2. Cập nhật Worker production variables `DEPLOYMENT_PUBLIC_FRONTEND_HOST=DOMAIN_A` và `DEPLOYMENT_PUBLIC_BACKEND_HOST=api.DOMAIN_A` (hoặc hostname đã được phê duyệt). Trong repo, giá trị mặc định hiện nằm ở `cloudflare/deployment-router/wrangler.toml`; nếu production đang quản lý variables trong Cloudflare dashboard thì cập nhật đúng environment production ở đó. Không chỉ sửa file mà quên deploy Worker.
+3. Gắn Worker route/custom domain cho hostname frontend trong zone `DOMAIN_A` và API trong zone chứa API hostname. Nếu API nằm trên `DOMAIN_B`, phải gắn route trong zone `DOMAIN_B` nữa. Worker so khớp chính xác hostname với hai biến trên; hai biến phải khác nhau.
+4. Tạo/điều chỉnh DNS theo loại Worker route/custom domain đang dùng, bảo đảm hostname được Cloudflare proxy và route gắn đúng Worker. Không nhập một IP A record tùy ý và không giả định deploy Worker tự tạo mọi DNS/route.
+5. Khi Worker upstream là Vercel/Render, các Tunnel origins không phải nơi nhận traffic production ở mode đó. Có thể giữ Tunnel làm rollback, nhưng giữ nguyên origins cũ chỉ khi domain/zone cũ và Tunnel DNS/ingress tiếp tục được duy trì.
+
+**Nếu muốn public hostname đi trực tiếp qua Cloudflare Tunnel thay vì Worker:**
+
+1. Trong tunnel đang chạy `cloudflared`, tạo Published Application/hostname mới cho đúng service. Frontend và backend phải trỏ đúng service/port hiện tại (tài liệu trước ghi local frontend `3000` và backend `5000`; xác minh máy chạy thực tế trước khi dùng).
+2. Tạo DNS CNAME trong zone Cloudflare cho mỗi hostname Tunnel, target là UUID tunnel được Cloudflare cấp dạng `<UUID>.cfargotunnel.com`, bật proxy; đồng thời xác nhận hostname/service mapping trong Tunnel. Không nhập IP/UUID đoán trước.
+3. Nếu Worker vẫn đứng trước public hostname, không thêm direct-Tunnel route cho cùng hostname theo cách vượt qua Worker. Giữ public hostname tách biệt với Tunnel origin để tránh vòng lặp.
+4. Tunnel origin `TUNNEL_FRONTEND_ORIGIN`/`TUNNEL_BACKEND_ORIGIN` phải là hostname trỏ trực tiếp tới service Tunnel, không phải public hostname đã đi qua Worker. Nếu chuyển origin khỏi `*.manln.online`, tạo DNS/ingress mới, bảo vệ hostname mới bằng Cloudflare Access, cập nhật Worker Secrets `TUNNEL_ACCESS_CLIENT_ID`/`TUNNEL_ACCESS_CLIENT_SECRET` nếu token thay đổi, rồi mới cập nhật origin trong cấu hình deployment và chạy preflight.
+5. Không xóa Tunnel origin cũ cho tới khi preflight frontend `/` và backend `/readyz` đạt, và rollback đã được thử trong cửa sổ an toàn.
+
+DNS CNAME tới Tunnel không tự khởi động Tunnel hoặc bảo đảm service khỏe. DNS record, Tunnel hostname route, origin service, Access policy và Worker route là các cấu hình riêng, cần kiểm tra từng lớp.
+
+### 4. Cập nhật ứng dụng và deploy
+
+1. Đặt `BACKEND_URL` thành HTTPS origin backend/API thật đã provision. Nếu dùng `https://api.DOMAIN_A`, hostname đó phải được cấu hình trong provider/Worker và trỏ tới backend khỏe. Frontend đọc biến này cho rewrite, SSR và Socket.IO, nên thay đổi cần rebuild/redeploy frontend.
+2. Đồng bộ `NEXT_PUBLIC_SITE_URL=https://DOMAIN_A` nếu cần SEO fallback/build; `FRONTEND_URL` là fallback storefront ở backend. Không đặt `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` trừ khi Builder cần một backend khác; biến này ưu tiên cao hơn `BACKEND_URL`.
+3. Mở Admin → bước 4 **Quản lý đổi tên miền** (`/admin/domain`) và lưu `https://DOMAIN_A` (chỉ HTTPS origin, không path/query). Đây chỉ cập nhật `branding.siteUrl`; không tự đổi DNS, Worker, Tunnel, provider URLs hay `BACKEND_URL`.
+4. Mở bước 3 **Chuyển luồng deploy** để kiểm tra trạng thái/upstream và chạy preflight phù hợp. Trang này lưu origin tham chiếu, không tự thêm domain vào Nhân Hòa, Cloudflare, Vercel hay Render.
+5. Nếu `DOMAIN_B` là alias, cấu hình redirect HTTPS từ `DOMAIN_B` sang `DOMAIN_A` ở Cloudflare/hosting sau khi cả hai host đã hoạt động. Không lưu `DOMAIN_B` làm domain storefront nếu mục đích là redirect; không bật redirect trước khi DNS/TLS domain đích sẵn sàng.
+6. Cập nhật callback OAuth/thanh toán, webhook, CDN/R2, email DNS và Search Console chỉ khi hostname tương ứng thật sự thay đổi. Callback đã lưu ở provider không tự đổi theo `siteUrl`.
+
+### 5. Kiểm tra, cutover và rollback
+
+Thực hiện trước ở staging hoặc hostname kiểm thử; không thay đồng thời nameserver, Worker routes, Tunnel origins và app settings trong một thao tác không thể khoanh vùng lỗi.
+
+- Xác nhận Cloudflare báo zone active và nameserver tại Nhân Hòa khớp chính xác nameserver được cấp cho từng zone.
+- Kiểm tra DNS cho apex/www, API, Tunnel origins, MX/TXT và CDN; xác nhận TLS hợp lệ, không có DNSSEC mismatch.
+- Kiểm tra frontend `/`, API `/readyz`, browser `/api` rewrite, đăng nhập/refresh, Socket.IO, upload ảnh, canonical/sitemap và CORS. Nếu API ở domain gốc khác storefront, kiểm tra cookie/Socket.IO trên trình duyệt thật kỹ trước cutover.
+- Nếu dùng Worker, xác nhận request host mới vào đúng Worker, Worker host bindings khớp, upstream đúng provider và preflight đạt trước khi chuyển mode/traffic.
+- Giữ bản ghi cấu hình cũ, hostname cũ, Worker variables/routes, Tunnel origins/ingress, `BACKEND_URL` cũ và cách quay lại nameserver. Nếu lỗi, khôi phục từng lớp theo runbook; đổi nameserver ngược có thể không lập tức xóa cache DNS trên toàn mạng.
+- Sau cutover, người dùng có thể cần đăng nhập lại do cookie domain đổi. Theo dõi log và xác nhận không còn request tới origin cũ ngoài redirect/rollback có chủ đích.
+
+### Nguồn hướng dẫn nhà cung cấp
+
+- Nhân Hòa: [đổi nameserver trên tài khoản quản trị](https://wiki.nhanhoa.com/kb/huong-dan-doi-nameserver-ve-cong-ty-nhan-hoa-tren-tai-khoan-quan-tri-ca-nhan/) và [quản lý DNS Cloudflare](https://wiki.nhanhoa.com/kb/huong-dan-tao-ban-ghi-tren-cloudfare/).
+- Cloudflare: [cập nhật nameserver tại registrar bên ngoài](https://developers.cloudflare.com/dns/nameservers/update-nameservers/) và [DNS record cho Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/routing-to-tunnel/dns/).
+
 ## Checklist chuyển domain
 
 ### 1. Xác định phạm vi domain
