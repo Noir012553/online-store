@@ -1,4 +1,8 @@
-const MODES = new Set(["tunnel", "vercel-render"]);
+const LANES = {
+  tunnel: { frontend: "tunnelFrontend", backend: "tunnelBackend", requiresTunnelAccess: true },
+  "vercel-render": { frontend: "vercelFrontend", backend: "renderBackend", requiresTunnelAccess: false },
+};
+const MODES = new Set(Object.keys(LANES));
 const CONTROL_PATHS = new Set([
   "/__deployment/status",
   "/__deployment/preflight",
@@ -176,28 +180,20 @@ function authorized(request, expected) {
   return Boolean(match && constantTimeTokenEquals(expected, match[1]));
 }
 
-function modeOrigins(mode, origins) {
-  if (mode === "tunnel") {
-    return { frontend: origins.tunnelFrontend, backend: origins.tunnelBackend };
-  }
-  if (mode === "vercel-render") {
-    return { frontend: origins.vercelFrontend, backend: origins.renderBackend };
-  }
-  return null;
+function getLane(mode) {
+  return Object.hasOwn(LANES, mode) ? LANES[mode] : null;
 }
 
 async function preflight(mode, origins, healthPaths, tunnelAccess) {
-  const selected = modeOrigins(mode, origins);
-  if (!selected || (mode === "tunnel" && !tunnelAccess)) return false;
-  const frontendKey = mode === "tunnel" ? "tunnelFrontend" : "vercelFrontend";
-  const backendKey = mode === "tunnel" ? "tunnelBackend" : "renderBackend";
-  const accessHeaders = mode === "tunnel" ? {
+  const lane = getLane(mode);
+  if (!lane || (lane.requiresTunnelAccess && !tunnelAccess)) return false;
+  const accessHeaders = lane.requiresTunnelAccess ? {
     "CF-Access-Client-Id": tunnelAccess.clientId,
     "CF-Access-Client-Secret": tunnelAccess.clientSecret,
   } : undefined;
   const checks = [
-    [selected.frontend, healthPaths[frontendKey]],
-    [selected.backend, healthPaths[backendKey]],
+    [origins[lane.frontend], healthPaths[lane.frontend]],
+    [origins[lane.backend], healthPaths[lane.backend]],
   ];
 
   const results = await Promise.all(checks.map(async ([origin, path]) => {
@@ -632,12 +628,12 @@ export default {
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "retry-after": "5" },
         });
       }
-      const selected = modeOrigins(mode, config.origins);
-      if (!selected) return json({ error: "Deployment mode is not configured" }, 503);
-      if (mode === "tunnel" && !config.tunnelAccess) {
+      const lane = getLane(mode);
+      if (!lane) return json({ error: "Deployment mode is not configured" }, 503);
+      if (lane.requiresTunnelAccess && !config.tunnelAccess) {
         return json({ error: "Tunnel origin access is not configured" }, 503);
       }
-      return await proxy(request, selected[route], mode === "tunnel" ? config.tunnelAccess : null);
+      return await proxy(request, config.origins[lane[route]], lane.requiresTunnelAccess ? config.tunnelAccess : null);
     } catch {
       return json({ error: "Upstream request failed" }, 502);
     }

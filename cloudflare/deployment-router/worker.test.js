@@ -18,7 +18,7 @@ const ORIGINS = {
   RENDER_BACKEND_ORIGIN: "https://api.onrender.com",
 };
 
-function setup(mode = "tunnel") {
+function setup(mode = "tunnel", overrides = {}) {
   const values = new Map([
     ["mode", mode],
     ["runnerHeartbeat", { runnerId: RUNNER_ID, lastHeartbeatAt: Date.now() }],
@@ -53,6 +53,7 @@ function setup(mode = "tunnel") {
     DEPLOYMENT_CONTROL_TOKEN: TOKEN,
     DEPLOYMENT_RUNNER_TOKEN: RUNNER_TOKEN,
     DEPLOYMENT_RUNNER_ID: RUNNER_ID,
+    ...overrides,
   };
   const stateObject = new DeploymentState(serialState, env);
   env.DEPLOYMENT_STATE = {
@@ -132,6 +133,55 @@ test("Vercel and Render preflight never sends Tunnel Access credentials", async 
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { mode: "vercel-render", passed: true });
   });
+});
+
+test("each lane checks its own configured frontend and backend health paths", async () => {
+  const { env } = setup("tunnel", {
+    TUNNEL_FRONTEND_HEALTH_PATH: "/tunnel-ui-health",
+    TUNNEL_BACKEND_HEALTH_PATH: "/tunnel-api-health",
+    VERCEL_FRONTEND_HEALTH_PATH: "/vercel-health",
+    RENDER_BACKEND_HEALTH_PATH: "/render-health",
+  });
+  const calls = [];
+  await withFetch(async (url, init) => {
+    calls.push({ url, hasAccess: new Headers(init.headers).has("CF-Access-Client-Id") });
+    return new Response("ok");
+  }, async () => {
+    for (const mode of ["tunnel", "vercel-render"]) {
+      const response = await worker.fetch(request("/__deployment/preflight", {
+        method: "POST", body: { mode },
+      }), env);
+      assert.equal(response.status, 200);
+    }
+  });
+  assert.deepEqual(calls, [
+    { url: "https://tunnel-frontend.example.net/tunnel-ui-health", hasAccess: true },
+    { url: "https://tunnel-backend.example.net/tunnel-api-health", hasAccess: true },
+    { url: "https://store.vercel.app/vercel-health", hasAccess: false },
+    { url: "https://api.onrender.com/render-health", hasAccess: false },
+  ]);
+});
+
+test("unknown lanes cannot preflight, cut over, or route traffic", async () => {
+  for (const mode of ["netlify-railway", "__proto__", "constructor"]) {
+    const { env, values, writes } = setup(mode);
+    let calls = 0;
+    await withFetch(async () => { calls++; return new Response("unexpected"); }, async () => {
+      const preflight = await worker.fetch(request("/__deployment/preflight", {
+        method: "POST", body: { mode },
+      }), env);
+      const cutover = await worker.fetch(request("/__deployment/cutover", {
+        method: "POST", body: { mode, confirmed: true, writerHandoffConfirmed: true },
+      }), env);
+      const proxy = await worker.fetch(request("/"), env);
+      assert.equal(preflight.status, 400);
+      assert.equal(cutover.status, 400);
+      assert.equal(proxy.status, 503);
+      assert.equal(values.get("mode"), mode);
+      assert.deepEqual(writes, []);
+      assert.equal(calls, 0);
+    });
+  }
 });
 
 test("preflight rejects extra JSON keys and direct mode changes are disabled", async () => {
@@ -323,6 +373,26 @@ test("stopped completion changes mode only after successful completion preflight
     assert.deepEqual(await completion.json(), { id, status: "succeeded", action: "stopTunnelApps" });
     assert.equal(successful.values.get("mode"), "vercel-render");
   });
+});
+
+test("each lane routes both public hosts to its matching origin", async () => {
+  for (const [mode, expected] of [
+    ["tunnel", ["https://tunnel-frontend.example.net/", "https://tunnel-backend.example.net/"]],
+    ["vercel-render", ["https://store.vercel.app/", "https://api.onrender.com/"]],
+  ]) {
+    const { env } = setup(mode);
+    const calls = [];
+    await withFetch(async (upstream) => {
+      calls.push(upstream.url);
+      return new Response("ok");
+    }, async () => {
+      for (const host of [PUBLIC_HOSTS.DEPLOYMENT_PUBLIC_FRONTEND_HOST, PUBLIC_HOSTS.DEPLOYMENT_PUBLIC_BACKEND_HOST]) {
+        const response = await worker.fetch(request("/", { host }), env);
+        assert.equal(response.status, 200);
+      }
+    });
+    assert.deepEqual(calls, expected);
+  }
 });
 
 test("ordinary routing preserves path, query, method and body while selecting the host binding", async () => {
