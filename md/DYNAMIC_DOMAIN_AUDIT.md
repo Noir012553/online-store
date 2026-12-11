@@ -19,7 +19,7 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 
 | Nguồn | Phạm vi / ý nghĩa | Validation và hành vi |
 | --- | --- | --- |
-| Admin Store Settings: `branding.siteUrl` | Domain chính của storefront; lưu runtime trong DB. | `online-store-frontend/src/pages/admin/settings.tsx:191–197`; backend chuẩn hóa thành HTTPS origin, cho phép nhập có/không `https://`: `online-store-backend/src/controllers/storeSettingsController.js:62–76, 85–110`. |
+| Admin Domain Management: `branding.siteUrl` | Domain chính của storefront; lưu runtime trong DB ở bước riêng sau cấu hình deployment. | `online-store-frontend/src/pages/admin/domain.tsx`; backend chuẩn hóa thành HTTPS origin, cho phép nhập có/không `https://`: `online-store-backend/src/controllers/storeSettingsController.js:62–76, 85–110`. |
 | `NEXT_PUBLIC_SITE_URL` | Storefront origin cho SEO/fallback, không phải backend/API origin. | Được đọc ở `online-store-frontend/src/lib/seo.ts:4–17`; đổi giá trị cần rebuild khi dùng làm SEO fallback. |
 | `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` | Override backend origin cho Builder, có ưu tiên cao hơn `BACKEND_URL`. | Được resolve trong `online-store-frontend/next.config.ts`; origin công khai được dùng chung cho rewrite, SSR và Socket.IO. |
 | `BACKEND_URL` | HTTPS origin backend/API đã provision, không phụ thuộc `branding.siteUrl`. | Next config dùng làm origin frontend mặc định; backend runtime và gợi ý PayPal ưu tiên biến này trước backend suy từ storefront. Frontend restart/rebuild/redeploy khi biến đổi. |
@@ -48,7 +48,7 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 
 ### 2.3. Admin hướng dẫn và cấu hình deployment
 
-- Help text của domain trong Settings là bản dịch tĩnh, giải thích domain dùng cho SEO/link/CORS/Socket.IO chứ không phải Tunnel origin: `online-store-backend/src/locales/vi/admin-store-settings.json` (khóa `site_domain_help`) và `src/pages/admin/settings.tsx:191–197`.
+- Help text của domain trong bước Quản lý đổi tên miền là bản dịch tĩnh, giải thích domain dùng cho SEO/link/CORS/Socket.IO chứ không phải Tunnel origin: `online-store-backend/src/locales/vi/admin-store-settings.json` (khóa `site_domain_help`) và `online-store-frontend/src/pages/admin/domain.tsx`.
 - Trang Admin Deployment tải `branding.siteUrl` một lần khi mount: `online-store-frontend/src/pages/admin/deployment.tsx:433–439`.
 - Trang tạo gợi ý `https://tunnel-frontend.<store-domain>` và `https://tunnel-backend.<store-domain>` từ domain đó: `deployment.tsx:41–62, 735–795`.
 - Các origin Tunnel/Vercel/Render và router URL trong trang là cấu hình upstream tham chiếu; lưu trang này không tự sửa DNS, Worker routes/bindings, Tunnel ingress hay dashboard của hosting. Bản dịch hướng dẫn cũng nói rõ gợi ý cần provision riêng: `online-store-frontend/src/locales/uiFallbacks.json` (khóa `deployment_config_description`, `deployment_origin_suggestion`).
@@ -80,10 +80,10 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 
 ### Lưu `branding.siteUrl`
 
-1. Admin Settings gửi update qua API; backend validate và ghi DB/version/audit.
+1. Bước Quản lý đổi tên miền gửi update qua API; backend validate và ghi DB/version/audit.
 2. Nếu `branding.siteUrl` thay đổi, controller gọi `setStorefrontOrigin()` ngay sau update: `online-store-backend/src/controllers/storeSettingsController.js:155–203`.
 3. Instance nhận request dùng giá trị mới trong memory ngay. Instance khác tự refresh theo cache TTL khoảng 10 giây. Thời gian này không đổi DNS hay hạ tầng.
-4. Trang Settings cập nhật state từ response ngay sau khi lưu: `online-store-frontend/src/pages/admin/settings.tsx:87–105`.
+4. Trang Quản lý đổi tên miền cập nhật state từ response ngay sau khi lưu: `online-store-frontend/src/pages/admin/domain.tsx`.
 5. Trang Deployment không tự subscribe sự kiện thay đổi domain; nó lấy domain khi mount. Nếu đang mở trong tab khi domain vừa đổi, tải lại/mở lại trang để thấy domain và gợi ý mới: `online-store-frontend/src/pages/admin/deployment.tsx:433–439`.
 6. Header và metadata lấy public settings sau khi ứng dụng mount. Tab đang mở không có cơ chế broadcast/real-time cho mọi branding; tải lại trang để xác nhận nội dung mới: `src/components/Header.tsx:37–54`, `src/pages/_app.tsx:305–314`.
 
@@ -135,7 +135,7 @@ Các giá trị bí mật/API token không ghi vào tài liệu này; lấy từ
 
 ### Chuyển và xác minh
 
-- [ ] Cập nhật `branding.siteUrl` qua Admin Settings.
+- [ ] Cập nhật `branding.siteUrl` qua bước Admin Quản lý đổi tên miền.
 - [ ] Tải lại trang Deployment để kiểm tra domain gợi ý; xác minh DNS/Tunnel/Worker riêng, không coi gợi ý là đã provision.
 - [ ] Kiểm tra homepage, product SSR, API translation/currency, sitemap, canonical/hreflang và ảnh.
 - [ ] Kiểm tra login, refresh cookie, Google OAuth, Socket.IO, email xác minh/reset/unsubscribe và callback payment trong quy trình an toàn của provider.
@@ -147,6 +147,6 @@ Các giá trị bí mật/API token không ghi vào tài liệu này; lấy từ
 
 - Đã thống nhất frontend rewrite, SSR và Socket.IO qua `APP_BACKEND_ORIGIN`, được resolve từ `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → localhost development. Backend origin phải là origin HTTPS công khai, không chứa credentials hoặc path.
 - Đã đặt `BACKEND_URL` làm ưu tiên backend runtime và gợi ý PayPal webhook trước host suy từ storefront.
-- Đã cập nhật `.env.example`, help text tiếng Việt/Anh cho Store Settings/Deployment, `DOMAIN_CHANGE_OPERATIONS_GUIDE.md` và `DEPLOYMENT_FLOW_SWITCHING_GUIDE.md`.
+- Đã cập nhật `.env.example`, help text tiếng Việt/Anh cho Store Settings/Deployment và `DOMAIN_CHANGE_OPERATIONS_GUIDE.md`; UI admin có bước Quản lý đổi tên miền riêng sau bước Chuyển luồng deploy.
 - OAuth/payment callback, email-provider, CDN, GHN và deployment control-plane URLs vẫn là cấu hình riêng theo nhà cung cấp; không tự chuyển theo storefront domain.
 - Cần chạy regression tests và xác minh `BACKEND_URL` thực tế ở từng môi trường. Với backend khác origin storefront, phải xác minh DNS/TLS, CORS credentials, cookie, Socket.IO và callback trước cutover.
