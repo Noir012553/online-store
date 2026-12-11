@@ -4,6 +4,16 @@
 
 Một thao tác Super Admin có preflight và xác nhận, dùng runner độc lập dừng hai service WinSW cũ rồi chuyển mode đồng bộ sang Vercel + Render. Nếu stop hoặc health check target thất bại, Worker xếp job start để phục hồi Tunnel.
 
+## Đề xuất mở rộng nhiều deployment lane — chưa triển khai
+
+- Mục tiêu vận hành là cho Super Admin chủ động chuyển lane production giữa Tunnel, Vercel + Render và các cặp nền tảng khác trong tương lai; không phải bật/tắt luân phiên các connector của cùng một Tunnel. Các replica `cloudflared` cùng Tunnel đều phục vụ một cấu hình origin/lane.
+- Giao diện `/admin/deployment` hiện chỉ điều phối hai mode `tunnel` và `vercel-render`; chọn Vercel, Render hoặc cả hai ở source-control chỉ deploy staging, không tạo lựa chọn production lane mới. Worker, backend và Windows runner cũng đang hard-code hai mode cùng các action `startTunnelApps`/`stopTunnelApps`.
+- Mở rộng routing về kỹ thuật là khả thi, nhưng cần registry lane và orchestration allowlist đồng bộ qua UI, backend, Worker/Durable Object và runner. Mỗi lane cần origin, health path, revision, preflight/smoke test, hành động chuyển/rollback và audit riêng.
+- Điều kiện chặn trước khi cho phép nhiều lane có backend production: fencing/lease ở tầng database để chỉ lane active được phép ghi, bao gồm API, worker/scheduler và tác vụ nền. Lease của job trong Worker chỉ bảo vệ job chuyển luồng, không fencing quyền ghi MongoDB. Chưa có cơ chế này thì chuyển tuần tự trong maintenance window, dừng và làm quiescent backend nguồn trước khi cấp quyền ghi cho backend đích; không để hai backend cùng ghi.
+- Cần kiểm thử mọi cặp chuyển đổi, lỗi một phần, timeout, runner/provider offline, rollback và hoạt động sau cutover; health check không thay thế kiểm thử chức năng. Deploy staging và cutover production phải tiếp tục là hai thao tác tách biệt.
+- Không tự động chuyển lane theo timer hoặc health signal ở giai đoạn đầu; chỉ cân nhắc sau khi định nghĩa rõ tiêu chí, thời gian ổn định, chống dao động, fencing và quy trình rollback.
+- Trạng thái hiện tại: đây là yêu cầu/định hướng đã ghi nhận, chưa có implementation, UI chọn lane tổng quát, hỗ trợ lane thứ ba hoặc database write fencing. Không bật thêm lane production chỉ bằng cách sửa mode Worker.
+
 ## Cập nhật vận hành — 2026-11-28
 
 - Production đang ở Worker mode `vercel-render`; Worker status gần nhất báo `activeJob: null`, `runnerOnline: false`. Cả bốn WinSW service local đang dừng có chủ đích.
