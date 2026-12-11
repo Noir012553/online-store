@@ -178,7 +178,8 @@ Không ghi giá trị đầy đủ của `.env` vào tài liệu này vì các d
 - Không thể kết luận đã tìm thấy tất cả mọi nơi: lệnh chỉ quét các phần mở rộng văn bản đã liệt kê, bỏ qua một số thư mục và file lớn hơn 5 MB; các file nhị phân, extension chưa được liệt kê, secret store, database và cấu hình deploy từ xa có thể chưa được rà.
 - Lần quét environment scopes `Process`, `User`, `Machine` không in ra biến nào chứa `manln.online`; các giá trị được tìm thấy nằm trong file `.env`/`.env.local`.
 - Chưa kiểm tra Cloudflare dashboard/Worker routes/Tunnel thực tế, Google/GitHub OAuth Console, VNPay, PayPal, hosting variables, provider config trong database, DNS/TLS hay CDN đang phục vụ.
-- Trước khi thay callback/API host sang `backend.manln.ap.vn`, cần xác minh DNS, TLS và health check của backend mới. Lần kiểm tra preview trước đó ghi nhận hostname này chưa phân giải được. Tunnel aliases mới trong source chưa tạo DNS, Published Application, Worker route hay backend custom domain.
+- PowerShell production check ngày 2026-11-28: `Resolve-DnsName manln.ap.vn` chỉ trả SOA (chưa có A/AAAA/CNAME trong kết quả); `backend.manln.ap.vn` trả `DNS name does not exist`; HTTPS `/readyz` lỗi không resolve được hostname. Chưa thể chuyển callbacks/API traffic sang host mới.
+- Tunnel aliases mới trong source chưa tạo DNS, Published Application, Worker route, custom domain hoặc TLS. Provision và xác minh các lớp đó trước khi đổi callback/Worker public host.
 - Vì vậy, kết quả hiện tại là danh sách hostname cũ đã thấy trong repo local cùng các thay đổi source mới, không phải xác nhận toàn bộ production/đối tác đã được kiểm kê hoặc cập nhật.
 
 ## 9. Trạng thái chuẩn hóa

@@ -100,7 +100,18 @@ Resolve-DnsName backend.manln.ap.vn
 Invoke-WebRequest 'https://backend.manln.ap.vn/readyz' -Method Get
 ```
 
-Chỉ tiếp tục với callback/API host nếu DNS resolve đúng về hạ tầng dự kiến, TLS hợp lệ và `/readyz` trả thành công. Nếu backend thực tế ở origin khác, thay URL trong bước sau bằng origin HTTPS chính xác lấy từ Vercel/Render/Cloudflare dashboard.
+Kết quả PowerShell ngày 2026-11-28: truy vấn apex `manln.ap.vn` chỉ trả SOA, chưa có A/AAAA/CNAME trong kết quả; `backend.manln.ap.vn` trả `DNS name does not exist`, và `/readyz` không thể kết nối. Vì vậy hiện chưa thể thay callback/API host hoặc quảng bá storefront mới.
+
+Trong Cloudflare Dashboard, mở đúng zone `manln.ap.vn` → **DNS → Records** và xác nhận zone active. Tài liệu triển khai hiện ghi production dùng Cloudflare Worker Routes, vì vậy hãy giữ cùng mô hình này, không đổi sang Custom Domains trong lúc cutover:
+
+1. Thêm DNS record proxied (orange cloud) cho apex `manln.ap.vn` và hostname `backend.manln.ap.vn`, dùng đúng target frontend/backend được chỉ định trong dashboard Vercel/Render hiện tại. Ở apex dùng CNAME flattening của Cloudflare nếu provider cấp hostname CNAME; không tự đặt IP hoặc target CNAME. Nếu provider đưa hướng dẫn DNS riêng cho custom domain, dùng đúng record họ cấp.
+2. Trong **Workers & Pages → online-store → Settings → Domains & Routes**, thêm route `manln.ap.vn/*` và `backend.manln.ap.vn/*` vào đúng Worker/environment production. Chưa đổi `DEPLOYMENT_PUBLIC_FRONTEND_HOST`/`DEPLOYMENT_PUBLIC_BACKEND_HOST` cho tới thời điểm cutover cặp route.
+3. Chờ record proxied/TLS sẵn sàng và kiểm tra host mới. Ghi lại giá trị routes/variables cũ để có thể rollback cặp hostname cùng nhau.
+
+- Nếu cần Tunnel fallback, provision riêng `tunnel-frontend.manln.ap.vn` và `tunnel-backend.manln.ap.vn` trong **Zero Trust → Networks → Tunnels → đúng tunnel → Public Hostnames**, map lần lượt tới service frontend port `3000` và backend port `5000` đúng trên host Tunnel. DNS Tunnel phải trỏ tới tunnel UUID do Cloudflare cấp. Hai tunnel-origin host này không phải public Worker host.
+- Chờ Cloudflare báo custom domain/TLS active; kiểm tra lại A/AAAA/CNAME và HTTPS. Với Worker đang chỉ cấu hình cặp hostname cũ, hostname mới có thể chưa trả nội dung ứng dụng cho tới khi public host variables/routes được cutover; không đổi callback chỉ dựa trên việc DNS đã resolve.
+
+Sau khi DNS/TLS và upstream đã provision, mới thực hiện cutover Worker ở bước 3, kiểm tra storefront/API/`readyz`, rồi cập nhật callback/provider ở bước 4. Nếu backend thực tế dùng origin khác, thay host trong các URL dưới đây bằng origin HTTPS chính xác lấy từ hosting dashboard.
 
 #### 2. Cập nhật biến môi trường theo đúng nơi chạy
 
