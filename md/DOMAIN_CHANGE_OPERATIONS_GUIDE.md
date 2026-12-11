@@ -86,6 +86,61 @@ DNS CNAME tới Tunnel không tự khởi động Tunnel hoặc bảo đảm ser
 5. Với staging, chỉ dùng `https://manln.io.vn` trong môi trường tương ứng sau khi domain đó được provision; không ghi đè storefront production bằng domain test.
 6. Cập nhật callback OAuth/thanh toán, webhook, CDN/R2, email DNS và Search Console chỉ khi hostname tương ứng thật sự thay đổi. Callback đã lưu ở provider không tự đổi theo `siteUrl`.
 
+### Cập nhật env và dashboard theo hostname mục tiêu
+
+Thực hiện theo thứ tự dưới đây. `https://manln.ap.vn` là storefront đã chốt. `https://backend.manln.ap.vn` chỉ dùng nếu DNS/TLS/backend hoặc Worker route đã được provision và `/readyz` trả 2xx; hiện trạng trước đó ghi nhận hostname backend chưa phân giải được. Nếu backend provider cấp một hostname khác, dùng đúng hostname trong dashboard và đặt `BACKEND_URL` rõ ràng thay vì dùng giá trị suy đoán.
+
+#### 1. Xác minh backend đích trước
+
+Trong PowerShell, kiểm tra DNS và endpoint trước khi đổi callback:
+
+```powershell
+Resolve-DnsName manln.ap.vn
+Resolve-DnsName backend.manln.ap.vn
+Invoke-WebRequest 'https://backend.manln.ap.vn/readyz' -Method Get
+```
+
+Chỉ tiếp tục với callback/API host nếu DNS resolve đúng về hạ tầng dự kiến, TLS hợp lệ và `/readyz` trả thành công. Nếu backend thực tế ở origin khác, thay URL trong bước sau bằng origin HTTPS chính xác lấy từ Vercel/Render/Cloudflare dashboard.
+
+#### 2. Cập nhật biến môi trường theo đúng nơi chạy
+
+Trong local files `online-store-backend/.env` và `online-store-frontend/.env.local`, sửa các key đang có; không chép file `.env` lên chat/Git. Dùng các giá trị sau sau khi backend hostname đã được xác minh:
+
+| File / key | Giá trị mục tiêu | Ghi chú |
+| --- | --- | --- |
+| Backend `FRONTEND_URL` | `https://manln.ap.vn` | Fallback storefront phía backend. |
+| Backend `BACKEND_URL` | Để trống nếu API public thật sự là `https://backend.manln.ap.vn`; nếu không, dùng origin backend đã xác minh. | Đây là override; hostname này hiện chưa được xác nhận DNS. |
+| Frontend `FRONTEND_URL` | `https://manln.ap.vn` | Đầu vào build để suy API host `backend.manln.ap.vn`. |
+| Frontend `NEXT_PUBLIC_SITE_URL` | `https://manln.ap.vn` | SEO/storefront fallback. |
+| Frontend `BACKEND_URL` | Để trống nếu dùng quy ước `backend.<storefront>`; nếu không, dùng backend origin đã xác minh. | Override build-time. |
+| Frontend `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` | Để trống nếu Builder không cần origin khác. | Biến này ưu tiên cao hơn `BACKEND_URL`; giá trị cũ có thể tiếp tục trỏ API sang domain cũ. |
+| Backend `GOOGLE_CALLBACK_URL_PROD` | `https://backend.manln.ap.vn/api/users/auth/google/callback` | Chỉ sau khi host backend mới sẵn sàng và Google Console được cập nhật đúng URI. |
+| Backend `GITHUB_OAUTH_CALLBACK_URL` | `https://backend.manln.ap.vn/api/admin/deployment/source-control/github/callback` | Dùng cho GitHub source-control OAuth App trong Admin Deployment; đăng ký cùng URI ở GitHub. |
+| Backend `VNPAY_RETURN_URL` | `https://manln.ap.vn/return` | Trang frontend hiện tại xử lý return tại `/return`; phải trùng cấu hình VNPay đang dùng. |
+| Backend `VNPAY_CALLBACK_URL` | `https://backend.manln.ap.vn/vnpay-api/webhook/vnpay` | Endpoint IPN root-level theo `src/app.js`; đồng bộ với merchant portal. Alias `/api/payments/webhook/vnpay` cũng có trong ứng dụng, nhưng chọn một URL duy nhất và cấu hình thống nhất. |
+
+Không đổi `R2_PUBLIC_BASE_URL` chỉ vì storefront đổi domain. Chỉ đổi sau khi đã gắn custom domain CDN mới vào đúng R2 bucket, kiểm tra ảnh tải được, rồi cập nhật đồng bộ `R2_PUBLIC_BASE_URL` và `NEXT_PUBLIC_R2_PUBLIC_BASE_URL` nếu frontend build cần tối ưu ảnh qua host đó. `CLOUDFLARE_TUNNEL_HOSTNAME` chỉ cập nhật nếu provider config cụ thể đang dùng tunnel hostname; không thay nó bằng public storefront host.
+
+Các file `.cloudflared/config.windows.yml` và `.cloudflared/config.yaml` trong source hiện khai báo alias `tunnel-frontend.manln.ap.vn`/`tunnel-backend.manln.ap.vn` và giữ route cũ để rollback. Đây mới là file local. Nếu Tunnel chạy bằng token/remote-managed configuration, sửa Published Application hostname trong Cloudflare Zero Trust → Networks → Tunnels → chọn đúng tunnel → Public Hostname; cập nhật hostname và service/port tương ứng ở đó. Xác nhận DNS CNAME và ingress tồn tại trước khi dùng alias mới. `scripts/tunnel.js` có thể chạy Tunnel bằng token nên file local không nhất thiết là cấu hình đang có hiệu lực.
+
+Sau khi sửa `.env.local`, khởi động lại frontend local. Với production, cập nhật cùng key tại dashboard môi trường thực tế: Vercel project → Settings → Environment Variables cho frontend (Production và Preview nếu cần); Render service → Environment cho backend. Chọn đúng scope, lưu rồi tạo deployment/redeploy để build/restart nhận biến mới. Nếu Vercel frontend gọi Worker public API, đặt `FRONTEND_URL=https://manln.ap.vn` và để override rỗng để suy `https://backend.manln.ap.vn`; chỉ đặt `BACKEND_URL` nếu host API khác quy ước.
+
+#### 3. Đồng bộ Cloudflare Worker public host
+
+Trong Cloudflare Dashboard, mở Workers & Pages → Worker `online-store` → Settings → Variables and Secrets → Production. Đặt `DEPLOYMENT_PUBLIC_FRONTEND_HOST=manln.ap.vn` và `DEPLOYMENT_PUBLIC_BACKEND_HOST=backend.manln.ap.vn` chỉ khi backend public host đó đã được provision. Gắn Worker route cho `manln.ap.vn/*` và `backend.manln.ap.vn/*` ở zone tương ứng, kiểm tra DNS proxy/TLS và đảm bảo hostname route khớp chính xác với hai biến. Worker cần giữ đúng các origin upstream hiện tại cho mode đang chạy; không đổi `VERCEL_FRONTEND_ORIGIN`/`RENDER_BACKEND_ORIGIN` thành public Worker URL vì sẽ tạo vòng lặp.
+
+Worker hiện cấu hình đúng một cặp public hostname. Trước khi lưu/deploy thay đổi, ghi lại hai hostname cũ và routes hiện tại để rollback; không giả định old/new host có thể cùng phục vụ qua một Worker config cùng lúc. Giữ route/domain cũ và kế hoạch khôi phục variables; không xóa DNS/Tunnel cũ trong quá trình xác minh.
+
+#### 4. Cập nhật các đối tác chỉ khi host tương ứng đổi
+
+- **Google OAuth:** Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID đang dùng → Authorized redirect URIs. Thêm URI chính xác `https://<backend-host-đã-xác-minh>/api/users/auth/google/callback`; sau đó đặt URI đó vào `GOOGLE_CALLBACK_URL_PROD` ở backend. Không đổi Client ID/secret chỉ vì đổi domain.
+- **GitHub OAuth cho Admin Deployment:** GitHub → Settings → Developer settings → OAuth Apps → ứng dụng đang dùng → Authorization callback URL. Đặt `https://<backend-host-đã-xác-minh>/api/admin/deployment/source-control/github/callback` và cùng giá trị vào `GITHUB_OAUTH_CALLBACK_URL`. Nếu ứng dụng đang dùng loại GitHub App thay vì OAuth App, xác minh callback field tương ứng trước khi lưu.
+- **VNPay:** đăng nhập merchant portal của đúng môi trường (sandbox/production); cập nhật IPN/Callback URL thành `https://<backend-host-đã-xác-minh>/vnpay-api/webhook/vnpay` và Return URL thành `https://manln.ap.vn/return`. Cập nhật cùng URL trong Admin → Provider Catalog → VNPay runtime nếu cấu hình runtime đang được lưu trong database; env không nhất thiết là nguồn đang được dùng. Chạy kiểm thử theo quy trình VNPay sau khi backend nhận request được.
+- **PayPal, nếu đang bật:** Admin → Provider Catalog → PayPal runtime, rà Return, Cancel và Webhook URL; webhook endpoint trong source là `/api/payments/webhook/paypal`. Cập nhật webhook tương ứng ở PayPal Developer Dashboard → My Apps & Credentials → ứng dụng/môi trường đang dùng → Webhooks. Không thay Return/Cancel domain trước khi storefront mới sẵn sàng.
+- **R2/CDN:** trong Cloudflare R2 mở bucket đang phục vụ media, xác minh custom domain public đang gắn. Chỉ khi đổi CDN hostname mới sửa DNS/domain tại Cloudflare và các `R2_PUBLIC_BASE_URL*`/`NEXT_PUBLIC_R2_PUBLIC_BASE_URL` liên quan; không đoán hostname CDN mới.
+
+Không dán secret, token, password, Merchant Secret hoặc toàn bộ dòng `.env` vào chat hay Markdown. Callback phải được kiểm tra exact scheme/host/path ở cả ứng dụng và dashboard đối tác.
+
 ### 5. Kiểm tra, cutover và rollback
 
 Thực hiện trước ở staging hoặc hostname kiểm thử; không thay đồng thời nameserver, Worker routes, Tunnel origins và app settings trong một thao tác không thể khoanh vùng lỗi.

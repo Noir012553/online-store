@@ -168,8 +168,9 @@ Không ghi giá trị đầy đủ của `.env` vào tài liệu này vì các d
 ### Các file khác còn match
 
 - `cloudflare/deployment-router/wrangler.toml`: chứa storefront và backend host cũ; xác minh Worker/route/deployment hiện tại trước khi đổi.
-- `online-store-backend/.cloudflared/config.windows.yml` và `online-store-backend/.cloudflared/config.yaml`: chứa Tunnel ingress hostname cũ; xác minh file nào đang được chạy.
-- `online-store-backend/scripts/test-export-dynamic.test.js`: host cũ trong fixture test; xác định ý nghĩa test trước khi cập nhật.
+- `online-store-backend/.cloudflared/config.windows.yml` và `online-store-backend/.cloudflared/config.yaml`: đã thêm alias Tunnel `tunnel-frontend.manln.ap.vn`/`tunnel-backend.manln.ap.vn` phù hợp service local; giữ các ingress hostname cũ để rollback. Đây chỉ là cấu hình trong repo; xác minh Tunnel đang dùng local file hay remote-managed/token config.
+- `online-store-backend/scripts/test-export-dynamic.test.js`: đã bỏ production host mặc định cũ; production test phải nhận cả hai URL tường minh qua CLI hoặc `EXPORT_FRONTEND_BASE_URL`/`EXPORT_BACKEND_BASE_URL`.
+- `cloudflare/deployment-router/wrangler.toml`: production host không hard-code ở đây; Worker production public hosts được cấu hình trong Cloudflare environment variables.
 - Các file `md/` có nhiều tham chiếu domain cũ; có thể là hướng dẫn, lịch sử hoặc ví dụ. Không thay hàng loạt nếu chưa phân biệt tài liệu vận hành hiện hành với ghi chú lịch sử.
 
 ### Giới hạn và việc chưa xác minh
@@ -177,8 +178,8 @@ Không ghi giá trị đầy đủ của `.env` vào tài liệu này vì các d
 - Không thể kết luận đã tìm thấy tất cả mọi nơi: lệnh chỉ quét các phần mở rộng văn bản đã liệt kê, bỏ qua một số thư mục và file lớn hơn 5 MB; các file nhị phân, extension chưa được liệt kê, secret store, database và cấu hình deploy từ xa có thể chưa được rà.
 - Lần quét environment scopes `Process`, `User`, `Machine` không in ra biến nào chứa `manln.online`; các giá trị được tìm thấy nằm trong file `.env`/`.env.local`.
 - Chưa kiểm tra Cloudflare dashboard/Worker routes/Tunnel thực tế, Google/GitHub OAuth Console, VNPay, PayPal, hosting variables, provider config trong database, DNS/TLS hay CDN đang phục vụ.
-- Trước khi thay callback/API host sang `backend.manln.ap.vn`, cần xác minh DNS, TLS và health check của backend mới. Lần kiểm tra preview trước đó ghi nhận hostname này chưa phân giải được.
-- Vì vậy, kết quả hiện tại là danh sách hostname cũ đã thấy trong repo local, không phải xác nhận toàn bộ production/đối tác đã được kiểm kê hoặc cập nhật.
+- Trước khi thay callback/API host sang `backend.manln.ap.vn`, cần xác minh DNS, TLS và health check của backend mới. Lần kiểm tra preview trước đó ghi nhận hostname này chưa phân giải được. Tunnel aliases mới trong source chưa tạo DNS, Published Application, Worker route hay backend custom domain.
+- Vì vậy, kết quả hiện tại là danh sách hostname cũ đã thấy trong repo local cùng các thay đổi source mới, không phải xác nhận toàn bộ production/đối tác đã được kiểm kê hoặc cập nhật.
 
 ## 9. Trạng thái chuẩn hóa
 

@@ -1,13 +1,16 @@
 # Cloudflare Tunnel Configuration
 # Tunnel: online-store-backend
-# Domain: backend.manln.online
+# New origin: tunnel-backend.manln.ap.vn; legacy route is retained for rollback.
 
 tunnel: e353a2aa-3e0f-4916-8dd7-19228c532a14
 credentials-file: ~/.cloudflared/e353a2aa-3e0f-4916-8dd7-19228c532a14.json
 
 # Ingress rules - route requests to local backend
 ingress:
-  # Route API requests to Express server on port 5000
+  # Tunnel-only hostname used as the Worker upstream
+  - hostname: tunnel-backend.manln.ap.vn
+    service: http://localhost:5000
+  # Legacy public hostname retained until rollback is no longer needed
   - hostname: backend.manln.online
     service: http://localhost:5000
 
