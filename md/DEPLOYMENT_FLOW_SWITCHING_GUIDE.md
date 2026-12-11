@@ -136,7 +136,7 @@ Worker yêu cầu hostname website và API được cấu hình riêng bằng `D
 
 Ý tưởng khả thi: giữ nguyên cặp hostname public và cho Super Admin chủ động chọn lane đang nhận traffic, ví dụ `tunnel`, `vercel-render`, sau đó có thể thêm `netlify-railway` hoặc VPS. Đây là chuyển đổi giữa các cặp frontend/backend hoàn chỉnh, không phải luân phiên các replica `cloudflared`; hai connector của cùng Tunnel vẫn phục vụ cùng một lane. Không tự động đảo lane theo timer nếu chưa có yêu cầu và chính sách riêng.
 
-Hiện UI `/admin/deployment`, backend và Worker chỉ hỗ trợ hai mode production `tunnel` ↔ `vercel-render`. Các lựa chọn Vercel/Render trong phần source-control là target deploy staging riêng, không phải danh sách lane production. Thêm lane mới cần mở rộng đồng bộ UI, API/backend, Worker/Durable Object và runner; Worker hiện hard-code hai cặp origins, còn runner chỉ cho phép hai action bật/tắt service Tunnel.
+Hiện UI `/admin/deployment`, backend và Worker chỉ hỗ trợ hai mode production `tunnel` ↔ `vercel-render`. Các lựa chọn Vercel/Render trong phần source-control là target deploy staging riêng, không phải danh sách lane production. Worker trong source đã có registry cố định ghép hai cặp origins, health path và yêu cầu Tunnel Access cho hai lane hiện hữu. Registry chưa tạo thêm lane production hay thay đổi workflow; thêm lane mới vẫn cần mở rộng đồng bộ UI, API/backend, Worker/Durable Object và runner, trong khi runner hiện chỉ cho phép hai action bật/tắt service Tunnel. Thay đổi registry này chưa được xác minh trên Cloudflare runtime.
 
 Trước khi triển khai nhiều lane, cần thiết kế tối thiểu:
 
