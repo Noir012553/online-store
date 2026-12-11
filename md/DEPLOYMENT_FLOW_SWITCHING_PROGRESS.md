@@ -22,6 +22,14 @@ Một thao tác Super Admin có preflight và xác nhận, dùng runner độc l
 - Chưa triển khai lên Render và chưa xác minh credential/role thực tế trong MongoDB Atlas. Đây chưa phải fencing giữa các deployment lane; các script gọi trực tiếp `mongoose.connect()` hoặc raw MongoDB driver vẫn cần được audit/giới hạn.
 - Bước tiếp theo trước multi-lane write: tạo credential/role per-lane tại Atlas, audit mọi write path và tiến trình nền, xác minh candidate bằng user chỉ đọc thật, sau đó thiết kế quy trình cấp/thu hồi writer quyền theo lease/fencing.
 
+## Sự cố domain `manln.ap.vn` — Cloudflare 525 (2026-12-11)
+
+- Super Admin báo `GET https://manln.ap.vn/` và `/favicon.ico` trả trang Cloudflare `525 SSL handshake failed` lúc `2026-12-11 13:14:25 UTC`; Ray ID `a684c08c1a80b42d`. Nội dung trang cho biết Browser và Cloudflare tại Hong Kong hoạt động, nhưng TLS handshake tới origin thất bại. Đây là báo cáo từ trình duyệt người dùng, chưa được tái kiểm tra độc lập.
+- `manln.ap.vn` là domain storefront mục tiêu mới. Tài liệu trước đó chỉ xác nhận Worker routes `manln.online/*` và `backend.manln.online/*`; chưa có bằng chứng route/DNS/SSL cho `manln.ap.vn` đã được provision. Không tự đổi DNS, route, SSL mode hoặc origin khi chưa xem cấu hình thật.
+- Worker source hiện trả 502 JSON khi upstream `fetch()` lỗi; vì vậy trang 525 làm tăng khả năng request đang đi tới origin qua đường Cloudflare khác thay vì Worker route dự kiến. Đây chỉ là giả thuyết cho tới khi đối chiếu Worker logs/Ray ID và DNS target.
+- Việc Super Admin kiểm thử chuyển đổi Tunnel ↔ Vercel + Render được hoãn theo yêu cầu; chưa ghi nhận cutover hoặc rollback end-to-end đã chạy.
+- Checklist điều tra: (1) Cloudflare DNS của apex `manln.ap.vn`, record type/target/proxy status; (2) Workers & Pages → Domains & Routes xác nhận route `manln.ap.vn/*` gắn đúng Worker; (3) production Worker variables `DEPLOYMENT_PUBLIC_FRONTEND_HOST`/`DEPLOYMENT_PUBLIC_BACKEND_HOST`, các upstream origins và Durable Object mode; (4) Worker logs/Analytics theo Ray ID; (5) nếu DNS trỏ trực tiếp Vercel, kiểm tra domain trong dashboard Vercel và trạng thái certificate; (6) kiểm tra Cloudflare SSL/TLS mode cùng certificate, SNI và cổng 443 của origin thực tế. Chỉ thay cấu hình sau khi xác định đường request và origin đang được dùng.
+
 ## Cập nhật vận hành — 2026-11-28
 
 - Production đang ở Worker mode `vercel-render`; Worker status gần nhất báo `activeJob: null`, `runnerOnline: false`. Cả bốn WinSW service local đang dừng có chủ đích.
@@ -105,5 +113,5 @@ Một thao tác Super Admin có preflight và xác nhận, dùng runner độc l
 
 - Không tạo database staging theo yêu cầu vận hành. Candidate read-only chỉ được dùng cùng database production khi có credential Mongo chỉ đọc đã xác minh; không dùng `MONGO_URI` ghi trên Preview.
 - Không khởi động đồng thời Tunnel và Render có quyền ghi vào cùng database. Chưa xác định được quy trình chuyển từ read-only candidate sang write-enabled production backend; cần runbook vận hành và xác nhận trước cutover.
-- Snapshot gần nhất: production mode `vercel-render`, `activeJob:null`, Runner offline; cần kiểm tra lại trước thao tác vận hành mới.
+- Snapshot gần nhất đã ghi nhận: production mode `vercel-render`, `activeJob:null`, Runner offline; cần kiểm tra lại trước thao tác vận hành mới. Super Admin sẽ kiểm thử chuyển đổi sau; chưa xác minh vận hành end-to-end.
 - Giữ service local ở trạng thái dừng khi production vẫn chạy trên Vercel + Render. Process thủ công đã dừng, ports 3000/5000 trống.

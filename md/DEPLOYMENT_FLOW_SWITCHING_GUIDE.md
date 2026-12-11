@@ -21,6 +21,23 @@ Mục tiêu vận hành là giữ hostname công khai ổn định và chuyển 
 - Source có API/UI Super Admin và Worker control plane cho `tunnel` ↔ `vercel-render`. WinSW XML Backend/Frontend và Tunnel backend root đã chuyển sang `E:\dev-camp\24-9-27`. Production mode gần nhất là `vercel-render`, `activeJob` rỗng; Runner offline. Cả bốn local services dừng có chủ đích vì production tiếp tục chạy trên Vercel + Render. Vercel, Render readiness, Worker preflight và hai public URLs đều đã trả 200 trong lần kiểm tra gần nhất.
 - Source có bước **Quản lý đổi tên miền** riêng tại `/admin/domain` sau bước 3 **Chuyển luồng deploy**. Đây là domain canonical/SEO, không phải Tunnel origin. Preview hiện ghi nhận `GET /api/settings/admin` trả `400 INVALID_SETTINGS_FIELDS`; backend source hiện tại không trả mã này từ GET, nên phải đồng bộ/xác minh backend runtime trước khi tin rằng form đã tải hoặc lưu được.
 
+## Sự cố TLS Cloudflare 525 trên `manln.ap.vn` — 2026-12-11
+
+Đã được báo cáo: `GET https://manln.ap.vn/` và `/favicon.ico` trả Cloudflare `525 SSL handshake failed` lúc `2026-12-11 13:14:25 UTC`, Ray ID `a684c08c1a80b42d`. Đây là lỗi bắt tay TLS giữa Cloudflare và origin được DNS/routing chọn; chưa xác định được origin thực tế hoặc cấu hình nào đang gây lỗi. Báo cáo từ trình duyệt chưa được tái kiểm tra độc lập.
+
+Các route Worker được ghi nhận trước đây thuộc `manln.online` và `backend.manln.online`; chưa xác nhận `manln.ap.vn` đã có DNS record, Worker route, binding hostname production hay origin TLS hợp lệ. Worker code hiện trả 502 khi upstream fetch thất bại, nên 525 có thể gợi ý request đi theo đường origin khác hoặc chưa vào Worker như dự kiến; cần xác nhận bằng log theo Ray ID, không coi đây là kết luận.
+
+Trước khi chỉnh cấu hình, kiểm tra theo thứ tự:
+
+1. Cloudflare DNS: record apex `manln.ap.vn`, loại record, target thực tế và proxy status.
+2. Workers & Pages → Domains & Routes: route `manln.ap.vn/*` có gắn đúng Worker không; đối chiếu với `DEPLOYMENT_PUBLIC_FRONTEND_HOST` production.
+3. Production Worker variables/secrets và Durable Object status: public hostnames, upstream origins, mode hiện tại. Không ghi token hoặc secret vào log/tài liệu.
+4. Worker Logs/Analytics tìm Ray ID `a684c08c1a80b42d` để xác định request có vào Worker hay không.
+5. Nếu DNS trỏ trực tiếp Vercel, kiểm tra `manln.ap.vn` đã được thêm vào đúng project và certificate ở trạng thái active; lấy đúng origin/target từ dashboard, không đoán URL.
+6. Kiểm tra Cloudflare SSL/TLS mode và chứng chỉ/SNI/cổng 443 trên origin đã xác định. Không đổi sang chế độ kém nghiêm ngặt hoặc sửa DNS trước khi biết request đang đi tới đâu.
+
+Không thay DNS, Worker routes, origin hay TLS mode chỉ từ thông báo 525. Sau khi cấu hình đúng được xác nhận, kiểm tra lại storefront và favicon; sau đó mới tiếp tục các bài test ứng dụng. Super Admin sẽ tự kiểm thử cutover/rollback vào thời điểm sau; chưa có kết quả end-to-end mới.
+
 ## Tên miền website và Tunnel origins
 
 Domain storefront production đã chọn là `manln.ap.vn`; `manln.io.vn` dành cho kiểm thử/staging. Ghi nhận trong phần trạng thái hiện tại về `manln.online` là cấu hình cũ cần giữ cho rollback, không phải domain mục tiêu mới. Chưa xác nhận hostname backend/API production mới.
