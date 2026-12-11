@@ -30,7 +30,7 @@
   "brand": "Branding",
   "store_name": "Store name",
   "site_domain": "Website domain",
-  "site_domain_help": "Enter the storefront HTTPS domain, with or without https://. It is used for SEO, storefront links, and CORS/Socket.IO allowlists; it does not change the backend/API origin. Provision the backend/API and set BACKEND_URL before deploying the frontend; Builder can override it with NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN. The login cookie uses the storefront domain, so changing domains may require users to sign in again. Saving this setting does not change DNS, Tunnel/Worker, or partner callbacks.",
+  "site_domain_help": "Enter the storefront HTTPS domain, with or without https://. It is used for SEO, storefront links, and CORS/Socket.IO allowlists; it does not change the backend/API origin. The frontend derives the API origin using the backend.<storefront-hostname> convention; set BACKEND_URL if the backend uses a different hostname. Builder can override it with NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN. The login cookie uses the storefront domain, so changing domains may require users to sign in again. Saving this setting does not change DNS, Tunnel/Worker, or partner callbacks.",
   "support_email": "Support email",
   "logo_main": "Main logo",
   "logo_dark": "Dark-background logo",

@@ -30,7 +30,7 @@
   "brand": "Thương hiệu",
   "store_name": "Tên cửa hàng",
   "site_domain": "Tên miền website",
-  "site_domain_help": "Nhập domain storefront HTTPS, có thể bỏ https://. Dùng cho SEO, link storefront và allowlist CORS/Socket.IO; không đổi backend/API origin. Backend/API phải được provision và cấu hình bằng BACKEND_URL trước khi deploy frontend; Builder có thể ghi đè bằng NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN. Cookie đăng nhập dùng domain storefront; đổi domain có thể yêu cầu đăng nhập lại. Lưu mục này không đổi DNS, Tunnel/Worker hay callback đối tác.",
+  "site_domain_help": "Nhập domain storefront HTTPS, có thể bỏ https://. Dùng cho SEO, link storefront và allowlist CORS/Socket.IO; không đổi backend/API origin. Frontend tự suy API origin theo quy ước backend.<hostname storefront>; đặt BACKEND_URL nếu backend dùng hostname khác. Builder có thể ghi đè bằng NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN. Cookie đăng nhập dùng domain storefront; đổi domain có thể yêu cầu đăng nhập lại. Lưu mục này không đổi DNS, Tunnel/Worker hay callback đối tác.",
   "support_email": "Email hỗ trợ",
   "logo_main": "Logo chính",
   "logo_dark": "Logo nền tối",

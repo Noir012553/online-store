@@ -31,12 +31,40 @@ const remotePatterns = [
 const imageOptimizerSources = [...new Set(remotePatterns.map(({ hostname, protocol }) => `${protocol}://${hostname}`))];
 const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim();
 const configuredBackendOrigin = process.env.BACKEND_URL?.trim();
+const configuredStorefrontOrigin = process.env.FRONTEND_URL?.trim();
+let inferredBackendOrigin = '';
+
+if (!builderBackendOrigin && !configuredBackendOrigin && configuredStorefrontOrigin) {
+  let storefrontUrl: URL;
+  try {
+    storefrontUrl = new URL(configuredStorefrontOrigin);
+  } catch {
+    throw new Error('The configured storefront URL must be an absolute origin.');
+  }
+
+  const isLocalStorefront = ['localhost', '127.0.0.1'].includes(storefrontUrl.hostname);
+  const isAllowedLocalHttp = process.env.NODE_ENV !== 'production' && isLocalStorefront && storefrontUrl.protocol === 'http:';
+  if ((storefrontUrl.protocol !== 'https:' && !isAllowedLocalHttp)
+    || storefrontUrl.username
+    || storefrontUrl.password
+    || storefrontUrl.pathname !== '/'
+    || storefrontUrl.search
+    || storefrontUrl.hash) {
+    throw new Error('The configured storefront URL must be an HTTPS origin without credentials or a path.');
+  }
+
+  if (!isLocalStorefront) {
+    inferredBackendOrigin = `https://backend.${storefrontUrl.hostname.replace(/^www\./i, '')}`;
+  }
+}
+
 const rawBackendOrigin = builderBackendOrigin
   || configuredBackendOrigin
+  || inferredBackendOrigin
   || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
 
 if (!rawBackendOrigin) {
-  throw new Error('Set BACKEND_URL or NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN before building the frontend. See online-store-frontend/.env.example.');
+  throw new Error('Set FRONTEND_URL to derive the backend origin, or set BACKEND_URL or NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN to override it before building. See online-store-frontend/.env.example.');
 }
 
 let parsedBackendOrigin: URL;

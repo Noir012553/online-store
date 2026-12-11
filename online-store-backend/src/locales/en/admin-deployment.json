@@ -4,7 +4,7 @@
   "deployment_description": "Control routing through an independent control plane. The Durable Object mode reflects production traffic only when the hostname is routed through the Worker; this page does not change DNS or provider configuration.",
   "deployment_reload": "Reload",
   "deployment_config_title": "Deployment configuration",
-  "deployment_config_description": "Tunnel suggestions are derived from the store domain but do not confirm DNS provisioning. Configure the backend/API origin separately with BACKEND_URL or the Builder override before deploying the frontend. Get Vercel, Render, and Worker URLs from their dashboards. Saving here does not update Cloudflare or WinSW automatically.",
+  "deployment_config_description": "Tunnel suggestions are derived from the store domain but do not confirm DNS provisioning. The frontend derives the backend/API origin using the backend.<storefront-hostname> convention; set BACKEND_URL or the Builder override only when the backend uses another hostname. Get Vercel, Render, and Worker URLs from their dashboards. Saving here does not update Cloudflare or WinSW automatically.",
   "deployment_store_domain_hint": "Store domain used for suggestions: {domain}",
   "deployment_store_domain_missing": "Could not load the store domain. Configure it in Store Settings to get Tunnel suggestions.",
   "deployment_config_load_error": "Could not load control plane configuration.",

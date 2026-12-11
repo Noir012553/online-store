@@ -37,8 +37,8 @@ let request;
 
 const DEFAULT_URLS = {
   production: {
-    frontend: 'https://manln.online',
-    backend: 'https://backend.manln.online',
+    frontend: '',
+    backend: '',
   },
   local: {
     frontend: 'http://127.0.0.1:3000',
@@ -450,7 +450,6 @@ const writeReport = (reportPath, report) => {
 };
 
 const run = async args => {
-  ({ chromium, request } = loadPlaywright());
   const environment = args.environment || 'production';
   const target = args.target || 'backend';
   if (!DEFAULT_URLS[environment] || !['frontend', 'backend'].includes(target)) {
@@ -458,6 +457,10 @@ const run = async args => {
   }
   const frontendUrl = args.frontendBaseUrl || process.env.EXPORT_FRONTEND_BASE_URL || DEFAULT_URLS[environment].frontend;
   const backendUrl = args.backendBaseUrl || process.env.EXPORT_BACKEND_BASE_URL || DEFAULT_URLS[environment].backend;
+  if (!frontendUrl || !backendUrl) {
+    throw new Error('Production URLs are required; set EXPORT_FRONTEND_BASE_URL and EXPORT_BACKEND_BASE_URL or pass --frontend-base-url and --backend-base-url');
+  }
+  ({ chromium, request } = loadPlaywright());
   const baseUrl = (args.baseUrl || (target === 'frontend' ? frontendUrl : backendUrl)).replace(/\/+$/, '');
   let email = process.env[args.emailEnv || 'EXPORT_TEST_EMAIL']
     || process.env.TEST_ADMIN_EMAIL
@@ -642,6 +645,7 @@ const run = async args => {
   if (args.help) {
     console.log('Usage: node scripts/test-export-dynamic.test.js --environment local --target backend --limit 10 [--report report.json]');
     console.log('Options: --base-url --frontend-base-url --backend-base-url --credential-path --import --import-file --format json|csv --mode insert|update|upsert --commit-import --max-wait-minutes --request-timeout-seconds --poll-interval-seconds --zip-output --tunnel-log');
+    console.log('Production requires both URLs via --frontend-base-url/--backend-base-url or EXPORT_FRONTEND_BASE_URL/EXPORT_BACKEND_BASE_URL.');
     return;
   }
   try {

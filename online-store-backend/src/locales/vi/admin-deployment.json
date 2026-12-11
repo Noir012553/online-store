@@ -4,7 +4,7 @@
   "deployment_description": "Điều khiển định tuyến qua control plane độc lập. Mode trong Durable Object chỉ phản ánh traffic production khi hostname đã gắn Worker route; trang này không thay đổi DNS hoặc cấu hình nhà cung cấp.",
   "deployment_reload": "Tải lại",
   "deployment_config_title": "Cấu hình deployment",
-  "deployment_config_description": "Gợi ý Tunnel lấy từ domain cửa hàng nhưng không xác nhận DNS đã provision. Backend/API origin phải được cấu hình riêng bằng BACKEND_URL hoặc Builder override trước khi deploy frontend. URL Vercel, Render và Worker phải lấy từ dashboard tương ứng. Lưu tại đây không tự cập nhật Cloudflare hoặc WinSW.",
+  "deployment_config_description": "Gợi ý Tunnel lấy từ domain cửa hàng nhưng không xác nhận DNS đã provision. Frontend tự suy backend/API origin theo quy ước backend.<hostname storefront>; dùng BACKEND_URL hoặc Builder override nếu backend có hostname khác. URL Vercel, Render và Worker phải lấy từ dashboard tương ứng. Lưu tại đây không tự cập nhật Cloudflare hoặc WinSW.",
   "deployment_store_domain_hint": "Domain cửa hàng dùng làm gợi ý: {domain}",
   "deployment_store_domain_missing": "Chưa tải được domain cửa hàng. Hãy cấu hình tại Cài đặt cửa hàng để tạo gợi ý Tunnel.",
   "deployment_config_load_error": "Không thể tải cấu hình control plane.",
