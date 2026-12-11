@@ -29,9 +29,37 @@ const remotePatterns = [
   ...r2PublicPatterns,
 ];
 const imageOptimizerSources = [...new Set(remotePatterns.map(({ hostname, protocol }) => `${protocol}://${hostname}`))];
+const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim();
+const configuredBackendOrigin = process.env.BACKEND_URL?.trim();
+const rawBackendOrigin = builderBackendOrigin
+  || configuredBackendOrigin
+  || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+
+if (!rawBackendOrigin) {
+  throw new Error('Set BACKEND_URL or NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN before building the frontend. See online-store-frontend/.env.example.');
+}
+
+let parsedBackendOrigin: URL;
+try {
+  parsedBackendOrigin = new URL(rawBackendOrigin);
+} catch {
+  throw new Error('The configured backend URL must be an absolute origin.');
+}
+const isLocalBackend = ['localhost', '127.0.0.1'].includes(parsedBackendOrigin.hostname);
+const isAllowedLocalHttp = process.env.NODE_ENV !== 'production' && isLocalBackend && parsedBackendOrigin.protocol === 'http:';
+if ((parsedBackendOrigin.protocol !== 'https:' && !isAllowedLocalHttp)
+  || parsedBackendOrigin.username
+  || parsedBackendOrigin.password
+  || parsedBackendOrigin.pathname !== '/'
+  || parsedBackendOrigin.search
+  || parsedBackendOrigin.hash) {
+  throw new Error('The configured backend URL must be an HTTPS origin without credentials or a path.');
+}
+const backendOrigin = parsedBackendOrigin.origin;
 
 const nextConfig: NextConfig = {
   env: {
+    APP_BACKEND_ORIGIN: backendOrigin,
     NEXT_PUBLIC_IMAGE_OPTIMIZER_SOURCES: JSON.stringify(imageOptimizerSources),
   },
   outputFileTracingRoot: fileURLToPath(new URL('..', import.meta.url)),
@@ -52,32 +80,15 @@ const nextConfig: NextConfig = {
 
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
-  const builderBackendUrl = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim();
-  const storefrontUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  let storefrontBackendUrl = '';
-  if (storefrontUrl) {
-    try {
-      const storefront = new URL(storefrontUrl);
-      storefrontBackendUrl = ['localhost', '127.0.0.1'].includes(storefront.hostname)
-        ? 'http://localhost:5000'
-        : `${storefront.protocol}//backend.${storefront.hostname.replace(/^www\./i, '')}`;
-    } catch {
-      storefrontBackendUrl = '';
-    }
-  }
-  const backendUrl = builderBackendUrl || storefrontBackendUrl || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
-  if (!backendUrl) throw new Error('Set NEXT_PUBLIC_SITE_URL before building the frontend. See online-store-frontend/.env.example.');
-  const normalizedBackendUrl = backendUrl.replace(/\/+$/, '');
-
   return {
     beforeFiles: [
       {
         source: '/api/:path*',
-        destination: `${normalizedBackendUrl}/api/:path*`,
+        destination: `${backendOrigin}/api/:path*`,
       },
       {
         source: '/sitemap.xml',
-        destination: `${normalizedBackendUrl}/api/products/sitemap.xml`,
+        destination: `${backendOrigin}/api/products/sitemap.xml`,
       },
       {
         source: '/sitemap',

@@ -83,7 +83,7 @@ test('sitemap falls back to configured FRONTEND_URL and fails closed when absent
   await request(app).get('/sitemap').expect(503);
 });
 
-test('PayPal schema suggestions follow the storefront without replacing saved values', async () => {
+test('PayPal schema suggestions use the configured backend origin without replacing saved values', async () => {
   settings = { branding: { siteUrl: 'https://shop.example.test' } };
   process.env.FRONTEND_URL = 'https://not-the-store.example.test';
   process.env.BACKEND_URL = 'https://api.example.test/';
@@ -93,13 +93,13 @@ test('PayPal schema suggestions follow the storefront without replacing saved va
     assert.match(response.headers['cache-control'], /no-store/);
     assert.deepEqual(field(response, 'PAYPAL_RETURN_URL').options, ['https://shop.example.test/return?method=paypal']);
     assert.equal(field(response, 'PAYPAL_CANCEL_URL').placeholder, 'https://shop.example.test/return?method=paypal&status=cancelled');
-    assert.deepEqual(field(response, 'PAYPAL_WEBHOOK_URL').options, ['https://backend.shop.example.test/api/payments/webhook/paypal']);
+    assert.deepEqual(field(response, 'PAYPAL_WEBHOOK_URL').options, ['https://api.example.test/api/payments/webhook/paypal']);
     if (response.body.data.values) assert.deepEqual(response.body.data.values, savedConfiguration.values);
   }
   settings.branding.siteUrl = 'https://changed.example.test';
   const changed = await request(app).get('/schema/paypal').expect(200);
   assert.deepEqual(field(changed, 'PAYPAL_RETURN_URL').options, ['https://changed.example.test/return?method=paypal']);
-  assert.deepEqual(field(changed, 'PAYPAL_WEBHOOK_URL').options, ['https://backend.changed.example.test/api/payments/webhook/paypal']);
+  assert.deepEqual(field(changed, 'PAYPAL_WEBHOOK_URL').options, ['https://api.example.test/api/payments/webhook/paypal']);
 });
 
 test('PayPal omits unavailable or invalid suggestions without leaking prior request schema state', async () => {
