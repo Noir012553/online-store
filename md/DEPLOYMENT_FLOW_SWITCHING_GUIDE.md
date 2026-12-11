@@ -104,7 +104,7 @@ Quy trình khuyến nghị:
 ### 2. Chuẩn bị candidate Vercel + Render
 
 - Theo yêu cầu vận hành, không tạo database khác. Candidate chỉ được dùng MongoDB credential có quyền đọc, cùng namespace production; không cấp credential ghi.
-- Backend có gate `DEPLOYMENT_CANDIDATE_READ_ONLY=true`: từ chối HTTP method ghi, chặn mọi đường dẫn webhook ở mọi method, không chạy worker/scheduler ghi dữ liệu và từ chối Socket.IO. Candidate phải đồng thời dùng `MONGO_READ_ONLY_URI`; nếu biến này thiếu, backend không kết nối bằng `MONGO_URI` dự phòng. Analytics cache-clear chỉ nhận POST. Policy có test offline nhưng chưa được triển khai trên Render, kiểm thử với MongoDB quyền đọc thực tế hoặc audit hết side effect của mọi GET endpoint; không kết nối candidate cho tới khi các kiểm tra này hoàn tất.
+- Backend có gate `DEPLOYMENT_CANDIDATE_READ_ONLY=true`: từ chối HTTP method ghi, chặn mọi đường dẫn webhook ở mọi method, không chạy worker/scheduler ghi dữ liệu và từ chối Socket.IO. Candidate phải đồng thời dùng `MONGO_READ_ONLY_URI`; helper `src/config/mongoConnection.js` fail closed khi thiếu URI này hoặc caller truyền URI khác, không fallback sang `MONGO_URI`. Guard chưa xác minh quyền MongoDB user và không bao phủ script gọi trực tiếp `mongoose.connect()`/raw driver. Analytics cache-clear chỉ nhận POST. Policy có test offline nhưng chưa được triển khai trên Render, kiểm thử với MongoDB quyền đọc thực tế hoặc audit hết side effect của mọi GET endpoint; không kết nối candidate cho tới khi các kiểm tra này hoàn tất.
 - Tạo candidate backend Render và frontend Vercel Preview từ nhánh phù hợp; frontend dùng Root Directory `online-store-frontend`. Lấy URL do từng dashboard cấp.
 - Khi đã có read-only gate, gắn candidate Render với backend custom domain theo quy ước `backend.<hostname storefront>` trước khi build Vercel Preview; không cho candidate thực hiện mutation trên dữ liệu production.
 - Kiểm thử riêng cách Vercel xử lý SSR, image optimization, rewrites/proxy `/api/*`, cookies và websocket; nếu tính năng nào không tương thích thì dừng trước khi gắn hostname production.
@@ -131,6 +131,22 @@ Worker đặt trước hostname production và Durable Object state/queue đã �
 - **`vercel-render`**: chuyển website tới frontend Vercel; API `/api/*` của frontend Vercel được rewrite tới backend Render.
 
 Worker yêu cầu hostname website và API được cấu hình riêng bằng `DEPLOYMENT_PUBLIC_FRONTEND_HOST` và `DEPLOYMENT_PUBLIC_BACKEND_HOST`; không có hostname public mặc định trong code. Hai hostname phải khác nhau, khớp DNS/Worker routes và không được dùng làm upstream origin để tránh vòng lặp. Worker chuyển traffic của cả hai hostname theo một mode duy nhất; `/admin/deployment` chỉ đổi upstream mode và không thay các hostname public. Worker khóa job đồng thời, ghi sự kiện Durable Object, kiểm tra health trước/sau và chỉ đổi mode sau khi thao tác service hoàn tất. Khi stop thất bại hoặc health check candidate thất bại, Worker xếp job `startTunnelApps` để phục hồi. Nếu runner offline, cần xử lý thủ công trên Windows; không coi recovery tự động là bảo đảm khi runner/control plane mất kết nối. `netlify-railway` chưa được Worker hỗ trợ. Cấu hình hostname linh hoạt không tự thêm mode VPS hoặc runner Linux.
+
+### Mục tiêu mở rộng: chuyển đổi giữa nhiều deployment lane (đề xuất, chưa triển khai)
+
+Ý tưởng khả thi: giữ nguyên cặp hostname public và cho Super Admin chủ động chọn lane đang nhận traffic, ví dụ `tunnel`, `vercel-render`, sau đó có thể thêm `netlify-railway` hoặc VPS. Đây là chuyển đổi giữa các cặp frontend/backend hoàn chỉnh, không phải luân phiên các replica `cloudflared`; hai connector của cùng Tunnel vẫn phục vụ cùng một lane. Không tự động đảo lane theo timer nếu chưa có yêu cầu và chính sách riêng.
+
+Hiện UI `/admin/deployment`, backend và Worker chỉ hỗ trợ hai mode production `tunnel` ↔ `vercel-render`. Các lựa chọn Vercel/Render trong phần source-control là target deploy staging riêng, không phải danh sách lane production. Thêm lane mới cần mở rộng đồng bộ UI, API/backend, Worker/Durable Object và runner; Worker hiện hard-code hai cặp origins, còn runner chỉ cho phép hai action bật/tắt service Tunnel.
+
+Trước khi triển khai nhiều lane, cần thiết kế tối thiểu:
+
+- Registry lane có ID ổn định, frontend/backend origin đã provision, health path, revision/deployment ID, readiness checks và hành động chuyển/khôi phục được allowlist. Không nhận shell command, service name hay URL tùy ý từ request Admin.
+- UI hiển thị lane hiện tại, lane đích, revision và kết quả preflight/smoke test; yêu cầu Super Admin xác nhận, khóa job đồng thời, ghi audit và chỉ đổi cả frontend/API cùng một lần. Deploy candidate và chuyển traffic production vẫn là hai thao tác riêng.
+- Fencing quyền ghi ở tầng database: mọi API mutation, worker/scheduler và tiến trình nền phải kiểm tra lease/epoch của lane đang active; chỉ một lane được quyền ghi tại một thời điểm. Job lease của Durable Object chỉ khóa thao tác chuyển đổi, không ngăn backend cũ tiếp tục ghi MongoDB. Chưa có fencing này thì phải chuyển tuần tự trong maintenance window, dừng/đợi backend nguồn quiescent trước khi cấp quyền ghi cho lane đích; không bật hai backend có quyền ghi cùng MongoDB.
+- Kiểm tra target trước cutover và kiểm tra lại sau khi chuyển; bổ sung giám sát liên tục, tiêu chí tự/manual rollback và phục hồi khi runner, Worker hoặc provider mất kết nối. Health endpoint đơn thuần không thay smoke test login, cookie, API, upload, WebSocket và callback.
+- Kiểm thử mọi cặp source → target, lỗi từng bước, timeout, stale job, mất runner, rollback và bảo đảm fencing; xác minh riêng DNS, TLS, callbacks và cấu hình provider. Worker chỉ đổi upstream đã cấu hình, không provision lane hay sửa dashboard/DNS nhà cung cấp.
+
+Chỉ xem đây là khả năng mở rộng sau khi thiết kế và kiểm thử fencing/rollback. Hiện chưa có UI chọn lane tổng quát, chưa hỗ trợ lane thứ ba và chưa an toàn để bật nhiều backend ghi luân phiên chỉ bằng cách đổi mode routing.
 
 ### Nút dừng dịch vụ Tunnel
 

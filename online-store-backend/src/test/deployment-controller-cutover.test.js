@@ -42,7 +42,7 @@ Module._load = function (request, parent, isMain) {
   }
   return originalLoad.call(this, request, parent, isMain);
 };
-const { startCutover, verifyStagingRevision } = require('../controllers/deploymentController');
+const { startCutover, rollback, verifyStagingRevision } = require('../controllers/deploymentController');
 Module._load = originalLoad;
 
 const revision = {
@@ -90,9 +90,17 @@ test('grants smoke-test approval only after providers confirm the revision is re
   assert.equal(calls.some((call) => call.type === 'approve'), true);
 });
 
-test('rejects cutover without a matching approval and never calls the Worker', async () => {
+test('requires writer handoff confirmation before cutover', async () => {
   const res = createResponse();
   await startCutover({ body: { ...revision, confirmed: true, approvalId: '00000000-0000-4000-8000-000000000000' }, user: { _id: 'admin-id' } }, res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'CUTOVER_CONFIRMATION_REQUIRED');
+  assert.equal(calls.length, 0);
+});
+
+test('rejects cutover without a matching approval and never calls the Worker', async () => {
+  const res = createResponse();
+  await startCutover({ body: { ...revision, confirmed: true, writerHandoffConfirmed: true, approvalId: '00000000-0000-4000-8000-000000000000' }, user: { _id: 'admin-id' } }, res);
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.code, 'STAGING_APPROVAL_REQUIRED');
   assert.equal(calls.some((call) => call.type === 'router'), false);
@@ -101,7 +109,7 @@ test('rejects cutover without a matching approval and never calls the Worker', a
 test('passes only the fixed cutover action after consuming the matching approval', async () => {
   consumeResult = true;
   const res = createResponse();
-  await startCutover({ body: { ...revision, confirmed: true, approvalId: '00000000-0000-4000-8000-000000000000' }, user: { _id: 'admin-id' } }, res);
+  await startCutover({ body: { ...revision, confirmed: true, writerHandoffConfirmed: true, approvalId: '00000000-0000-4000-8000-000000000000' }, user: { _id: 'admin-id' } }, res);
   assert.equal(res.statusCode, 202);
   assert.deepEqual(calls[0], {
     type: 'consume',
@@ -110,7 +118,25 @@ test('passes only the fixed cutover action after consuming the matching approval
   assert.deepEqual(calls[1], {
     type: 'router',
     path: '/__deployment/cutover',
-    options: { method: 'POST', body: { mode: 'vercel-render', confirmed: true, actorId: 'admin-id' } },
+    options: { method: 'POST', body: { mode: 'vercel-render', confirmed: true, writerHandoffConfirmed: true, actorId: 'admin-id' } },
   });
   assert.equal(auditEntries.at(-1).revision.sha, revision.sha);
+  assert.equal(auditEntries.at(-1).writerHandoffConfirmed, true);
+});
+
+test('requires writer handoff confirmation before rollback', async () => {
+  const rejected = createResponse();
+  await rollback({ body: { confirmed: true, renderStopped: true }, user: { _id: 'admin-id' } }, rejected);
+  assert.equal(rejected.statusCode, 400);
+  assert.equal(rejected.body.code, 'ROLLBACK_CONFIRMATION_REQUIRED');
+  assert.equal(calls.length, 0);
+
+  const accepted = createResponse();
+  await rollback({ body: { confirmed: true, renderStopped: true, writerHandoffConfirmed: true }, user: { _id: 'admin-id' } }, accepted);
+  assert.equal(accepted.statusCode, 202);
+  assert.deepEqual(calls[0], {
+    type: 'router',
+    path: '/__deployment/rollback',
+    options: { method: 'POST', body: { confirmed: true, renderStopped: true, writerHandoffConfirmed: true, actorId: 'admin-id' } },
+  });
 });

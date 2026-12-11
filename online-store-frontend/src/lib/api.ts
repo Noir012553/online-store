@@ -699,11 +699,11 @@ export const deploymentAPI = {
   preflight: (mode: DeploymentStatus['mode']) => apiCall<{ mode: DeploymentStatus['mode']; passed: boolean }>('/admin/deployment/preflight', {
     method: 'POST', body: JSON.stringify({ mode }), skipErrorToast: true,
   }),
-  cutover: (data: DeploymentStagingRevision & { confirmed: true; approvalId: string }) => apiCall<DeploymentJob>('/admin/deployment/cutover', {
+  cutover: (data: DeploymentStagingRevision & { confirmed: true; writerHandoffConfirmed: true; approvalId: string }) => apiCall<DeploymentJob>('/admin/deployment/cutover', {
     method: 'POST', body: JSON.stringify(data), skipErrorToast: true,
   }),
   rollback: () => apiCall<DeploymentJob>('/admin/deployment/rollback', {
-    method: 'POST', body: JSON.stringify({ confirmed: true, renderStopped: true }), skipErrorToast: true,
+    method: 'POST', body: JSON.stringify({ confirmed: true, renderStopped: true, writerHandoffConfirmed: true }), skipErrorToast: true,
   }),
   getJob: (id: string) => apiCall<DeploymentJob>(`/admin/deployment/jobs/${encodeURIComponent(id)}`, { skipCache: true, skipErrorToast: true }),
   getAudit: () => apiCall<{

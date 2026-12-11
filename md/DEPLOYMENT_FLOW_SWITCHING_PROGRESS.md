@@ -4,6 +4,23 @@
 
 Một thao tác Super Admin có preflight và xác nhận, dùng runner độc lập dừng hai service WinSW cũ rồi chuyển mode đồng bộ sang Vercel + Render. Nếu stop hoặc health check target thất bại, Worker xếp job start để phục hồi Tunnel.
 
+## Đề xuất mở rộng nhiều deployment lane — chưa triển khai
+
+- Mục tiêu vận hành là cho Super Admin chủ động chuyển lane production giữa Tunnel, Vercel + Render và các cặp nền tảng khác trong tương lai; không phải bật/tắt luân phiên các connector của cùng một Tunnel. Các replica `cloudflared` cùng Tunnel đều phục vụ một cấu hình origin/lane.
+- Giao diện `/admin/deployment` hiện chỉ điều phối hai mode `tunnel` và `vercel-render`; chọn Vercel, Render hoặc cả hai ở source-control chỉ deploy staging, không tạo lựa chọn production lane mới. Worker, backend và Windows runner cũng đang hard-code hai mode cùng các action `startTunnelApps`/`stopTunnelApps`.
+- Mở rộng routing về kỹ thuật là khả thi, nhưng cần registry lane và orchestration allowlist đồng bộ qua UI, backend, Worker/Durable Object và runner. Mỗi lane cần origin, health path, revision, preflight/smoke test, hành động chuyển/rollback và audit riêng.
+- Điều kiện chặn trước khi cho phép nhiều lane có backend production: fencing/lease ở tầng database để chỉ lane active được phép ghi, bao gồm API, worker/scheduler và tác vụ nền. Lease của job trong Worker chỉ bảo vệ job chuyển luồng, không fencing quyền ghi MongoDB. Chưa có cơ chế này thì chuyển tuần tự trong maintenance window, dừng và làm quiescent backend nguồn trước khi cấp quyền ghi cho backend đích; không để hai backend cùng ghi.
+- Cần kiểm thử mọi cặp chuyển đổi, lỗi một phần, timeout, runner/provider offline, rollback và hoạt động sau cutover; health check không thay thế kiểm thử chức năng. Deploy staging và cutover production phải tiếp tục là hai thao tác tách biệt.
+- Không tự động chuyển lane theo timer hoặc health signal ở giai đoạn đầu; chỉ cân nhắc sau khi định nghĩa rõ tiêu chí, thời gian ổn định, chống dao động, fencing và quy trình rollback.
+- Trạng thái hiện tại: mới có guard source-side bắt buộc candidate dùng `MONGO_READ_ONLY_URI` qua helper `connectMongo()`; không có UI chọn lane tổng quát, hỗ trợ lane thứ ba hoặc database write fencing. Guard này không xác minh MongoDB user thật sự chỉ có quyền đọc và không bao phủ script gọi thẳng `mongoose.connect()`/raw driver. Không bật thêm lane production chỉ bằng cách sửa mode Worker.
+
+## Bước bảo vệ candidate đã triển khai trong source
+
+- `online-store-backend/src/config/mongoConnection.js` từ chối candidate mode nếu thiếu `MONGO_READ_ONLY_URI`, kể cả khi `MONGO_URI` có giá trị; nếu caller truyền URI khác URI read-only cũng bị từ chối.
+- `online-store-backend/src/test/mongo-connection.test.js` kiểm tra fallback bị chặn, URI sai bị từ chối và hành vi production hiện tại không đổi.
+- Chưa triển khai lên Render và chưa xác minh credential/role thực tế trong MongoDB Atlas. Đây chưa phải fencing giữa các deployment lane; các script gọi trực tiếp `mongoose.connect()` hoặc raw MongoDB driver vẫn cần được audit/giới hạn.
+- Bước tiếp theo trước multi-lane write: tạo credential/role per-lane tại Atlas, audit mọi write path và tiến trình nền, xác minh candidate bằng user chỉ đọc thật, sau đó thiết kế quy trình cấp/thu hồi writer quyền theo lease/fencing.
+
 ## Cập nhật vận hành — 2026-11-28
 
 - Production đang ở Worker mode `vercel-render`; Worker status gần nhất báo `activeJob: null`, `runnerOnline: false`. Cả bốn WinSW service local đang dừng có chủ đích.

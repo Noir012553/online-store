@@ -268,7 +268,7 @@ exports.deploySourceRevision = asyncHandler(async (req, res) => {
 
 const toAuditRevision = ({ provider, repositoryId, fullName, branch, sha }) => ({ provider, repositoryId, fullName, branch, sha });
 
-const audit = async (req, action, outcome, { mode = null, jobId = null, revision = null } = {}) => {
+const audit = async (req, action, outcome, { mode = null, jobId = null, revision = null, writerHandoffConfirmed = false } = {}) => {
   if (process.env.DEPLOYMENT_CANDIDATE_READ_ONLY === 'true') return;
   await DeploymentAudit.create({
     action,
@@ -277,6 +277,7 @@ const audit = async (req, action, outcome, { mode = null, jobId = null, revision
     mode,
     jobId,
     revision,
+    writerHandoffConfirmed,
     outcome,
   });
 };
@@ -289,6 +290,7 @@ const relay = async (req, res, action, path, options = {}, fields = {}) => {
       mode: fields.mode || result.data?.mode || null,
       jobId: result.data?.id || fields.jobId || null,
       revision: fields.revision || null,
+      writerHandoffConfirmed: fields.writerHandoffConfirmed === true,
     });
     return res.status(result.status).json(result.data);
   } catch (error) {
@@ -365,11 +367,11 @@ exports.verifyStagingRevision = asyncHandler(async (req, res) => {
 exports.startCutover = asyncHandler(async (req, res) => {
   if (await switchingDisabled(req, res, 'cutover')) return;
   const body = req.body;
-  const allowedFields = ['confirmed', 'approvalId', 'provider', 'repositoryId', 'fullName', 'branch', 'sha'];
+  const allowedFields = ['confirmed', 'writerHandoffConfirmed', 'approvalId', 'provider', 'repositoryId', 'fullName', 'branch', 'sha'];
   if (!body || typeof body !== 'object' || Array.isArray(body)
     || Object.keys(body).some((key) => !allowedFields.includes(key))
-    || allowedFields.some((key) => typeof body[key] !== 'string' && key !== 'confirmed')
-    || body.confirmed !== true) {
+    || allowedFields.some((key) => typeof body[key] !== 'string' && key !== 'confirmed' && key !== 'writerHandoffConfirmed')
+    || body.confirmed !== true || body.writerHandoffConfirmed !== true) {
     noStore(res);
     return res.status(400).json({ success: false, code: 'CUTOVER_CONFIRMATION_REQUIRED' });
   }
@@ -385,21 +387,21 @@ exports.startCutover = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, code: error.message === 'INVALID_STAGING_REVISION' ? error.message : 'STAGING_APPROVAL_REQUIRED' });
   }
   return relay(req, res, 'cutover', '/__deployment/cutover', {
-    method: 'POST', body: { mode: 'vercel-render', confirmed: true, actorId: String(req.user._id) },
-  }, { mode: 'vercel-render', revision: toAuditRevision(body) });
+    method: 'POST', body: { mode: 'vercel-render', confirmed: true, writerHandoffConfirmed: true, actorId: String(req.user._id) },
+  }, { mode: 'vercel-render', revision: toAuditRevision(body), writerHandoffConfirmed: true });
 });
 
 exports.rollback = asyncHandler(async (req, res) => {
   if (await switchingDisabled(req, res, 'rollback')) return;
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)
-    || Object.keys(body).length !== 2 || body.confirmed !== true || body.renderStopped !== true) {
+    || Object.keys(body).length !== 3 || body.confirmed !== true || body.renderStopped !== true || body.writerHandoffConfirmed !== true) {
     noStore(res);
     return res.status(400).json({ success: false, code: 'ROLLBACK_CONFIRMATION_REQUIRED' });
   }
   return relay(req, res, 'rollback', '/__deployment/rollback', {
-    method: 'POST', body: { confirmed: true, renderStopped: true, actorId: String(req.user._id) },
-  }, { mode: 'tunnel' });
+    method: 'POST', body: { confirmed: true, renderStopped: true, writerHandoffConfirmed: true, actorId: String(req.user._id) },
+  }, { mode: 'tunnel', writerHandoffConfirmed: true });
 });
 
 exports.getJob = asyncHandler(async (req, res) => {

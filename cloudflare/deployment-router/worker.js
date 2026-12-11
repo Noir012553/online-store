@@ -268,13 +268,13 @@ async function controlRoute(request, config, path) {
     let body;
     try { body = await request.json(); } catch { body = null; }
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some((key) => !["confirmed", "renderStopped", "actorId"].includes(key)) ||
-        body.confirmed !== true || body.renderStopped !== true ||
+        Object.keys(body).some((key) => !["confirmed", "renderStopped", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+        body.confirmed !== true || body.renderStopped !== true || body.writerHandoffConfirmed !== true ||
         (body.actorId !== undefined && typeof body.actorId !== "string")) {
-      return json({ error: "Rollback requires confirmation that the Render backend is stopped" }, 400);
+      return json({ error: "Rollback requires confirmation of Render stop and exclusive Tunnel writer access" }, 400);
     }
     return requestState(config.stateBinding, "/rollback", "POST", {
-      confirmed: true, renderStopped: true, actorId: body.actorId || null,
+      confirmed: true, renderStopped: true, writerHandoffConfirmed: true, actorId: body.actorId || null,
     });
   }
 
@@ -282,13 +282,13 @@ async function controlRoute(request, config, path) {
     let body;
     try { body = await request.json(); } catch { body = null; }
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some((key) => !["mode", "confirmed", "actorId"].includes(key)) ||
-        body.mode !== "vercel-render" || body.confirmed !== true ||
+        Object.keys(body).some((key) => !["mode", "confirmed", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+        body.mode !== "vercel-render" || body.confirmed !== true || body.writerHandoffConfirmed !== true ||
         (body.actorId !== undefined && typeof body.actorId !== "string")) {
       return json({ error: "Invalid cutover request" }, 400);
     }
     return requestState(config.stateBinding, "/cutover", "POST", {
-      mode: body.mode, confirmed: true, actorId: body.actorId || null,
+      mode: body.mode, confirmed: true, writerHandoffConfirmed: true, actorId: body.actorId || null,
     });
   }
 
@@ -334,8 +334,8 @@ export class DeploymentState {
       let body;
       try { body = await request.json(); } catch { body = null; }
       if (!body || typeof body !== "object" || Array.isArray(body) ||
-          Object.keys(body).some((key) => !["mode", "confirmed", "actorId"].includes(key)) ||
-          body.mode !== "vercel-render" || body.confirmed !== true ||
+          Object.keys(body).some((key) => !["mode", "confirmed", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+          body.mode !== "vercel-render" || body.confirmed !== true || body.writerHandoffConfirmed !== true ||
           (body.actorId !== null && body.actorId !== undefined && typeof body.actorId !== "string")) {
         return json({ error: "Invalid cutover request" }, 400);
       }
@@ -363,7 +363,7 @@ export class DeploymentState {
           await transaction.put(ACTIVE_JOB_STORAGE_KEY, id);
           await transaction.put(TRANSITION_STORAGE_KEY, { jobId: id, sourceMode: mode, targetMode: job.target, startedAt: job.createdAt });
         });
-        await this.recordEvent("cutover_queued", { actorId: job.actorId, jobId: id, mode: "vercel-render" });
+        await this.recordEvent("cutover_queued", { actorId: job.actorId, jobId: id, mode: "vercel-render", writerHandoffConfirmed: true });
         return json({ id, status: job.status, action: job.action, target: job.target, recovery: false, createdAt: job.createdAt, finishedAt: null }, 202);
       });
     }
@@ -372,8 +372,8 @@ export class DeploymentState {
       let body;
       try { body = await request.json(); } catch { body = null; }
       if (!body || typeof body !== "object" || Array.isArray(body) ||
-          Object.keys(body).some((key) => !["confirmed", "renderStopped", "actorId"].includes(key)) ||
-          body.confirmed !== true || body.renderStopped !== true ||
+          Object.keys(body).some((key) => !["confirmed", "renderStopped", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+          body.confirmed !== true || body.renderStopped !== true || body.writerHandoffConfirmed !== true ||
           (body.actorId !== null && body.actorId !== undefined && typeof body.actorId !== "string")) {
         return json({ error: "Invalid rollback request" }, 400);
       }
@@ -394,7 +394,7 @@ export class DeploymentState {
         await this.state.storage.put(`job:${id}`, job);
         await this.state.storage.put(ACTIVE_JOB_STORAGE_KEY, id);
         await this.state.storage.put(TRANSITION_STORAGE_KEY, { jobId: id, sourceMode: mode, targetMode: job.target, startedAt: job.createdAt });
-        await this.recordEvent("rollback_queued", { actorId: job.actorId, jobId: id, mode: "tunnel", renderStopped: true });
+        await this.recordEvent("rollback_queued", { actorId: job.actorId, jobId: id, mode: "tunnel", renderStopped: true, writerHandoffConfirmed: true });
         return json({ id, status: job.status, action: job.action, target: job.target, recovery: false, createdAt: job.createdAt, finishedAt: null }, 202);
       });
     }
@@ -484,7 +484,7 @@ export class DeploymentState {
           await transaction.delete(TRANSITION_STORAGE_KEY);
         });
         await this.recordEvent(job.target === "vercel-render" ? "cutover_succeeded" : "rollback_succeeded", {
-          actorId: job.actorId, jobId: job.id, mode: job.target,
+          actorId: job.actorId, jobId: job.id, mode: job.target, writerHandoffConfirmed: true,
         });
         return json({ id: job.id, status: "succeeded", action: job.action });
       });
