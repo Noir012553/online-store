@@ -144,7 +144,43 @@ Các giá trị bí mật/API token không ghi vào tài liệu này; lấy từ
 - [ ] Yêu cầu người dùng đăng nhập lại nếu domain cookie thay đổi.
 - [ ] Chỉ đóng cutover khi đã xác nhận rollback có thể thực hiện và domain cũ được giữ/xử lý theo kế hoạch.
 
-## 8. Trạng thái chuẩn hóa
+## 8. Kết quả rà soát local do người vận hành cung cấp
+
+Kết quả PowerShell được chạy trên thư mục cha chứa `cloudflare`, `md`, `online-store-backend` và `online-store-frontend`. Quét tìm hostname khớp `manln.online` trong các file văn bản được chọn, tối đa 5 MB, loại trừ `.git`, dependency và thư mục build. Đây là snapshot local, không xác nhận giá trị đang được deploy.
+
+### Biến môi trường local còn dùng domain cũ
+
+| File | Biến | Hostname tìm thấy | Phân loại / việc cần xác minh |
+| --- | --- | --- | --- |
+| `online-store-backend/.env` | `FRONTEND_URL` | `manln.online` | Storefront origin local; cập nhật theo môi trường sau khi chốt cutover. |
+| `online-store-backend/.env` | `BACKEND_URL` | `backend.manln.online` | Override backend local; giữ nếu đang dùng host cũ để phát triển, đổi khi host backend mới đã hoạt động. |
+| `online-store-backend/.env` | `GOOGLE_CALLBACK_URL_PROD` | `backend.manln.online` | Phải khớp callback URL chính xác trong Google OAuth Console; kiểm tra cả path và cấu hình production. |
+| `online-store-backend/.env` | `VNPAY_RETURN_URL` | `manln.online` | URL quay về storefront; đối chiếu cấu hình VNPay/runtime và URL đầy đủ. |
+| `online-store-backend/.env` | `VNPAY_CALLBACK_URL` | `backend.manln.online` | Callback/IPN backend; đối chiếu URL đầy đủ với cấu hình VNPay. |
+| `online-store-backend/.env` | `R2_PUBLIC_BASE_URL` | `cdn.manln.online` | CDN/public media hostname; chỉ đổi nếu public domain R2/CDN mới đã được cấu hình. |
+| `online-store-backend/.env` | `CLOUDFLARE_TUNNEL_HOSTNAME` | `tunnel-frontend.manln.online` | Tunnel hostname local; xác nhận Tunnel và DNS record đang dùng trước khi sửa. |
+| `online-store-backend/.env` | `GITHUB_OAUTH_CALLBACK_URL` | `manln.online` | Đối chiếu callback URL đầy đủ với GitHub OAuth App; kiểm tra path và môi trường. |
+| `online-store-frontend/.env.local` | `NEXT_PUBLIC_SITE_URL` | `manln.online` | SEO/storefront fallback của frontend local; cập nhật rồi rebuild/restart frontend nếu cần. |
+| `online-store-frontend/.env.local` | `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` | `backend.manln.online` | Override backend origin frontend local; để trống nếu muốn suy host theo `FRONTEND_URL`, hoặc thay bằng origin mới đã xác minh. |
+
+Không ghi giá trị đầy đủ của `.env` vào tài liệu này vì các dòng khác trong file có thể chứa secrets. Các biến trên là cấu hình local; không thể suy ra chúng trùng với production/hosting environment.
+
+### Các file khác còn match
+
+- `cloudflare/deployment-router/wrangler.toml`: chứa storefront và backend host cũ; xác minh Worker/route/deployment hiện tại trước khi đổi.
+- `online-store-backend/.cloudflared/config.windows.yml` và `online-store-backend/.cloudflared/config.yaml`: chứa Tunnel ingress hostname cũ; xác minh file nào đang được chạy.
+- `online-store-backend/scripts/test-export-dynamic.test.js`: host cũ trong fixture test; xác định ý nghĩa test trước khi cập nhật.
+- Các file `md/` có nhiều tham chiếu domain cũ; có thể là hướng dẫn, lịch sử hoặc ví dụ. Không thay hàng loạt nếu chưa phân biệt tài liệu vận hành hiện hành với ghi chú lịch sử.
+
+### Giới hạn và việc chưa xác minh
+
+- Không thể kết luận đã tìm thấy tất cả mọi nơi: lệnh chỉ quét các phần mở rộng văn bản đã liệt kê, bỏ qua một số thư mục và file lớn hơn 5 MB; các file nhị phân, extension chưa được liệt kê, secret store, database và cấu hình deploy từ xa có thể chưa được rà.
+- Lần quét environment scopes `Process`, `User`, `Machine` không in ra biến nào chứa `manln.online`; các giá trị được tìm thấy nằm trong file `.env`/`.env.local`.
+- Chưa kiểm tra Cloudflare dashboard/Worker routes/Tunnel thực tế, Google/GitHub OAuth Console, VNPay, PayPal, hosting variables, provider config trong database, DNS/TLS hay CDN đang phục vụ.
+- Trước khi thay callback/API host sang `backend.manln.ap.vn`, cần xác minh DNS, TLS và health check của backend mới. Lần kiểm tra preview trước đó ghi nhận hostname này chưa phân giải được.
+- Vì vậy, kết quả hiện tại là danh sách hostname cũ đã thấy trong repo local, không phải xác nhận toàn bộ production/đối tác đã được kiểm kê hoặc cập nhật.
+
+## 9. Trạng thái chuẩn hóa
 
 - Đã thống nhất frontend rewrite, SSR và Socket.IO qua `APP_BACKEND_ORIGIN`, được resolve lúc build từ `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → hostname `backend.<FRONTEND_URL>` → localhost development. Backend origin phải là origin HTTPS công khai, không chứa credentials hoặc path.
 - Đã đặt `BACKEND_URL` làm ưu tiên backend runtime và gợi ý PayPal webhook trước host suy từ storefront.
