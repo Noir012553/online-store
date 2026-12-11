@@ -21,7 +21,7 @@ Một thao tác Super Admin có preflight và xác nhận, dùng runner độc l
 - Kiểm tra PowerShell ban đầu tới `https://online-store.noir012553.workers.dev/__deployment/status` trả HTTP 200 với control token nhập ẩn; snapshot ban đầu là `mode: tunnel`, Runner offline, `activeJob: null`. Trạng thái mới nhất được ghi ở phần cập nhật vận hành đầu tài liệu.
 - WinSW service IDs đã xác nhận: `LaptopStoreFrontend` và `LaptopStoreBackend`; `LaptopStoreTunnel` phải được giữ để rollback.
 - Backend Node.js đọc cổng từ `PORT` và bind `0.0.0.0`.
-- Frontend rewrite `/api/*` tới backend suy từ `NEXT_PUBLIC_SITE_URL` hoặc Builder override; mặc định trỏ tới `https://backend.manln.online`.
+- Snapshot cấu hình tại thời điểm ghi tài liệu dùng hostname `https://backend.manln.online`. Source hiện tại resolve frontend backend origin từ `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → localhost development; cấu hình production cần đặt `BACKEND_URL` theo URL backend thực tế trước build/deploy.
 - Backend khởi chạy worker/scheduler có ghi dữ liệu khi startup; không được chạy song song với Render trên cùng database production trong cutover.
 - Backend candidate có `DEPLOYMENT_CANDIDATE_READ_ONLY=true`: yêu cầu `MONGO_READ_ONLY_URI`, từ chối HTTP method ghi và mọi đường dẫn webhook, không khởi chạy worker/scheduler ghi dữ liệu và từ chối Socket.IO. Policy middleware có test offline; chưa được kiểm thử với MongoDB quyền đọc thực tế và chưa hoàn tất rà soát side effect của mọi GET endpoint.
 

@@ -131,7 +131,7 @@ const getProviderSchema = async (providerCode) => {
 
   const settings = await StoreSettings.findOne({ key: 'storefront' }).lean();
   const storefront = httpsOrigin(settings?.branding?.siteUrl);
-  const backend = backendOriginFromStorefront(storefront) || httpsOrigin(process.env.BACKEND_URL);
+  const backend = httpsOrigin(process.env.BACKEND_URL) || backendOriginFromStorefront(storefront);
   const suggestions = {
     PAYPAL_RETURN_URL: storefront && `${storefront}/return?method=paypal`,
     PAYPAL_CANCEL_URL: storefront && `${storefront}/return?method=paypal&status=cancelled`,

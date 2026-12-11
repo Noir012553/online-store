@@ -71,12 +71,12 @@ const backendOriginFromStorefront = (origin) => {
 };
 
 const getBackendOrigin = async () => {
+  const configuredOrigin = normalizeOrigin(process.env.BACKEND_URL);
+  if (configuredOrigin) return configuredOrigin;
+
   const storefrontOrigin = await getStorefrontOrigin();
   const inferredOrigin = backendOriginFromStorefront(storefrontOrigin);
   if (inferredOrigin) return inferredOrigin;
-
-  const configuredOrigin = normalizeOrigin(process.env.BACKEND_URL);
-  if (configuredOrigin) return configuredOrigin;
   if (storefrontOrigin && ['localhost', '127.0.0.1'].includes(new URL(storefrontOrigin).hostname)) {
     return `http://localhost:${process.env.PORT || 5000}`;
   }

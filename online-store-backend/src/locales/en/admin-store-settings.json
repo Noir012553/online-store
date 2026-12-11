@@ -25,7 +25,7 @@
   "brand": "Branding",
   "store_name": "Store name",
   "site_domain": "Website domain",
-  "site_domain_help": "Enter the storefront's HTTPS origin, with or without https://. Used for SEO, storefront links, and CORS/Socket.IO allowlists. The frontend derives the API as backend.<store-domain> from NEXT_PUBLIC_SITE_URL; Builder can override it with NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN when needed. The login cookie is shared across subdomains under the same root domain; changing domains may require users to sign in again. Saving this setting does not change DNS, public hostnames, Tunnel/Worker, or partner settings.",
+  "site_domain_help": "Enter the storefront HTTPS domain, with or without https://. It is used for SEO, storefront links, and CORS/Socket.IO allowlists; it does not change the backend/API origin. Provision the backend/API and set BACKEND_URL before deploying the frontend; Builder can override it with NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN. The login cookie uses the storefront domain, so changing domains may require users to sign in again. Saving this setting does not change DNS, Tunnel/Worker, or partner callbacks.",
   "support_email": "Support email",
   "logo_main": "Main logo",
   "logo_dark": "Dark-background logo",

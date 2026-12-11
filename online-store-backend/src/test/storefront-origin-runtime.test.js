@@ -59,20 +59,20 @@ test.afterEach(() => {
   }
 });
 
-test('configured storefront origin replaces the frontend fallback and determines the backend origin', async () => {
+test('configured backend origin is used while the storefront origin controls browser access', async () => {
   await loadStorefrontOrigin({ force: true });
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
   assert.ok(origins.includes('https://www.new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
-  assert.equal(await getBackendOrigin(), 'https://backend.new-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
 });
 
-test('backend origin follows storefront changes even when BACKEND_URL is configured', async () => {
+test('configured backend origin remains stable when the storefront domain changes', async () => {
   setStorefrontOrigin('https://www.changed-store.example.test');
-  assert.equal(await getBackendOrigin(), 'https://backend.changed-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
   setStorefrontOrigin('https://another-store.example.test');
-  assert.equal(await getBackendOrigin(), 'https://backend.another-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
 });
 
 test('backend origin uses configured or local fallback when the storefront is local', async () => {
@@ -87,10 +87,10 @@ test('backend origin uses configured or local fallback when the storefront is lo
 test('backend origin uses valid fallbacks when the storefront is missing or invalid', async () => {
   settings.branding.siteUrl = 'http://untrusted.example.test';
   await loadStorefrontOrigin({ force: true });
-  assert.equal(await getBackendOrigin(), 'https://backend.old-store.example.test');
-  delete process.env.FRONTEND_URL;
   assert.equal(await getBackendOrigin(), 'https://api.example.test');
   delete process.env.BACKEND_URL;
+  assert.equal(await getBackendOrigin(), 'https://backend.old-store.example.test');
+  delete process.env.FRONTEND_URL;
   assert.equal(await getBackendOrigin(), '');
 });
 
