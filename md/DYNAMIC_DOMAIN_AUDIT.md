@@ -9,11 +9,11 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 ## Tóm tắt nhanh
 
 - `branding.siteUrl` trong Store Settings là giá trị runtime của domain storefront, được lưu trong MongoDB.
-- `NEXT_PUBLIC_SITE_URL` là storefront origin cho SEO/fallback; `BACKEND_URL` là backend/API origin đã provision, dùng thống nhất cho frontend build và backend runtime. Builder có thể override bằng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN`.
-- Frontend resolve một origin theo thứ tự `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → localhost khi development, rồi dùng cùng giá trị cho rewrite, SSR và Socket.IO. Giá trị được đưa vào bundle dưới tên `APP_BACKEND_ORIGIN`; đây là URL công khai, không được chứa credential/path.
-- Backend ưu tiên `BACKEND_URL`, sau đó mới suy backend host từ storefront, rồi localhost cho storefront local. `FRONTEND_URL` vẫn là fallback storefront khi `branding.siteUrl` trống/không hợp lệ.
+- `NEXT_PUBLIC_SITE_URL` là storefront origin cho SEO/fallback; `FRONTEND_URL` là storefront origin dùng để suy API host theo quy ước `https://backend.<hostname>`. `BACKEND_URL` chỉ là override khi API host khác quy ước; Builder có thể ghi đè cao nhất bằng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN`.
+- Frontend resolve một origin theo thứ tự `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → suy từ `FRONTEND_URL` → localhost khi development, rồi dùng cùng giá trị cho rewrite, SSR và Socket.IO. Giá trị được đưa vào bundle dưới tên `APP_BACKEND_ORIGIN`; đây là URL công khai, không được chứa credential/path.
+- Backend ưu tiên `BACKEND_URL`, sau đó suy backend host từ storefront runtime hoặc `FRONTEND_URL`, rồi localhost cho storefront local khi development.
 - Lưu `siteUrl` không tự đổi DNS, TLS, custom domain hosting, Cloudflare Tunnel/Worker, env build-time, OAuth/payment callback, URL đã lưu trong provider, hay CDN.
-- Domain mục tiêu đã chốt: `manln.ap.vn` cho storefront production và `manln.io.vn` cho staging/kiểm thử. Hostname backend/API production chưa được xác nhận. `FRONTEND_URL=https://manln.ap.vn` là fallback storefront production; cấu hình này không quyết định backend/API origin.
+- Domain mục tiêu đã chốt: `manln.ap.vn` cho storefront production và `manln.io.vn` cho staging/kiểm thử. Hostname backend/API production theo quy ước `backend.<hostname storefront>`; dùng `BACKEND_URL` nếu backend đã provision với hostname khác.
 - Backend cập nhật cache ngay ở instance xử lý thao tác lưu; instance khác có thể giữ cache tối đa 10 giây. Trang admin Deployment chỉ đọc domain khi mount, nên để thấy gợi ý mới cần tải lại/mở lại trang.
 
 ## 1. Nguồn đầu vào domain và URL
@@ -23,9 +23,9 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 | Admin Domain Management: `branding.siteUrl` | Domain chính của storefront; lưu runtime trong DB ở bước riêng sau cấu hình deployment. | `online-store-frontend/src/pages/admin/domain.tsx`; backend chuẩn hóa thành HTTPS origin, cho phép nhập có/không `https://`: `online-store-backend/src/controllers/storeSettingsController.js:62–76, 85–110`. |
 | `NEXT_PUBLIC_SITE_URL` | Storefront origin cho SEO/fallback, không phải backend/API origin. | Được đọc ở `online-store-frontend/src/lib/seo.ts:4–17`; đổi giá trị cần rebuild khi dùng làm SEO fallback. |
 | `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` | Override backend origin cho Builder, có ưu tiên cao hơn `BACKEND_URL`. | Được resolve trong `online-store-frontend/next.config.ts`; origin công khai được dùng chung cho rewrite, SSR và Socket.IO. |
-| `BACKEND_URL` | HTTPS origin backend/API đã provision, không phụ thuộc `branding.siteUrl`. | Next config dùng làm origin frontend mặc định; backend runtime và gợi ý PayPal ưu tiên biến này trước backend suy từ storefront. Frontend restart/rebuild/redeploy khi biến đổi. |
-| `FRONTEND_URL` | Fallback storefront phía backend khi `branding.siteUrl` trống/không hợp lệ. | `online-store-backend/src/services/storefrontOriginService.js:58–62, 86–99`; cũng được một số consumer như sitemap đọc trực tiếp. |
-| Hostname hiện tại trong browser | Không còn được dùng để tự suy backend/API origin. | Cấu hình backend origin deploy qua `BACKEND_URL`; không dùng hostname preview làm endpoint production. |
+| `BACKEND_URL` | HTTPS origin backend/API tùy chọn, không phụ thuộc `branding.siteUrl`. | Next config và backend runtime dùng làm override trước khi suy `https://backend.<hostname storefront>`; frontend restart/rebuild/redeploy nếu đổi giá trị. |
+| `FRONTEND_URL` | Fallback storefront phía backend khi `branding.siteUrl` trống/không hợp lệ; nguồn suy API host cho frontend lúc build. | `online-store-backend/src/services/storefrontOriginService.js:58–62, 86–99` và `online-store-frontend/next.config.ts`; một số consumer như sitemap cũng đọc trực tiếp. |
+| Hostname hiện tại trong browser | Không được dùng để tự suy backend/API origin. | Frontend suy backend từ `FRONTEND_URL` lúc build; `BACKEND_URL` chỉ là override nếu API dùng hostname khác. Không dùng hostname preview làm endpoint production. |
 | URL lưu trong cấu hình provider/admin | Callback, API URL, worker origin, router URL hoặc URL dịch vụ ngoài. | Có thể được lưu riêng trong DB/provider config và không tự đổi theo `branding.siteUrl`; ví dụ `src/services/deploymentRouterConfigService.js:27–58, 89–128` và các runtime config của payment/shipping. |
 | URL do dịch vụ ngoài trả về | Ví dụ OAuth authorization URL, PayPal/VNPay redirect hoặc ảnh profile của OAuth provider. | Frontend/backend tiêu thụ URL response; không phải domain storefront và cần validation theo provider/contract riêng. |
 
@@ -92,13 +92,13 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 
 - `NEXT_PUBLIC_*` ảnh hưởng build frontend và không tự được thay bởi thao tác lưu trong Admin; cập nhật env cần rebuild/redeploy theo môi trường.
 - Thay domain trong Admin không tự thêm custom domain, DNS record, chứng chỉ TLS, Tunnel ingress/Worker route, hosting domain, OAuth redirect URI, payment webhook, SPF/DKIM/DMARC hay public CDN hostname.
-- Đổi domain storefront ở runtime cập nhật các consumer storefront đã nối với DB setting; không đổi `BACKEND_URL` đã đóng gói vào frontend. Nếu chỉ đổi storefront, API backend giữ nguyên; nếu đổi backend origin thì cần cấu hình deploy và rebuild/redeploy frontend.
+- Đổi `branding.siteUrl` trong Admin cập nhật các consumer runtime đã nối với DB setting, nhưng không đổi API origin đã đóng gói trong frontend. Đổi `FRONTEND_URL` làm thay đổi backend hostname suy ra và cần rebuild/redeploy frontend; đổi `BACKEND_URL` hoặc Builder override cũng cần rebuild/redeploy.
 
 ## 5. Điểm còn cần lưu ý sau chuẩn hóa
 
-1. **Frontend backend origin đã thống nhất:** Next config resolve `APP_BACKEND_ORIGIN` một lần; rewrite, SSR và Socket.IO dùng cùng origin. `BACKEND_URL` là mặc định, Builder override được ưu tiên cao hơn.
-2. **Backend ưu tiên origin deploy:** backend dùng `BACKEND_URL` trước backend host suy từ storefront. Nếu `BACKEND_URL` trỏ sai hoặc chưa provision, request/link backend có thể lỗi dù `branding.siteUrl` đúng.
-3. **Storefront URL vẫn có fallback theo vai trò:** Admin DB là nguồn runtime; `FRONTEND_URL` là backend fallback, `NEXT_PUBLIC_SITE_URL` là frontend SEO fallback. Một số consumer như sitemap vẫn đọc trực tiếp DB/env.
+1. **Frontend backend origin đã thống nhất:** Next config resolve `APP_BACKEND_ORIGIN` một lần lúc build; rewrite, SSR và Socket.IO dùng cùng origin. Frontend suy backend host từ `FRONTEND_URL`; `BACKEND_URL` ghi đè khi API dùng host khác, Builder override được ưu tiên cao nhất.
+2. **Backend ưu tiên origin deploy:** backend dùng `BACKEND_URL` trước backend host suy từ storefront. Nếu override `BACKEND_URL` trỏ sai hoặc chưa provision, request/link backend có thể lỗi dù `branding.siteUrl` đúng.
+3. **Storefront URL vẫn có fallback theo vai trò:** Admin DB là nguồn storefront runtime; `FRONTEND_URL` là fallback backend và đầu vào suy API host cho frontend build; `NEXT_PUBLIC_SITE_URL` là frontend SEO fallback. Một số consumer như sitemap vẫn đọc trực tiếp DB/env.
 4. **Help text Admin không đồng nghĩa cấu hình đã đổi:** text hướng dẫn chủ yếu tĩnh; chỉ domain được nội suy vào gợi ý Deployment thay đổi theo `branding.siteUrl` khi trang lấy lại dữ liệu.
 5. **`/admin/deployment` là upstream config chứ không phải DNS manager:** các giá trị Tunnel/Vercel/Render/Worker không tự provision domain hoặc chuyển traffic nếu nhà cung cấp/Worker chưa được cập nhật riêng.
 6. **Callback/provider URLs là nguồn riêng:** callback đã lưu không tự cập nhật khi đổi site domain. Cần xác nhận URL ở cả ứng dụng và dashboard đối tác.
@@ -146,7 +146,7 @@ Các giá trị bí mật/API token không ghi vào tài liệu này; lấy từ
 
 ## 8. Trạng thái chuẩn hóa
 
-- Đã thống nhất frontend rewrite, SSR và Socket.IO qua `APP_BACKEND_ORIGIN`, được resolve từ `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → localhost development. Backend origin phải là origin HTTPS công khai, không chứa credentials hoặc path.
+- Đã thống nhất frontend rewrite, SSR và Socket.IO qua `APP_BACKEND_ORIGIN`, được resolve lúc build từ `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → hostname `backend.<FRONTEND_URL>` → localhost development. Backend origin phải là origin HTTPS công khai, không chứa credentials hoặc path.
 - Đã đặt `BACKEND_URL` làm ưu tiên backend runtime và gợi ý PayPal webhook trước host suy từ storefront.
 - Đã cập nhật `.env.example`, help text tiếng Việt/Anh cho Store Settings/Deployment và `DOMAIN_CHANGE_OPERATIONS_GUIDE.md`; UI admin có bước Quản lý đổi tên miền riêng sau bước Chuyển luồng deploy.
 - OAuth/payment callback, email-provider, CDN, GHN và deployment control-plane URLs vẫn là cấu hình riêng theo nhà cung cấp; không tự chuyển theo storefront domain.
