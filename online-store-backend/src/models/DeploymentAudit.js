@@ -17,6 +17,7 @@ const deploymentAuditSchema = new mongoose.Schema({
     branch: { type: String, default: null, maxlength: 256 },
     sha: { type: String, default: null, maxlength: 64 },
   },
+  writerHandoffConfirmed: { type: Boolean, default: false },
   outcome: { type: String, required: true, maxlength: 40 },
 }, { timestamps: { createdAt: true, updatedAt: false } });
 

@@ -296,6 +296,7 @@ function DeploymentAdminPage() {
   const [stagingProviderStatusError, setStagingProviderStatusError] = useState('');
   const [stagingStatusRefreshKey, setStagingStatusRefreshKey] = useState(0);
   const [stagingApproval, setStagingApproval] = useState<{ revisionKey: string; approval: DeploymentStagingApproval } | null>(null);
+  const [writerHandoffConfirmed, setWriterHandoffConfirmed] = useState(false);
   const [sourceDeployBusy, setSourceDeployBusy] = useState(false);
   const [sourceDeployResult, setSourceDeployResult] = useState<{ success: boolean; deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }> } | null>(null);
   const [deployedStagingRevision, setDeployedStagingRevision] = useState<string | null>(null);
@@ -361,9 +362,12 @@ function DeploymentAdminPage() {
     setStagingProviderStatusError('');
     setPreflightStagingRevision(null);
     setPreflight((current) => ({ ...current, 'vercel-render': null }));
+    setWriterHandoffConfirmed(false);
   }, [selectedStagingRevisionKey]);
 
   useEffect(() => { void loadData(); }, [loadData]);
+
+  useEffect(() => { setWriterHandoffConfirmed(false); }, [status?.mode]);
 
   useEffect(() => {
     if (!stagingDeployAccepted || !selectedRepository || !selectedBranch || !selectedCommit || !selectedStagingRevisionKey) {
@@ -634,7 +638,7 @@ function DeploymentAdminPage() {
   };
 
   const runCutover = async () => {
-    if (!selectedRepository || !selectedBranch || !selectedCommit || !stagingApproval) return;
+    if (!selectedRepository || !selectedBranch || !selectedCommit || !stagingApproval || !writerHandoffConfirmed) return;
     setBusy('cutover');
     try {
       const created = await deploymentAPI.cutover({
@@ -645,8 +649,10 @@ function DeploymentAdminPage() {
         sha: selectedCommit.sha,
         approvalId: stagingApproval.approval.id,
         confirmed: true,
+        writerHandoffConfirmed: true,
       });
       setStagingApproval(null);
+      setWriterHandoffConfirmed(false);
       setJob(created);
       toast.info(tr('job_created', { id: created.id }));
     } catch (requestError) {
@@ -660,7 +666,7 @@ function DeploymentAdminPage() {
   };
 
   const startCutover = () => {
-    if (!stagingPreflightPassed) return;
+    if (!stagingPreflightPassed || !writerHandoffConfirmed) return;
     toast.warning(tr('cutover_confirm'), {
       duration: Infinity,
       action: { label: tr('confirm_action'), onClick: () => { void runCutover(); } },
@@ -695,9 +701,11 @@ function DeploymentAdminPage() {
   };
 
   const runRollback = async () => {
+    if (!writerHandoffConfirmed) return;
     setBusy('rollback');
     try {
       const created = await deploymentAPI.rollback();
+      setWriterHandoffConfirmed(false);
       setJob(created);
       toast.info(tr('rollback_job_created', { id: created.id }));
     } catch (requestError) {
@@ -709,6 +717,7 @@ function DeploymentAdminPage() {
   };
 
   const startRollback = () => {
+    if (!writerHandoffConfirmed) return;
     toast.warning(tr('rollback_confirm'), {
       duration: Infinity,
       action: { label: tr('confirm_action'), onClick: () => { void runRollback(); } },
@@ -797,8 +806,8 @@ function DeploymentAdminPage() {
   const runnerIdSuggestions = buildSuggestions([runnerId, ...suggestions.runnerIds]);
   const runnerPathSuggestions = buildSuggestions([runnerTokenFilePath, ...suggestions.runnerTokenPaths]);
   const activeJob = job && !terminalStatuses.has(job.status);
-  const cutoverReady = status?.switchEnabled === true && status.mode === 'tunnel' && status.runnerOnline && stagingSmokeVerified && stagingPreflightPassed && !activeJob;
-  const rollbackReady = status?.switchEnabled === true && status.mode === 'vercel-render' && status.runnerOnline && !activeJob;
+  const cutoverReady = status?.switchEnabled === true && status.mode === 'tunnel' && status.runnerOnline && stagingSmokeVerified && stagingPreflightPassed && writerHandoffConfirmed && !activeJob;
+  const rollbackReady = status?.switchEnabled === true && status.mode === 'vercel-render' && status.runnerOnline && writerHandoffConfirmed && !activeJob;
   const filteredRepositories = repositories.filter((repository) => repository.fullName.toLowerCase().includes(repositorySearch.trim().toLowerCase()));
   const sourceTargetLabel = stagingTarget === 'vercel-render'
     ? tr('source_target_both')
@@ -1129,6 +1138,20 @@ function DeploymentAdminPage() {
           {stagingDeployAccepted ? stagingSmokeVerified ? stagingPreflightPassed ? tr('source_cutover_ready', { sha: selectedCommit?.sha || '' }) : tr('source_cutover_preflight_pending') : tr('source_cutover_verify_pending') : tr('source_cutover_deploy_pending')}
         </p>}
         {!status?.switchEnabled && <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr('switch_locked')}</p>}
+        {status?.mode === 'tunnel' && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p>{tr('writer_handoff_warning')}</p>
+          <label className="mt-3 flex items-start gap-2">
+            <input type="checkbox" checked={writerHandoffConfirmed} onChange={(event) => setWriterHandoffConfirmed(event.target.checked)} disabled={Boolean(busy)} className="mt-1" />
+            <span>{tr('cutover_writer_handoff_confirm')}</span>
+          </label>
+        </div>}
+        {status?.mode === 'vercel-render' && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p>{tr('writer_handoff_warning')}</p>
+          <label className="mt-3 flex items-start gap-2">
+            <input type="checkbox" checked={writerHandoffConfirmed} onChange={(event) => setWriterHandoffConfirmed(event.target.checked)} disabled={Boolean(busy)} className="mt-1" />
+            <span>{tr('rollback_writer_handoff_confirm')}</span>
+          </label>
+        </div>}
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button className="w-full sm:w-auto" disabled={!cutoverReady || Boolean(busy)} onClick={() => void startCutover()}>
             {busy === 'cutover' ? <LoaderCircle className="animate-spin" /> : <ArrowLeftRight />} {tr('cutover_button')}

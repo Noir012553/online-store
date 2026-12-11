@@ -172,8 +172,13 @@ test("direct mode changes cannot bypass service restart", async () => {
 test("rollback queues the fixed start action before restoring Tunnel routing", async () => {
   const { env, values } = setup("vercel-render");
   await withFetch(async () => new Response("ok", { status: 200 }), async () => {
-    const response = await worker.fetch(request("/__deployment/rollback", {
+    const unconfirmed = await worker.fetch(request("/__deployment/rollback", {
       method: "POST", body: { confirmed: true, renderStopped: true },
+    }), env);
+    assert.equal(unconfirmed.status, 400);
+
+    const response = await worker.fetch(request("/__deployment/rollback", {
+      method: "POST", body: { confirmed: true, renderStopped: true, writerHandoffConfirmed: true },
     }), env);
     assert.equal(response.status, 202);
     const job = await response.json();
@@ -192,7 +197,7 @@ test("stale runner heartbeat blocks cutover", async () => {
   const { env, values } = setup();
   values.set("runnerHeartbeat", { runnerId: RUNNER_ID, lastHeartbeatAt: Date.now() - 120_000 });
   const response = await worker.fetch(request("/__deployment/cutover", {
-    method: "POST", body: { mode: "vercel-render", confirmed: true },
+    method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
   }), env);
   assert.equal(response.status, 503);
   assert.equal(values.has("activeJob"), false);
@@ -209,7 +214,7 @@ test("cutover creates a queued opaque job only from tunnel after target health p
   let probes = 0;
   await withFetch(async () => { probes++; return new Response("ok"); }, async () => {
     const notTunnel = await worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), otherMode.env);
     assert.equal(notTunnel.status, 409);
     assert.equal(probes, 0);
@@ -218,7 +223,7 @@ test("cutover creates a queued opaque job only from tunnel after target health p
   const { env, values } = setup();
   await withFetch(async () => new Response("unhealthy", { status: 503 }), async () => {
     const unhealthy = await worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), env);
     assert.equal(unhealthy.status, 502);
     assert.equal(values.has("activeJob"), false);
@@ -226,11 +231,15 @@ test("cutover creates a queued opaque job only from tunnel after target health p
 
   await withFetch(async () => new Response("ok"), async () => {
     const invalid = await worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true, command: "stop" },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true, command: "stop" },
     }), env);
     assert.equal(invalid.status, 400);
-    const created = await worker.fetch(request("/__deployment/cutover", {
+    const unconfirmed = await worker.fetch(request("/__deployment/cutover", {
       method: "POST", body: { mode: "vercel-render", confirmed: true },
+    }), env);
+    assert.equal(unconfirmed.status, 400);
+    const created = await worker.fetch(request("/__deployment/cutover", {
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), env);
     assert.equal(created.status, 202);
     const job = await created.json();
@@ -246,7 +255,7 @@ test("only one active job can be created and runner leases prevent competing cla
   const { env } = setup();
   await withFetch(async () => new Response("ok"), async () => {
     const posts = await Promise.all([1, 2].map(() => worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), env)));
     assert.deepEqual(posts.map((response) => response.status).sort(), [202, 409]);
     const claimedResponse = await worker.fetch(runnerRequest("/__deployment/runner/job"), env);
@@ -264,7 +273,7 @@ test("failed runner completion marks job failed and leaves mode unchanged", asyn
   const { env, values } = setup();
   await withFetch(async () => new Response("ok"), async () => {
     const created = await worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), env);
     const { id } = await created.json();
     const claim = await (await worker.fetch(runnerRequest("/__deployment/runner/job"), env)).json();
@@ -289,7 +298,7 @@ test("stopped completion changes mode only after successful completion preflight
   let healthy = true;
   await withFetch(async () => new Response(healthy ? "ok" : "unhealthy", { status: healthy ? 200 : 503 }), async () => {
     const created = await worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), env);
     const { id } = await created.json();
     const claim = await (await worker.fetch(runnerRequest("/__deployment/runner/job"), env)).json();
@@ -304,7 +313,7 @@ test("stopped completion changes mode only after successful completion preflight
   const successful = setup();
   await withFetch(async () => new Response("ok"), async () => {
     const created = await worker.fetch(request("/__deployment/cutover", {
-      method: "POST", body: { mode: "vercel-render", confirmed: true },
+      method: "POST", body: { mode: "vercel-render", confirmed: true, writerHandoffConfirmed: true },
     }), successful.env);
     const { id } = await created.json();
     const claim = await (await worker.fetch(runnerRequest("/__deployment/runner/job"), successful.env)).json();
