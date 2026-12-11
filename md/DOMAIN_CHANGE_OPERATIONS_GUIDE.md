@@ -134,6 +134,16 @@ Không đổi `R2_PUBLIC_BASE_URL` chỉ vì storefront đổi domain. Chỉ đ�
 
 Các file `.cloudflared/config.windows.yml` và `.cloudflared/config.yaml` trong source hiện khai báo alias `tunnel-frontend.manln.ap.vn`/`tunnel-backend.manln.ap.vn` và giữ route cũ để rollback. Đây mới là file local. Nếu Tunnel chạy bằng token/remote-managed configuration, sửa Published Application hostname trong Cloudflare Zero Trust → Networks → Tunnels → chọn đúng tunnel → Public Hostname; cập nhật hostname và service/port tương ứng ở đó. Xác nhận DNS CNAME và ingress tồn tại trước khi dùng alias mới. `scripts/tunnel.js` có thể chạy Tunnel bằng token nên file local không nhất thiết là cấu hình đang có hiệu lực.
 
+##### Bảo vệ Tunnel origins bằng Service Auth
+
+Từ trang **Access → Applications** (nếu đang thấy lời nhắc thêm IdP hoặc rule group thì có thể bỏ qua; Service Token không cần IdP/group):
+
+1. Chọn **Add an application → Self-hosted**. Đặt tên `online-store-tunnel-frontend`, hostname `tunnel-frontend.manln.ap.vn`, tạo policy có Action **Service Auth**, Include → **Service Token** → chọn token hiện có `online-store-tunnel-origin-worker`. Lưu application.
+2. Lặp lại cho `online-store-tunnel-backend`, hostname `tunnel-backend.manln.ap.vn`, với cùng policy Service Auth và token đó.
+3. Không thêm policy **Allow Everyone**, **Bypass** hoặc policy user-based thay cho Service Auth. Nếu hostname có thể truy cập mà không cần token, dừng và sửa policy trước khi dùng.
+4. Trong Worker `online-store` → Settings → Variables and Secrets → Production, đặt `TUNNEL_ACCESS_CLIENT_ID` và `TUNNEL_ACCESS_CLIENT_SECRET` từ token hiện có dưới dạng secret. Không ghi giá trị ra Markdown/Git/chat; nếu không biết Worker Secrets có khớp token này không, cập nhật lại từ token. Mã Worker fail-closed khi thiếu một trong hai.
+5. Sau khi app/policy/secrets lưu xong, dùng Admin → Deployment chạy preflight Tunnel. Trạng thái `Not Seen Yet` của token chỉ hết khi một request Worker xác thực thành công.
+
 Sau khi sửa `.env.local`, khởi động lại frontend local. Với production, cập nhật cùng key tại dashboard môi trường thực tế: Vercel project → Settings → Environment Variables cho frontend (Production và Preview nếu cần); Render service → Environment cho backend. Chọn đúng scope, lưu rồi tạo deployment/redeploy để build/restart nhận biến mới. Nếu Vercel frontend gọi Worker public API, đặt `FRONTEND_URL=https://manln.ap.vn` và để override rỗng để suy `https://backend.manln.ap.vn`; chỉ đặt `BACKEND_URL` nếu host API khác quy ước.
 
 #### 3. Đồng bộ Cloudflare Worker public host
