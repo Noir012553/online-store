@@ -13,6 +13,7 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 - Frontend resolve một origin theo thứ tự `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → localhost khi development, rồi dùng cùng giá trị cho rewrite, SSR và Socket.IO. Giá trị được đưa vào bundle dưới tên `APP_BACKEND_ORIGIN`; đây là URL công khai, không được chứa credential/path.
 - Backend ưu tiên `BACKEND_URL`, sau đó mới suy backend host từ storefront, rồi localhost cho storefront local. `FRONTEND_URL` vẫn là fallback storefront khi `branding.siteUrl` trống/không hợp lệ.
 - Lưu `siteUrl` không tự đổi DNS, TLS, custom domain hosting, Cloudflare Tunnel/Worker, env build-time, OAuth/payment callback, URL đã lưu trong provider, hay CDN.
+- Domain mục tiêu đã chốt: `manln.ap.vn` cho storefront production và `manln.io.vn` cho staging/kiểm thử. Hostname backend/API production chưa được xác nhận. `FRONTEND_URL=https://manln.online` được giữ làm fallback theo yêu cầu hiện tại, không phải domain production mục tiêu.
 - Backend cập nhật cache ngay ở instance xử lý thao tác lưu; instance khác có thể giữ cache tối đa 10 giây. Trang admin Deployment chỉ đọc domain khi mount, nên để thấy gợi ý mới cần tải lại/mở lại trang.
 
 ## 1. Nguồn đầu vào domain và URL
@@ -49,9 +50,9 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 ### 2.3. Admin hướng dẫn và cấu hình deployment
 
 - Help text của domain trong bước Quản lý đổi tên miền là bản dịch tĩnh, giải thích domain dùng cho SEO/link/CORS/Socket.IO chứ không phải Tunnel origin: `online-store-backend/src/locales/vi/admin-store-settings.json` (khóa `site_domain_help`) và `online-store-frontend/src/pages/admin/domain.tsx`.
-- Trang Admin Deployment tải `branding.siteUrl` một lần khi mount: `online-store-frontend/src/pages/admin/deployment.tsx:433–439`.
-- Trang tạo gợi ý `https://tunnel-frontend.<store-domain>` và `https://tunnel-backend.<store-domain>` từ domain đó: `deployment.tsx:41–62, 735–795`.
-- Các origin Tunnel/Vercel/Render và router URL trong trang là cấu hình upstream tham chiếu; lưu trang này không tự sửa DNS, Worker routes/bindings, Tunnel ingress hay dashboard của hosting. Bản dịch hướng dẫn cũng nói rõ gợi ý cần provision riêng: `online-store-frontend/src/locales/uiFallbacks.json` (khóa `deployment_config_description`, `deployment_origin_suggestion`).
+- Trang Admin Deployment tải `branding.siteUrl` một lần khi mount: `online-store-frontend/src/pages/admin/deployment.tsx`.
+- Trang tạo gợi ý `https://tunnel-frontend.<store-domain>` và `https://tunnel-backend.<store-domain>` từ domain đó: `deployment.tsx` (các helper `getTunnelDomain`, `getTunnelOriginHost` và `originSuggestions`). Với storefront production `https://manln.ap.vn`, gợi ý tương ứng là `https://tunnel-frontend.manln.ap.vn` và `https://tunnel-backend.manln.ap.vn`; staging dùng domain đang được cấu hình trong môi trường staging.
+- Gợi ý chỉ có hiệu lực trong UI sau khi `branding.siteUrl` đã được lưu và trang Deployment được tải lại. Các origin Tunnel/Vercel/Render và router URL trong trang là cấu hình upstream tham chiếu; lưu trang này không tự sửa DNS, Worker routes/bindings, Tunnel ingress hay dashboard hosting. Cần provision riêng trước khi lưu/chạy preflight.
 - OAuth login redirect dùng `/api/users/auth/google` qua same-origin proxy; return path và callback phụ thuộc luồng auth riêng: `online-store-frontend/src/pages/login.tsx:287–295`.
 - Payment redirect là URL từ backend/provider; PayPal có host validation ở frontend, VNPay redirect được điều hướng trực tiếp: `online-store-frontend/src/components/checkout/Step3Payment.tsx:229–260, 294–337`.
 
