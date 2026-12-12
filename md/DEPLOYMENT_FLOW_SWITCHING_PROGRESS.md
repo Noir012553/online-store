@@ -42,8 +42,8 @@ Một thao tác Super Admin có preflight và xác nhận, dùng runner độc l
 
 ### Backend Render
 
-- Kiểm tra trực tiếp ngày `2026-12-12`: `GET https://online-store-dmj4.onrender.com/` trả HTTP 200; `/readyz` trả HTTP 503 với `databaseConnected:true`, `startupReady:false`, `storage.mode:local`, `storage.configured:true` và `assetStorage.configured:true`. MongoDB đã kết nối nhưng quá trình startup chưa hoàn tất; cần xem Render logs để tìm lỗi startup cụ thể trước khi chuyển frontend/API sang Render.
-- `GET https://backend.manln.ap.vn/readyz` trả HTTP 403 từ Cloudflare với trang `DNS points to prohibited IP`; hostname backend chưa dùng được qua Cloudflare. Kiểm tra lại DNS record/target/proxy trong Cloudflare, không suy ra lỗi từ code backend.
+- Kiểm tra trực tiếp ngày `2026-12-12`: `GET https://online-store-dmj4.onrender.com/` trả HTTP 200. Lần `/readyz` đầu trả HTTP 503 với `databaseConnected:true`, `startupReady:false`, `storage.mode:local`, `storage.configured:true` và `assetStorage.configured:true`; lần kiểm tra sau trả HTTP 200 với `databaseConnected:true`, `startupReady:true`, storage và asset storage đều configured. Trạng thái 503 là tạm thời trong lần khởi động/warm-up; hiện backend Render sẵn sàng. Render logs cũ ngoài retention period.
+- `GET https://backend.manln.ap.vn/readyz` trả HTTP 403 từ Cloudflare với trang `DNS points to prohibited IP`; hostname backend chưa dùng được qua Cloudflare dù origin Render hiện ready. Kiểm tra lại DNS record/target/proxy trong Cloudflare, không suy ra lỗi từ code backend.
 - Frontend build trên Vercel hiện cần `FRONTEND_URL` hoặc backend-origin override trước khi build. Chỉ đặt `FRONTEND_URL=https://manln.ap.vn` sau khi backend origin suy ra (`https://backend.manln.ap.vn`) đã hoạt động; nếu Render cấp origin khác thì dùng origin đó sau khi kiểm tra `/readyz`.
 - Readiness trong `online-store-backend/src/app.js` yêu cầu `startupReady`, MongoDB kết nối, storage và asset storage được cấu hình. Trong Render, kiểm tra startup logs và biến môi trường/Atlas access; không ghi giá trị secret vào tài liệu.
 
