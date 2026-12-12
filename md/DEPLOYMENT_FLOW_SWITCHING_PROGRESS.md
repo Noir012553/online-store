@@ -30,6 +30,23 @@ Một thao tác Super Admin có preflight và xác nhận, dùng runner độc l
 - Việc Super Admin kiểm thử chuyển đổi Tunnel ↔ Vercel + Render được hoãn theo yêu cầu; chưa ghi nhận cutover hoặc rollback end-to-end đã chạy.
 - Checklist điều tra: (1) Cloudflare DNS của apex `manln.ap.vn`, record type/target/proxy status; (2) Workers & Pages → Domains & Routes xác nhận route `manln.ap.vn/*` gắn đúng Worker; (3) production Worker variables `DEPLOYMENT_PUBLIC_FRONTEND_HOST`/`DEPLOYMENT_PUBLIC_BACKEND_HOST`, các upstream origins và Durable Object mode; (4) Worker logs/Analytics theo Ray ID; (5) nếu DNS trỏ trực tiếp Vercel, kiểm tra domain trong dashboard Vercel và trạng thái certificate; (6) kiểm tra Cloudflare SSL/TLS mode cùng certificate, SNI và cổng 443 của origin thực tế. Chỉ thay cấu hình sau khi xác định đường request và origin đang được dùng.
 
+## Cập nhật tiếp theo — 2026-12-12
+
+### Domain `manln.ap.vn` và Vercel
+
+- Domain đã được thêm vào project Vercel `online-store`, nhưng vẫn ở trạng thái `Verification Required`. Vercel diagnostic báo `DEPLOYMENT_NOT_FOUND`; kiểm tra HTTPS trực tiếp từ môi trường phát triển thất bại ở TLS handshake. Production alias `online-store-three-chi.vercel.app` trả HTTP 200.
+- Cloudflare zone `manln.ap.vn` được delegate tới `raquel.ns.cloudflare.com` và `zod.ns.cloudflare.com`; zone cha `ap.vn` dùng nameserver `a.dns-servers.vn` đến `h.dns-servers.vn`. Nhân Hòa xác nhận họ và khách hàng không thể tạo record trong zone cha `ap.vn`.
+- Vercel challenge của project yêu cầu TXT tại `_vercel.ap.vn`, trong khi DNS table chỉ ghi Name `_vercel`. TXT ở zone con `_vercel.manln.ap.vn` được truy vấn công khai xác nhận; `_vercel.ap.vn` trả NXDOMAIN. Vercel `Add Existing` cũng đưa challenge tại `_vercel.ap.vn`; chưa có phương án claim khác được xác nhận. Giá trị challenge đã thay đổi qua các lần thử; không dùng token cũ. Không thay DNS zone con để cố đáp ứng hostname ở zone cha.
+- Danh sách PSL chính thức hiện tại có rule `ap.vn`; tuy vậy Vercel project record xác định `ap.vn` là `apexName`. Nguyên nhân khác biệt trong cách Vercel xử lý chưa được xác nhận. Đã tìm thấy thread Vercel Community về cùng lỗi `.ap.vn`; cần theo dõi phản hồi hoặc dùng `Move` nếu có quyền vào account/team Vercel đang giữ domain.
+- Nhân Hòa xác nhận hồ sơ chủ thể có ảnh CCCD hết hạn/chưa xác thực; cập nhật trên cổng khách hàng Nhân Hòa để tránh rủi ro hạn chế domain. Đây là việc riêng, không giải quyết Vercel challenge.
+
+### Backend Render
+
+- Kiểm tra trực tiếp ngày `2026-12-12`: `GET https://online-store-dmj4.onrender.com/` trả HTTP 200; `/readyz` trả HTTP 503 với `databaseConnected:true`, `startupReady:false`, `storage.mode:local`, `storage.configured:true` và `assetStorage.configured:true`. MongoDB đã kết nối nhưng quá trình startup chưa hoàn tất; cần xem Render logs để tìm lỗi startup cụ thể trước khi chuyển frontend/API sang Render.
+- `GET https://backend.manln.ap.vn/readyz` trả HTTP 403 từ Cloudflare với trang `DNS points to prohibited IP`; hostname backend chưa dùng được qua Cloudflare. Kiểm tra lại DNS record/target/proxy trong Cloudflare, không suy ra lỗi từ code backend.
+- Frontend build trên Vercel hiện cần `FRONTEND_URL` hoặc backend-origin override trước khi build. Chỉ đặt `FRONTEND_URL=https://manln.ap.vn` sau khi backend origin suy ra (`https://backend.manln.ap.vn`) đã hoạt động; nếu Render cấp origin khác thì dùng origin đó sau khi kiểm tra `/readyz`.
+- Readiness trong `online-store-backend/src/app.js` yêu cầu `startupReady`, MongoDB kết nối, storage và asset storage được cấu hình. Trong Render, kiểm tra startup logs và biến môi trường/Atlas access; không ghi giá trị secret vào tài liệu.
+
 ## Cập nhật vận hành — 2026-11-28
 
 - Production đang ở Worker mode `vercel-render`; Worker status gần nhất báo `activeJob: null`, `runnerOnline: false`. Cả bốn WinSW service local đang dừng có chủ đích.
