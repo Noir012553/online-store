@@ -1,5 +1,13 @@
 # Tiến độ triển khai chuyển luồng deploy
 
+## Quyết định domain storefront production — 2026-12-13
+
+- Super Admin muốn chuyển storefront production sang `https://www.manln.io.vn/`, thay cho `https://manln.ap.vn/`; đây là domain production mục tiêu, không phải chỉ dùng cho staging.
+- `manln.io.vn` ban đầu được cấu hình và xác minh như domain Preview/staging trên Vercel. Cần chuyển domain `www.manln.io.vn` sang deployment production trong Vercel và cập nhật cấu hình production tương ứng; cấu hình staging hiện có không đồng nghĩa cutover đã xảy ra.
+- Backend production hiện vẫn dùng `https://backend.manln.ap.vn`; frontend build cần giữ API origin này tường minh (`BACKEND_URL=https://backend.manln.ap.vn`) thay vì để suy ra `backend.manln.io.vn`. Cập nhật `FRONTEND_URL` và `NEXT_PUBLIC_SITE_URL` thành `https://www.manln.io.vn` trên môi trường build production rồi redeploy.
+- Trước/sau cutover cần cập nhật domain website trong `/admin/settings` thành `https://www.manln.io.vn`, kiểm tra DNS và TLS production, CORS/Socket.IO, canonical/sitemap, cùng VNPay Return URL (`https://www.manln.io.vn/return`) và các callback liên quan.
+- Chưa ghi nhận việc chuyển Vercel domain sang Production, thay cấu hình runtime/callback hay hoàn tất smoke test production. Google OAuth cần kiểm thử riêng: storefront `.io.vn` và backend `.ap.vn` khác registrable domain, có thể ảnh hưởng refresh-cookie; không coi cutover hoàn tất trước khi xác nhận luồng này.
+
 ## Mục tiêu
 
 Một thao tác Super Admin có preflight và xác nhận, dùng runner độc lập dừng hai service WinSW cũ rồi chuyển mode đồng bộ sang Vercel + Render. Nếu stop hoặc health check target thất bại, Worker xếp job start để phục hồi Tunnel.
