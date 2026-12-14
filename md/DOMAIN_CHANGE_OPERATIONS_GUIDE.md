@@ -28,7 +28,7 @@ Mua domain mới không tự chuyển website sang domain đó. Cần cấu hìn
 
 ## Runbook: chuyển hai domain mua tại Nhân Hòa
 
-**Cập nhật quyết định:** storefront production mục tiêu hiện là `https://www.manln.io.vn`, thay cho `https://manln.ap.vn`; `manln.io.vn` không còn chỉ dành cho staging. Backend production hiện vẫn là `https://backend.manln.ap.vn`. Các bước và hostname `manln.ap.vn` ở phần runbook cũ bên dưới là thông tin lịch sử, không thực hiện theo chúng cho cutover mới. Giữ nguyên domain/route cũ trong giai đoạn chuyển tiếp để rollback; không ghi mật khẩu, API token, Tunnel token hoặc Access secret vào tài liệu này. Cập nhật `FRONTEND_URL` và `NEXT_PUBLIC_SITE_URL` sang `https://www.manln.io.vn`, đồng thời đặt `BACKEND_URL=https://backend.manln.ap.vn` tường minh trong frontend build production. Dùng OAuth callback qua storefront rewrite (`https://www.manln.io.vn/api/users/auth/google/callback`) để refresh cookie được trả về đúng domain storefront; cần xác nhận cấu hình Google OAuth tương ứng trước khi dùng.
+**Cập nhật quyết định:** storefront production mục tiêu là `https://www.manln.io.vn` và backend/API mục tiêu là `https://backend.manln.io.vn`. Backend production hiện vẫn chạy tại `https://backend.manln.ap.vn`; chưa đổi frontend/backend env hoặc callback cho tới khi Render xác minh custom domain mới, TLS hoạt động và `/readyz` trả 200. Giữ host `.ap.vn` trong giai đoạn chuyển tiếp để rollback. Các bước và hostname `manln.ap.vn` ở phần runbook cũ bên dưới là thông tin lịch sử, không thực hiện theo chúng cho cutover mới. Sau khi backend host mới sẵn sàng, đặt `FRONTEND_URL=https://www.manln.io.vn`, `NEXT_PUBLIC_SITE_URL=https://www.manln.io.vn`, `BACKEND_URL=https://backend.manln.io.vn`; Google callback dùng `https://backend.manln.io.vn/api/users/auth/google/callback`, còn VNPay IPN dùng `https://backend.manln.io.vn/vnpay-api/webhook/vnpay`. Các URL callback ở merchant/OAuth console cũng phải được đối tác cập nhật.
 
 ### 1. Chọn vai trò của hai domain trước
 
@@ -37,10 +37,11 @@ Khuyến nghị an toàn cho cấu hình hiện tại:
 | Vai trò | Hostname | Cấu hình liên quan |
 | --- | --- | --- |
 | Storefront production mục tiêu | `https://www.manln.io.vn` | `/admin/domain` → `branding.siteUrl`; `FRONTEND_URL` và `NEXT_PUBLIC_SITE_URL` |
-| Backend/API production hiện tại | `https://backend.manln.ap.vn` | `BACKEND_URL`; frontend phải khai báo tường minh vì khác domain storefront |
+| Backend/API production hiện tại | `https://backend.manln.ap.vn` | Giữ để phục vụ và rollback cho tới khi host mục tiêu khỏe |
+| Backend/API production mục tiêu | `https://backend.manln.io.vn` | Render custom domain + TLS; sau đó dùng làm `BACKEND_URL` và callback host |
 | Domain cũ/rollback | `https://manln.ap.vn` | Chỉ giữ trong giai đoạn chuyển tiếp nếu còn cần rollback; không phải domain storefront production mục tiêu |
 
-`manln.io.vn` là storefront production mục tiêu, không phải API host. Browser REST dùng same-origin `/api` qua frontend rewrite; đặt `BACKEND_URL=https://backend.manln.ap.vn` cho rewrite, SSR và Socket.IO. Với Google OAuth, callback cần đi qua storefront rewrite (`https://www.manln.io.vn/api/users/auth/google/callback`) để phản hồi refresh-cookie được gửi theo origin storefront; phải kiểm thử đăng nhập và refresh thực tế trước khi coi cutover hoàn tất.
+`manln.io.vn` là domain gốc cho cả storefront và backend sau khi Render provision `backend.manln.io.vn`. Browser REST dùng same-origin `/api` qua frontend rewrite; sau khi host mới khỏe, đặt `BACKEND_URL=https://backend.manln.io.vn` cho rewrite, SSR và Socket.IO. Google OAuth callback có thể dùng trực tiếp `https://backend.manln.io.vn/api/users/auth/google/callback`; cập nhật Google OAuth Console và `GOOGLE_CALLBACK_URL_PROD` cùng lúc, rồi kiểm thử login/refresh-cookie thực tế. Giữ `.ap.vn` làm rollback cho tới khi các bài test qua.
 
 Trong mã hiện tại, Worker có đúng một public frontend host và một public backend host; hai hostname phải khác nhau. Hai domain cùng muốn hiển thị hai storefront độc lập hoặc hai frontend alias không được tự hỗ trợ chỉ bằng cách thêm DNS; cần có kế hoạch redirect/Worker routing riêng.
 
