@@ -13,7 +13,7 @@ Domain cửa hàng, origin backend/API, origin của nền tảng triển khai v
 - Frontend resolve một origin theo thứ tự `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` → `BACKEND_URL` → suy từ `FRONTEND_URL` → localhost khi development, rồi dùng cùng giá trị cho rewrite, SSR và Socket.IO. Giá trị được đưa vào bundle dưới tên `APP_BACKEND_ORIGIN`; đây là URL công khai, không được chứa credential/path.
 - Backend ưu tiên `BACKEND_URL`, sau đó suy backend host từ storefront runtime hoặc `FRONTEND_URL`, rồi localhost cho storefront local khi development.
 - Lưu `siteUrl` không tự đổi DNS, TLS, custom domain hosting, Cloudflare Tunnel/Worker, env build-time, OAuth/payment callback, URL đã lưu trong provider, hay CDN.
-- Domain mục tiêu đã chốt: `manln.ap.vn` cho storefront production và `manln.io.vn` cho staging/kiểm thử. Hostname backend/API production theo quy ước `backend.<hostname storefront>`; dùng `BACKEND_URL` nếu backend đã provision với hostname khác.
+- Tại thời điểm audit ban đầu, `manln.ap.vn` được ghi là storefront production và `manln.io.vn` là staging. Cập nhật quyết định ngày 2026-12-13: storefront production mục tiêu là `https://www.manln.io.vn`, còn backend production hiện tại vẫn là `https://backend.manln.ap.vn`; cấu hình frontend production cần đặt `BACKEND_URL` tường minh vì khác quy ước `backend.<hostname storefront>`. Xem `DOMAIN_CHANGE_OPERATIONS_GUIDE.md` để biết cấu hình mục tiêu và lưu ý OAuth/cookie.
 - Backend cập nhật cache ngay ở instance xử lý thao tác lưu; instance khác có thể giữ cache tối đa 10 giây. Trang admin Deployment chỉ đọc domain khi mount, nên để thấy gợi ý mới cần tải lại/mở lại trang.
 
 ## 1. Nguồn đầu vào domain và URL

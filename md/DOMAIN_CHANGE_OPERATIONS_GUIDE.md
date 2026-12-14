@@ -28,7 +28,7 @@ Mua domain mới không tự chuyển website sang domain đó. Cần cấu hìn
 
 ## Runbook: chuyển hai domain mua tại Nhân Hòa
 
-Domain đã chốt: `manln.ap.vn` là storefront production và `manln.io.vn` là domain kiểm thử/staging. Giữ nguyên zone/domain cũ trong giai đoạn chuyển tiếp để rollback; không ghi mật khẩu, API token, Tunnel token hoặc Access secret vào tài liệu này. Backend/API host và nơi chạy backend vẫn phải xác nhận từ cấu hình/provider thực tế trước khi thay đổi routing.
+**Cập nhật quyết định:** storefront production mục tiêu hiện là `https://www.manln.io.vn`, thay cho `https://manln.ap.vn`; `manln.io.vn` không còn chỉ dành cho staging. Backend production hiện vẫn là `https://backend.manln.ap.vn`. Các bước và hostname `manln.ap.vn` ở phần runbook cũ bên dưới là thông tin lịch sử, không thực hiện theo chúng cho cutover mới. Giữ nguyên domain/route cũ trong giai đoạn chuyển tiếp để rollback; không ghi mật khẩu, API token, Tunnel token hoặc Access secret vào tài liệu này. Cập nhật `FRONTEND_URL` và `NEXT_PUBLIC_SITE_URL` sang `https://www.manln.io.vn`, đồng thời đặt `BACKEND_URL=https://backend.manln.ap.vn` tường minh trong frontend build production. Dùng OAuth callback qua storefront rewrite (`https://www.manln.io.vn/api/users/auth/google/callback`) để refresh cookie được trả về đúng domain storefront; cần xác nhận cấu hình Google OAuth tương ứng trước khi dùng.
 
 ### 1. Chọn vai trò của hai domain trước
 
@@ -36,11 +36,11 @@ Khuyến nghị an toàn cho cấu hình hiện tại:
 
 | Vai trò | Hostname | Cấu hình liên quan |
 | --- | --- | --- |
-| Storefront production | `https://manln.ap.vn` | `/admin/domain` → `branding.siteUrl`; `NEXT_PUBLIC_SITE_URL` là fallback SEO |
-| Backend/API production | Chưa chốt | Lấy origin đã provision từ dashboard/provider; cấu hình `BACKEND_URL` và Worker public backend host riêng nếu dùng Worker |
-| Storefront kiểm thử/staging | `https://manln.io.vn` | Chỉ dùng sau khi provision DNS/hosting/staging; không tự biến thành API host |
+| Storefront production mục tiêu | `https://www.manln.io.vn` | `/admin/domain` → `branding.siteUrl`; `FRONTEND_URL` và `NEXT_PUBLIC_SITE_URL` |
+| Backend/API production hiện tại | `https://backend.manln.ap.vn` | `BACKEND_URL`; frontend phải khai báo tường minh vì khác domain storefront |
+| Domain cũ/rollback | `https://manln.ap.vn` | Chỉ giữ trong giai đoạn chuyển tiếp nếu còn cần rollback; không phải domain storefront production mục tiêu |
 
-**Không mặc định dùng `manln.io.vn` làm API host của storefront production.** Backend đặt refresh-cookie theo domain storefront, còn Socket.IO kết nối trực tiếp tới backend origin; hai domain gốc khác nhau có thể làm cookie cross-site/Socket.IO không hoạt động như cấu hình cùng domain. Hostname backend/API production chưa chốt; lấy từ provider sau khi custom domain được provision. Nếu sau này chọn API trên `manln.io.vn`, phải kiểm thử đăng nhập/refresh, cookie, CORS, Socket.IO, checkout và OAuth trên staging trước khi cutover.
+`manln.io.vn` là storefront production mục tiêu, không phải API host. Browser REST dùng same-origin `/api` qua frontend rewrite; đặt `BACKEND_URL=https://backend.manln.ap.vn` cho rewrite, SSR và Socket.IO. Với Google OAuth, callback cần đi qua storefront rewrite (`https://www.manln.io.vn/api/users/auth/google/callback`) để phản hồi refresh-cookie được gửi theo origin storefront; phải kiểm thử đăng nhập và refresh thực tế trước khi coi cutover hoàn tất.
 
 Trong mã hiện tại, Worker có đúng một public frontend host và một public backend host; hai hostname phải khác nhau. Hai domain cùng muốn hiển thị hai storefront độc lập hoặc hai frontend alias không được tự hỗ trợ chỉ bằng cách thêm DNS; cần có kế hoạch redirect/Worker routing riêng.
 
