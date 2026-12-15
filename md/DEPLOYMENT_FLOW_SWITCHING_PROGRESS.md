@@ -1,5 +1,32 @@
 # Tiến độ triển khai chuyển luồng deploy
 
+## Cập nhật R2/CDN migration — 2026-12-14
+
+### Triệu chứng và nguyên nhân
+
+- Storefront báo `GET https://cdn.manln.online/... net::ERR_CONNECTION_REFUSED`. Các object vẫn tồn tại trong R2; cùng ba object path kiểm tra trực tiếp qua `https://cdn.manln.io.vn` đều trả HTTP 200.
+- Backend production `/readyz` trả HTTP 200, `databaseConnected:true`, `startupReady:true`; `assetStorage` báo bucket `online-store` và `publicBaseUrl:https://cdn.manln.io.vn`. Provider runtime `cloudflare_r2` cũng được lưu với `R2_PUBLIC_BASE_URL=https://cdn.manln.io.vn` (configuration version 1).
+- Chỉ đổi R2 runtime base URL không viết lại những URL đầy đủ đã lưu trong MongoDB. Browser vẫn yêu cầu host cũ cho đến khi các trường tham chiếu được cập nhật; không cần chuyển hay upload lại object R2 nếu object path giữ nguyên.
+
+### Cập nhật banner và lỗi trong quá trình kiểm tra
+
+- Ba banner dùng `.online` được cập nhật qua API Super Admin, giữ nguyên object key và metadata R2; API xác minh URL mới. Banner IDs: `6ad0c9195627778ca389f997`, `6ad0c91a5627778ca389f998`, `6ad0c91b5627778ca389f999`. Không có object R2 nào bị xóa hay di chuyển.
+- Một lần kiểm tra banner trả 503; output `Found: 0` sau đó không hợp lệ vì truy vấn thất bại và mảng kết quả rỗng. Đã xử lý bằng cách kiểm tra `/readyz` và gọi lại `/api/banners`; cả hai sau đó trả 200.
+- PowerShell command bị chạy nhầm trong `mongosh`, nơi PowerShell/JSON không cùng cú pháp; giải pháp là dùng đúng PowerShell prompt hoặc cú pháp JavaScript `db.collection(...).find(...)` trong `mongosh`.
+- Các lần gọi login/count đầu thất bại do chạy tiếp các dòng sau lỗi, biến đầu vào/token rỗng, hoặc quoting giữa PowerShell và `node -e`. Kết quả chỉ được coi hợp lệ khi lệnh thoát thành công và có marker số đếm; lỗi không được diễn giải thành `0`.
+
+### Toàn bộ URL ảnh đã lưu — kết quả migration
+
+- Kiểm kê MongoDB `online-store` trên asset-bearing fields tìm thấy `57,697` chuỗi chứa `cdn.manln.online` và `0` chuỗi chứa `cdn.manln.ap.vn`. Con số là số lần xuất hiện trong fields/cache, không phải số file riêng.
+- Phân bổ occurrences `.online`: `products` 12,848; `reviews` 1,208; `aboutmedias` 18; `orders` 633; `product_catalog_translation_cache` 42,990. Có 5,664 documents bị cập nhật. Các collection khác trong allowlist không có match.
+- Migration MongoDB thay host `.online`/`.ap.vn` bằng `cdn.manln.io.vn`, giữ nguyên object paths, không copy/xóa object. Kết quả sau migration: `57,697` occurrences được cập nhật và `0` hostname cũ còn lại trong các fields đã quét. Migration trước đó đã cập nhật riêng 3 banner nên chúng không nằm trong batch tổng thể.
+- Sau migration cần hard-refresh storefront và kiểm tra ảnh sản phẩm/banner. Kết quả xác minh cuối từ trình duyệt chưa được cung cấp; các hostnames ngoài allowlist/fields đã rà soát không được tuyên bố là đã migrate.
+
+### Việc còn theo dõi riêng
+
+- Console trước migration còn ghi WebSocket trỏ tới `backend.manln.ap.vn` và `POST /api/users/logout` trả 500; đây là vấn đề frontend/backend cutover riêng, không phải lỗi object R2. Cần kiểm tra lại production build/env, deploy đúng backend origin `.io.vn`, rồi test logout và Socket.IO/WebSocket.
+- `www.manln.io.vn` trước đó từng chuyển hướng tới Vercel SSO (HTTP 302), nên xác nhận domain đang gắn deployment Production và public access sau migration. Đây chưa được giải quyết bởi thao tác Mongo/R2.
+
 ## Quyết định domain storefront production — 2026-12-13
 
 - Super Admin muốn chuyển storefront production sang `https://www.manln.io.vn/`, thay cho `https://manln.ap.vn/`; đây là domain production mục tiêu, không phải chỉ dùng cho staging.
