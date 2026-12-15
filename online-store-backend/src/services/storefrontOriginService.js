@@ -96,7 +96,11 @@ const getAllowedBrowserOrigins = async () => {
     storefrontOrigins.push(storefront.origin);
   }
   const localOrigins = process.env.NODE_ENV === 'production' ? [] : LOCAL_ORIGINS;
-  return [...new Set([...localOrigins, ...storefrontOrigins])];
+  const additionalOrigins = (process.env.ADDITIONAL_BROWSER_ORIGINS || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean);
+  return [...new Set([...localOrigins, ...storefrontOrigins, ...additionalOrigins])];
 };
 
 module.exports = {
