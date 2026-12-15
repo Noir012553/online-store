@@ -36,12 +36,14 @@ test.beforeEach(() => {
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT,
     BUILDER_PREVIEW_ORIGIN_SUFFIXES: process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES,
+    ADDITIONAL_BROWSER_ORIGINS: process.env.ADDITIONAL_BROWSER_ORIGINS,
   };
   originalReadyState = mongoose.connection.readyState;
   mongoose.connection.readyState = 1;
   process.env.NODE_ENV = 'production';
   process.env.FRONTEND_URL = 'https://old-store.example.test';
   process.env.BACKEND_URL = 'https://api.example.test';
+  process.env.ADDITIONAL_BROWSER_ORIGINS = '';
   settings = { branding: { siteUrl: 'https://new-store.example.test' } };
   StoreSettings.findOne = () => createSettingsQuery();
   setStorefrontOrigin('');
@@ -66,6 +68,16 @@ test('configured backend origin is used while the storefront origin controls bro
   assert.ok(origins.includes('https://www.new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
   assert.equal(await getBackendOrigin(), 'https://api.example.test');
+});
+
+test('additional browser origins are exact origins and are normalized', async () => {
+  process.env.ADDITIONAL_BROWSER_ORIGINS = 'https://preview.example.test/path, not-a-url, https://another-preview.example.test';
+  await loadStorefrontOrigin({ force: true });
+  const origins = await getAllowedBrowserOrigins();
+  assert.ok(origins.includes('https://preview.example.test'));
+  assert.ok(origins.includes('https://another-preview.example.test'));
+  assert.ok(!origins.includes('https://preview.example.test.attacker.test'));
+  assert.ok(!origins.includes('not-a-url'));
 });
 
 test('configured backend origin remains stable when the storefront domain changes', async () => {

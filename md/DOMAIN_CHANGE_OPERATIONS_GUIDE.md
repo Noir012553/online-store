@@ -28,7 +28,7 @@ Mua domain mới không tự chuyển website sang domain đó. Cần cấu hìn
 
 ## Runbook: chuyển hai domain mua tại Nhân Hòa
 
-Domain đã chốt: `manln.ap.vn` là storefront production và `manln.io.vn` là domain kiểm thử/staging. Giữ nguyên zone/domain cũ trong giai đoạn chuyển tiếp để rollback; không ghi mật khẩu, API token, Tunnel token hoặc Access secret vào tài liệu này. Backend/API host và nơi chạy backend vẫn phải xác nhận từ cấu hình/provider thực tế trước khi thay đổi routing.
+**Cập nhật quyết định:** storefront production mục tiêu là `https://www.manln.io.vn` và backend/API mục tiêu là `https://backend.manln.io.vn`. Backend production hiện vẫn chạy tại `https://backend.manln.ap.vn`; chưa đổi frontend/backend env hoặc callback cho tới khi Render xác minh custom domain mới, TLS hoạt động và `/readyz` trả 200. Giữ host `.ap.vn` trong giai đoạn chuyển tiếp để rollback. Các bước và hostname `manln.ap.vn` ở phần runbook cũ bên dưới là thông tin lịch sử, không thực hiện theo chúng cho cutover mới. Sau khi backend host mới sẵn sàng, đặt `FRONTEND_URL=https://www.manln.io.vn`, `NEXT_PUBLIC_SITE_URL=https://www.manln.io.vn`, `BACKEND_URL=https://backend.manln.io.vn`; Google callback dùng `https://backend.manln.io.vn/api/users/auth/google/callback`, còn VNPay IPN dùng `https://backend.manln.io.vn/vnpay-api/webhook/vnpay`. Các URL callback ở merchant/OAuth console cũng phải được đối tác cập nhật.
 
 ### 1. Chọn vai trò của hai domain trước
 
@@ -36,11 +36,12 @@ Khuyến nghị an toàn cho cấu hình hiện tại:
 
 | Vai trò | Hostname | Cấu hình liên quan |
 | --- | --- | --- |
-| Storefront production | `https://manln.ap.vn` | `/admin/domain` → `branding.siteUrl`; `NEXT_PUBLIC_SITE_URL` là fallback SEO |
-| Backend/API production | Chưa chốt | Lấy origin đã provision từ dashboard/provider; cấu hình `BACKEND_URL` và Worker public backend host riêng nếu dùng Worker |
-| Storefront kiểm thử/staging | `https://manln.io.vn` | Chỉ dùng sau khi provision DNS/hosting/staging; không tự biến thành API host |
+| Storefront production mục tiêu | `https://www.manln.io.vn` | `/admin/domain` → `branding.siteUrl`; `FRONTEND_URL` và `NEXT_PUBLIC_SITE_URL` |
+| Backend/API production hiện tại | `https://backend.manln.ap.vn` | Giữ để phục vụ và rollback cho tới khi host mục tiêu khỏe |
+| Backend/API production mục tiêu | `https://backend.manln.io.vn` | Render custom domain + TLS; sau đó dùng làm `BACKEND_URL` và callback host |
+| Domain cũ/rollback | `https://manln.ap.vn` | Chỉ giữ trong giai đoạn chuyển tiếp nếu còn cần rollback; không phải domain storefront production mục tiêu |
 
-**Không mặc định dùng `manln.io.vn` làm API host của storefront production.** Backend đặt refresh-cookie theo domain storefront, còn Socket.IO kết nối trực tiếp tới backend origin; hai domain gốc khác nhau có thể làm cookie cross-site/Socket.IO không hoạt động như cấu hình cùng domain. Hostname backend/API production chưa chốt; lấy từ provider sau khi custom domain được provision. Nếu sau này chọn API trên `manln.io.vn`, phải kiểm thử đăng nhập/refresh, cookie, CORS, Socket.IO, checkout và OAuth trên staging trước khi cutover.
+`manln.io.vn` là domain gốc cho cả storefront và backend sau khi Render provision `backend.manln.io.vn`. Browser REST dùng same-origin `/api` qua frontend rewrite; sau khi host mới khỏe, đặt `BACKEND_URL=https://backend.manln.io.vn` cho rewrite, SSR và Socket.IO. Google OAuth callback có thể dùng trực tiếp `https://backend.manln.io.vn/api/users/auth/google/callback`; cập nhật Google OAuth Console và `GOOGLE_CALLBACK_URL_PROD` cùng lúc, rồi kiểm thử login/refresh-cookie thực tế. Giữ `.ap.vn` làm rollback cho tới khi các bài test qua.
 
 Trong mã hiện tại, Worker có đúng một public frontend host và một public backend host; hai hostname phải khác nhau. Hai domain cùng muốn hiển thị hai storefront độc lập hoặc hai frontend alias không được tự hỗ trợ chỉ bằng cách thêm DNS; cần có kế hoạch redirect/Worker routing riêng.
 
@@ -206,7 +207,7 @@ Rà soát các cấu hình theo môi trường đang triển khai:
 - Frontend: browser REST gọi same-origin `/api`; rewrite, SSR và Socket.IO dùng cùng backend origin. Builder có thể override bằng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN`; nếu không có override, `BACKEND_URL` được ưu tiên, sau đó frontend suy host API từ `FRONTEND_URL`. `NEXT_PUBLIC_SITE_URL` dùng cho SEO/fallback; đổi env frontend cần rebuild/redeploy.
 - Lưu `siteUrl` tại `/admin/domain`. Backend dùng origin runtime này cho sitemap/SEO, link storefront, CORS và Socket.IO; cookie đăng nhập dùng domain của `siteUrl` để hỗ trợ subdomain.
 - `/admin/deployment` chỉ lưu origin tham chiếu cho luồng deployment; không đổi DNS hoặc cấu hình nhà cung cấp.
-- CORS backend cho phép storefront theo `siteUrl`. REST API qua rewrite `/api` cùng origin không cần ngoại lệ CORS Builder. Nếu Builder cần gọi API trực tiếp cross-origin hoặc dùng Socket.IO, backend phải có `BUILDER_PREVIEW_ORIGIN_SUFFIXES`; biến này cho phép origin HTTPS kết thúc bằng các suffix đã cấu hình. `.builderio.dev,.builderio.xyz` cho phép mọi Builder preview dưới hai suffix đó, nên chỉ bật nếu chấp nhận phạm vi này. Next.js image hosts lấy từ URL R2 public; `NEXT_PUBLIC_*` cần đặt trước build/deploy.
+- CORS backend cho phép storefront theo `siteUrl`. REST API qua rewrite `/api` cùng origin không cần ngoại lệ CORS Builder. Nếu cần cho phép một deployment preview Vercel, đặt `ADDITIONAL_BROWSER_ORIGINS` thành danh sách origin HTTPS chính xác, phân cách bằng dấu phẩy; không dùng wildcard hoặc suffix `.vercel.app`. `BUILDER_PREVIEW_ORIGIN_SUFFIXES` vẫn dành cho Builder preview suffix đã duyệt. Next.js image hosts lấy từ URL R2 public; `NEXT_PUBLIC_*` cần đặt trước build/deploy.
 - Kiểm tra OAuth callback, cookie domain/refresh token, API proxy, ảnh, upload và websocket. Người dùng sẽ cần đăng nhập lại sau khi domain đổi.
 
 ### Env key đã tìm thấy trong source
@@ -218,7 +219,8 @@ Danh sách dưới đây là tên key được quét từ source, không khẳng
 | Domain storefront | `FRONTEND_URL` | Fallback khi `siteUrl` trong admin trống. |
 | Backend/API | `BACKEND_URL` | HTTPS origin backend/API tùy chọn để ghi đè quy ước `https://backend.<hostname của FRONTEND_URL>`; dùng bởi backend và frontend build cho rewrite, SSR, Socket.IO, docs/tooling và backend-generated links. Nếu thay đổi, frontend cần restart/rebuild/redeploy. |
 | Frontend build | `NEXT_PUBLIC_SITE_URL` | Storefront origin cho SEO/fallback khi thiếu `branding.siteUrl`; không điều khiển backend/API origin. Cần đồng bộ nếu storefront domain đổi. |
-| Backend CORS | `BUILDER_PREVIEW_ORIGIN_SUFFIXES` | Cho phép Builder preview gọi trực tiếp REST/Socket.IO cross-origin. Không cần cho REST qua same-origin `/api`; suffix rộng như `.builderio.dev,.builderio.xyz` cho phép mọi origin HTTPS kết thúc bằng các suffix đó. |
+| Backend CORS | `ADDITIONAL_BROWSER_ORIGINS` | Danh sách origin HTTPS chính xác, phân cách bằng dấu phẩy, để cho phép deployment cụ thể gọi REST/Socket.IO cross-origin. Tránh wildcard hoặc suffix `.vercel.app`. |
+| Backend CORS | `BUILDER_PREVIEW_ORIGIN_SUFFIXES` | Cho phép Builder preview gọi trực tiếp REST/Socket.IO cross-origin. Chỉ cấu hình suffix đã duyệt; mỗi suffix cho phép mọi origin HTTPS kết thúc bằng suffix đó. |
 | Google OAuth | `GOOGLE_CALLBACK_URL_PROD`, `GOOGLE_CALLBACK_URL_DEV` | Chỉ khi callback URL của môi trường tương ứng đổi; phải đồng bộ với cấu hình OAuth bên ngoài. |
 | VNPay | `VNPAY_RETURN_URL`, `VNPAY_CALLBACK_URL` | Chỉ khi URL callback đổi; phải đồng bộ với cấu hình merchant bên ngoài. |
 | CDN/ảnh R2 | `NEXT_PUBLIC_R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL`, `R2_PUBLIC_BASE_URL_2` đến `R2_PUBLIC_BASE_URL_9` | Chỉ khi public hostname của ảnh/CDN đổi. Các suffix R2 được tạo động trong source; frontend image optimizer chỉ cho phép host lấy từ các URL này. |

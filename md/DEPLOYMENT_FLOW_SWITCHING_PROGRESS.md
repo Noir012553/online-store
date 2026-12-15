@@ -1,5 +1,49 @@
 # Tiến độ triển khai chuyển luồng deploy
 
+## Preview Vercel CORS và logout 500 — 2026-12-15
+
+- Production storefront `https://www.manln.io.vn` đã được chuyển sang Vercel Production. Vercel project gắn `online-store-three-chi.vercel.app` với Production nhưng `www.manln.io.vn` trước đó gắn Preview/Pre-Production branch; hai hostname vì thế có cấu hình môi trường khác nhau.
+- Console fetch tới Socket.IO từ Preview trả HTTP 400 Engine.IO code 3 và trình duyệt báo thiếu `Access-Control-Allow-Origin`; cùng endpoint với Origin `https://www.manln.io.vn` trước đó trả HTTP 200 và Engine.IO handshake. Backend chỉ tự allowlist `StoreSettings.branding.siteUrl` cùng www/apex counterpart, không tự cho phép alias preview Vercel.
+- Đã thêm biến backend `ADDITIONAL_BROWSER_ORIGINS` để allowlist các origin HTTPS chính xác cho Express và Socket.IO; có regression test từ chối host gần giống và bỏ input URL không hợp lệ. Kiểm tra Console trên Preview xác nhận fetch polling bị chặn do thiếu `Access-Control-Allow-Origin`, với request trả `400`; WebSocket thất bại cùng nguyên nhân CORS.
+- Cú pháp service backend qua `node --check`. Test tự động chưa chạy được do thiếu dependency `express`; `npm ci` bị chặn vì package.json và lockfile không đồng bộ, lock thiếu `gcp-metadata@7.0.1`. Chưa đặt biến trên Render hoặc deploy thay đổi này nên hiện chưa ảnh hưởng backend đang chạy.
+- Để Preview hoạt động, đặt `ADDITIONAL_BROWSER_ORIGINS=https://online-store-three-chi.vercel.app` trên đúng Render service rồi deploy backend. Không mở rộng CORS cho toàn bộ `.vercel.app`; có thể dùng backend staging nếu không muốn Preview gọi production backend.
+- `POST /api/users/logout` trả HTTP 500 vẫn chưa được chẩn đoán; cần Response body của request và log Render cùng thời điểm. CORS/WebSocket không giải thích được lỗi server-side 500.
+
+## Cập nhật R2/CDN migration — 2026-12-14
+
+### Triệu chứng và nguyên nhân
+
+- Storefront báo `GET https://cdn.manln.online/... net::ERR_CONNECTION_REFUSED`. Các object vẫn tồn tại trong R2; cùng ba object path kiểm tra trực tiếp qua `https://cdn.manln.io.vn` đều trả HTTP 200.
+- Backend production `/readyz` trả HTTP 200, `databaseConnected:true`, `startupReady:true`; `assetStorage` báo bucket `online-store` và `publicBaseUrl:https://cdn.manln.io.vn`. Provider runtime `cloudflare_r2` cũng được lưu với `R2_PUBLIC_BASE_URL=https://cdn.manln.io.vn` (configuration version 1).
+- Chỉ đổi R2 runtime base URL không viết lại những URL đầy đủ đã lưu trong MongoDB. Browser vẫn yêu cầu host cũ cho đến khi các trường tham chiếu được cập nhật; không cần chuyển hay upload lại object R2 nếu object path giữ nguyên.
+
+### Cập nhật banner và lỗi trong quá trình kiểm tra
+
+- Ba banner dùng `.online` được cập nhật qua API Super Admin, giữ nguyên object key và metadata R2; API xác minh URL mới. Banner IDs: `6ad0c9195627778ca389f997`, `6ad0c91a5627778ca389f998`, `6ad0c91b5627778ca389f999`. Không có object R2 nào bị xóa hay di chuyển.
+- Một lần kiểm tra banner trả 503; output `Found: 0` sau đó không hợp lệ vì truy vấn thất bại và mảng kết quả rỗng. Đã xử lý bằng cách kiểm tra `/readyz` và gọi lại `/api/banners`; cả hai sau đó trả 200.
+- PowerShell command bị chạy nhầm trong `mongosh`, nơi PowerShell/JSON không cùng cú pháp; giải pháp là dùng đúng PowerShell prompt hoặc cú pháp JavaScript `db.collection(...).find(...)` trong `mongosh`.
+- Các lần gọi login/count đầu thất bại do chạy tiếp các dòng sau lỗi, biến đầu vào/token rỗng, hoặc quoting giữa PowerShell và `node -e`. Kết quả chỉ được coi hợp lệ khi lệnh thoát thành công và có marker số đếm; lỗi không được diễn giải thành `0`.
+
+### Toàn bộ URL ảnh đã lưu — kết quả migration
+
+- Kiểm kê MongoDB `online-store` trên asset-bearing fields tìm thấy `57,697` chuỗi chứa `cdn.manln.online` và `0` chuỗi chứa `cdn.manln.ap.vn`. Con số là số lần xuất hiện trong fields/cache, không phải số file riêng.
+- Phân bổ occurrences `.online`: `products` 12,848; `reviews` 1,208; `aboutmedias` 18; `orders` 633; `product_catalog_translation_cache` 42,990. Có 5,664 documents bị cập nhật. Các collection khác trong allowlist không có match.
+- Migration MongoDB thay host `.online`/`.ap.vn` bằng `cdn.manln.io.vn`, giữ nguyên object paths, không copy/xóa object. Kết quả sau migration: `57,697` occurrences được cập nhật và `0` hostname cũ còn lại trong các fields đã quét. Migration trước đó đã cập nhật riêng 3 banner nên chúng không nằm trong batch tổng thể.
+- Sau migration cần hard-refresh storefront và kiểm tra ảnh sản phẩm/banner. Kết quả xác minh cuối từ trình duyệt chưa được cung cấp; các hostnames ngoài allowlist/fields đã rà soát không được tuyên bố là đã migrate.
+
+### Việc còn theo dõi riêng
+
+- Console trước migration còn ghi WebSocket trỏ tới `backend.manln.ap.vn` và `POST /api/users/logout` trả 500; đây là vấn đề frontend/backend cutover riêng, không phải lỗi object R2. Cần kiểm tra lại production build/env, deploy đúng backend origin `.io.vn`, rồi test logout và Socket.IO/WebSocket.
+- `www.manln.io.vn` trước đó từng chuyển hướng tới Vercel SSO (HTTP 302), nên xác nhận domain đang gắn deployment Production và public access sau migration. Đây chưa được giải quyết bởi thao tác Mongo/R2.
+
+## Quyết định domain storefront production — 2026-12-13
+
+- Super Admin muốn chuyển storefront production sang `https://www.manln.io.vn/`, thay cho `https://manln.ap.vn/`; đây là domain production mục tiêu, không phải chỉ dùng cho staging.
+- `manln.io.vn` ban đầu được cấu hình và xác minh như domain Preview/staging trên Vercel. Cần chuyển domain `www.manln.io.vn` sang deployment production trong Vercel và cập nhật cấu hình production tương ứng; cấu hình staging hiện có không đồng nghĩa cutover đã xảy ra.
+- Backend production mục tiêu đổi sang `https://backend.manln.io.vn` để cùng domain gốc với storefront. Backend production hiện vẫn đang dùng `https://backend.manln.ap.vn`; giữ host này cho tới khi Render gắn custom domain mới, TLS hoạt động và `/readyz` trả 200. Sau đó đặt `BACKEND_URL=https://backend.manln.io.vn` tường minh cùng `FRONTEND_URL`/`NEXT_PUBLIC_SITE_URL=https://www.manln.io.vn` trong Vercel Production rồi redeploy.
+- Trước/sau cutover cần cập nhật domain website trong `/admin/domain` thành `https://www.manln.io.vn`, kiểm tra DNS/TLS cả hai hostname, CORS/Socket.IO, canonical/sitemap, Google OAuth callback (`https://backend.manln.io.vn/api/users/auth/google/callback`), VNPay Return URL (`https://www.manln.io.vn/return`) và IPN (`https://backend.manln.io.vn/vnpay-api/webhook/vnpay`). Chỉ đổi callback sau khi backend host mới sẵn sàng và đối tác cập nhật URI.
+- Chưa ghi nhận việc chuyển Vercel domain sang Production, provision `backend.manln.io.vn` trên Render, thay cấu hình runtime/callback hay hoàn tất smoke test production. Hai hostname mục tiêu cùng domain gốc `manln.io.vn`, nhưng vẫn cần kiểm thử Google OAuth/refresh-cookie và CORS thực tế; không coi cutover hoàn tất trước khi các luồng này đạt.
+
 ## Mục tiêu
 
 Một thao tác Super Admin có preflight và xác nhận, dùng runner độc lập dừng hai service WinSW cũ rồi chuyển mode đồng bộ sang Vercel + Render. Nếu stop hoặc health check target thất bại, Worker xếp job start để phục hồi Tunnel.
@@ -29,6 +73,23 @@ Một thao tác Super Admin có preflight và xác nhận, dùng runner độc l
 - Worker source hiện trả 502 JSON khi upstream `fetch()` lỗi; vì vậy trang 525 làm tăng khả năng request đang đi tới origin qua đường Cloudflare khác thay vì Worker route dự kiến. Đây chỉ là giả thuyết cho tới khi đối chiếu Worker logs/Ray ID và DNS target.
 - Việc Super Admin kiểm thử chuyển đổi Tunnel ↔ Vercel + Render được hoãn theo yêu cầu; chưa ghi nhận cutover hoặc rollback end-to-end đã chạy.
 - Checklist điều tra: (1) Cloudflare DNS của apex `manln.ap.vn`, record type/target/proxy status; (2) Workers & Pages → Domains & Routes xác nhận route `manln.ap.vn/*` gắn đúng Worker; (3) production Worker variables `DEPLOYMENT_PUBLIC_FRONTEND_HOST`/`DEPLOYMENT_PUBLIC_BACKEND_HOST`, các upstream origins và Durable Object mode; (4) Worker logs/Analytics theo Ray ID; (5) nếu DNS trỏ trực tiếp Vercel, kiểm tra domain trong dashboard Vercel và trạng thái certificate; (6) kiểm tra Cloudflare SSL/TLS mode cùng certificate, SNI và cổng 443 của origin thực tế. Chỉ thay cấu hình sau khi xác định đường request và origin đang được dùng.
+
+## Cập nhật tiếp theo — 2026-12-12
+
+### Domain `manln.ap.vn` và Vercel
+
+- Domain đã được thêm vào project Vercel `online-store`, nhưng vẫn ở trạng thái `Verification Required`. Vercel diagnostic báo `DEPLOYMENT_NOT_FOUND`; kiểm tra HTTPS trực tiếp từ môi trường phát triển thất bại ở TLS handshake. Production alias `online-store-three-chi.vercel.app` trả HTTP 200.
+- Cloudflare zone `manln.ap.vn` được delegate tới `raquel.ns.cloudflare.com` và `zod.ns.cloudflare.com`; zone cha `ap.vn` dùng nameserver `a.dns-servers.vn` đến `h.dns-servers.vn`. Nhân Hòa xác nhận họ và khách hàng không thể tạo record trong zone cha `ap.vn`.
+- Vercel challenge của project yêu cầu TXT tại `_vercel.ap.vn`, trong khi DNS table chỉ ghi Name `_vercel`. TXT ở zone con `_vercel.manln.ap.vn` được truy vấn công khai xác nhận; `_vercel.ap.vn` trả NXDOMAIN. Vercel `Add Existing` cũng đưa challenge tại `_vercel.ap.vn`; chưa có phương án claim khác được xác nhận. Giá trị challenge đã thay đổi qua các lần thử; không dùng token cũ. Không thay DNS zone con để cố đáp ứng hostname ở zone cha.
+- Danh sách PSL chính thức hiện tại có rule `ap.vn`; tuy vậy Vercel project record xác định `ap.vn` là `apexName`. Nguyên nhân khác biệt trong cách Vercel xử lý chưa được xác nhận. Đã tìm thấy thread Vercel Community về cùng lỗi `.ap.vn`; cần theo dõi phản hồi hoặc dùng `Move` nếu có quyền vào account/team Vercel đang giữ domain.
+- Nhân Hòa xác nhận hồ sơ chủ thể có ảnh CCCD hết hạn/chưa xác thực; cập nhật trên cổng khách hàng Nhân Hòa để tránh rủi ro hạn chế domain. Đây là việc riêng, không giải quyết Vercel challenge.
+
+### Backend Render
+
+- Kiểm tra trực tiếp ngày `2026-12-12`: `GET https://online-store-dmj4.onrender.com/` trả HTTP 200. Lần `/readyz` đầu trả HTTP 503 với `databaseConnected:true`, `startupReady:false`, `storage.mode:local`, `storage.configured:true` và `assetStorage.configured:true`; lần kiểm tra sau trả HTTP 200 với `databaseConnected:true`, `startupReady:true`, storage và asset storage đều configured. Trạng thái 503 là tạm thời trong lần khởi động/warm-up; hiện backend Render sẵn sàng. Render logs cũ ngoài retention period.
+- Lúc `2026-12-12 12:02:56 UTC`, `backend.manln.ap.vn` từng trả Cloudflare Error 1000 (`DNS points to prohibited IP`), Ray ID `a68c953dce1d0856`, khi CNAME còn proxied. Sau khi đặt CNAME `backend` → `online-store-dmj4.onrender.com` ở chế độ DNS-only, kiểm tra trực tiếp ngày `2026-12-13` cho `GET https://backend.manln.ap.vn/readyz` trả HTTP 200 với `status:ready`, `databaseConnected:true`, `startupReady:true`, storage và asset storage configured. Backend production hostname hiện sẵn sàng.
+- Frontend build trên Vercel hiện cần `FRONTEND_URL` hoặc backend-origin override trước khi build. Chỉ đặt `FRONTEND_URL=https://manln.ap.vn` sau khi backend origin suy ra (`https://backend.manln.ap.vn`) đã hoạt động; nếu Render cấp origin khác thì dùng origin đó sau khi kiểm tra `/readyz`.
+- Readiness trong `online-store-backend/src/app.js` yêu cầu `startupReady`, MongoDB kết nối, storage và asset storage được cấu hình. Trong Render, kiểm tra startup logs và biến môi trường/Atlas access; không ghi giá trị secret vào tài liệu.
 
 ## Cập nhật vận hành — 2026-11-28
 
