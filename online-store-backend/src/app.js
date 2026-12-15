@@ -52,7 +52,6 @@ const { socketHandler } = require('./socket/socketHandler');
 const expressJSDocSwagger = require('express-jsdoc-swagger');
 const swaggerOptions = require('./config/swagger');
 const { getMessage } = require('./i18n/messages');
-const { getDefaultLanguage, getActiveLangCodes } = require('./config/languageInventory');
 const { startExportJobWorker } = require('./services/exportJobService');
 const { startInventoryReservationWorker } = require('./services/inventoryService');
 const { assertStorageConfigured, getStorageStatus } = require('./services/exportStorage');
@@ -426,19 +425,8 @@ app.get('/', (req, res) => {
     3: 'disconnecting',
   }[dbState] || 'unknown';
 
-  // Get language from request or use default
-  const acceptLang = req.headers['accept-language'];
-  let lang = getDefaultLanguage().code.toUpperCase();
-  if (acceptLang) {
-    const primaryLang = acceptLang.split(',')[0].split('-')[0].toUpperCase();
-    const activeLangs = getActiveLangCodes().map(l => l.toUpperCase());
-    if (activeLangs.includes(primaryLang)) {
-      lang = primaryLang;
-    }
-  }
-
   res.status(200).json({
-    message: getMessage(lang, 'api.backendRunning'),
+    message: getMessage('EN', 'api.backendRunning'),
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     database: {
