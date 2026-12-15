@@ -4,8 +4,9 @@
 
 - Production storefront `https://www.manln.io.vn` đã được chuyển sang Vercel Production. Vercel project gắn `online-store-three-chi.vercel.app` với Production nhưng `www.manln.io.vn` trước đó gắn Preview/Pre-Production branch; hai hostname vì thế có cấu hình môi trường khác nhau.
 - Console fetch tới Socket.IO từ Preview trả HTTP 400 Engine.IO code 3 và trình duyệt báo thiếu `Access-Control-Allow-Origin`; cùng endpoint với Origin `https://www.manln.io.vn` trước đó trả HTTP 200 và Engine.IO handshake. Backend chỉ tự allowlist `StoreSettings.branding.siteUrl` cùng www/apex counterpart, không tự cho phép alias preview Vercel.
-- Đã thêm biến backend `ADDITIONAL_BROWSER_ORIGINS` để allowlist các origin HTTPS chính xác cho Express và Socket.IO; có test từ chối host gần giống và bỏ input URL không hợp lệ. Chưa đặt biến trên Render hoặc deploy thay đổi này. Để Preview hoạt động, đặt `ADDITIONAL_BROWSER_ORIGINS=https://online-store-three-chi.vercel.app` trên đúng Render service rồi deploy backend.
-- Không mở rộng CORS cho toàn bộ `.vercel.app`. Có thể dùng backend staging nếu không muốn Preview gọi production backend.
+- Đã thêm biến backend `ADDITIONAL_BROWSER_ORIGINS` để allowlist các origin HTTPS chính xác cho Express và Socket.IO; có regression test từ chối host gần giống và bỏ input URL không hợp lệ. Kiểm tra Console trên Preview xác nhận fetch polling bị chặn do thiếu `Access-Control-Allow-Origin`, với request trả `400`; WebSocket thất bại cùng nguyên nhân CORS.
+- Cú pháp service backend qua `node --check`. Test tự động chưa chạy được do thiếu dependency `express`; `npm ci` bị chặn vì package.json và lockfile không đồng bộ, lock thiếu `gcp-metadata@7.0.1`. Chưa đặt biến trên Render hoặc deploy thay đổi này nên hiện chưa ảnh hưởng backend đang chạy.
+- Để Preview hoạt động, đặt `ADDITIONAL_BROWSER_ORIGINS=https://online-store-three-chi.vercel.app` trên đúng Render service rồi deploy backend. Không mở rộng CORS cho toàn bộ `.vercel.app`; có thể dùng backend staging nếu không muốn Preview gọi production backend.
 - `POST /api/users/logout` trả HTTP 500 vẫn chưa được chẩn đoán; cần Response body của request và log Render cùng thời điểm. CORS/WebSocket không giải thích được lỗi server-side 500.
 
 ## Cập nhật R2/CDN migration — 2026-12-14
