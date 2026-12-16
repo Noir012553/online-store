@@ -788,7 +788,7 @@ function DeploymentAdminPage() {
     });
     return [...byValue.values()].slice(0, 8);
   };
-  const storeDomainHost = storeDomain ? new URL(storeDomain).hostname : '';
+  const storeDomainHost = storeDomain ? new URL(storeDomain).hostname.replace(/^www\./i, '') : '';
   const intlLocale = getIntlLocale(locale);
   const originSuggestions = {
     TUNNEL_FRONTEND_ORIGIN: buildSuggestions([workerOrigins.TUNNEL_FRONTEND_ORIGIN, ...suggestions.TUNNEL_FRONTEND_ORIGIN], storeDomainHost ? [{
