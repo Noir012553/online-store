@@ -57,8 +57,14 @@ export function handleApiError(error: ApiError, t?: TranslationFn) {
 
   if (status >= 500) {
     const statusMessage = translate?.('error_request_status', 'common') || String(status);
+    const authFlow = endpoint === '/users/login'
+      ? `${translate?.('login', 'common') || 'Login'} (POST /api/users/login)`
+      : endpoint === '/users/logout'
+        ? `${translate?.('logout', 'common') || 'Logout'} (POST /api/users/logout)`
+        : '';
+    const flowPrefix = authFlow ? `${authFlow}: ` : '';
     toast.error(translate?.('error_server_title', 'common') || '', {
-      description: `${translate?.('error_server_desc', 'common') || ''} (${statusMessage.replace('{status}', String(status))})`,
+      description: `${flowPrefix}${translate?.('error_server_desc', 'common') || ''} (${statusMessage.replace('{status}', String(status))})`,
       duration: 5000,
     });
     return;
