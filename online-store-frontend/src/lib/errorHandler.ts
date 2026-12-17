@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { Clock3, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
+import { getBackendOrigin } from '../config';
 
 type TranslationFn = (key: string, namespace?: string, fallback?: string) => string;
 
@@ -57,15 +58,20 @@ export function handleApiError(error: ApiError, t?: TranslationFn) {
 
   if (status >= 500) {
     const statusMessage = translate?.('error_request_status', 'common') || String(status);
+    const frontendHost = typeof window === 'undefined' ? 'server runtime' : window.location.hostname;
+    const frontendEnvironment = frontendHost.endsWith('.builderio.dev')
+      ? `Builder Preview (${frontendHost})`
+      : `Frontend ${frontendHost}`;
+    const backendOrigin = getBackendOrigin() || 'unknown backend';
     const authFlow = endpoint === '/users/login'
       ? `${translate?.('login', 'common') || 'Login'} (POST /api/users/login)`
       : endpoint === '/users/logout'
         ? `${translate?.('logout', 'common') || 'Logout'} (POST /api/users/logout)`
         : '';
     const flowPrefix = authFlow ? `${authFlow}: ` : '';
-    toast.error(translate?.('error_server_title', 'common') || '', {
-      description: `${flowPrefix}${translate?.('error_server_desc', 'common') || ''} (${statusMessage.replace('{status}', String(status))})`,
-      duration: 5000,
+    toast.error(`${translate?.('error_server_title', 'common') || ''} · ${frontendEnvironment}`, {
+      description: `API ${backendOrigin} · ${flowPrefix}${translate?.('error_server_desc', 'common') || ''} (${statusMessage.replace('{status}', String(status))})`,
+      duration: 7000,
     });
     return;
   }
