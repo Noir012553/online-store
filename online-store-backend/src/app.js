@@ -10,6 +10,7 @@ const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 const http = require('http');
+const crypto = require('crypto');
 const { connectMongo } = require('./config/mongoConnection');
 
 // ==================== Import Routes ====================
@@ -65,7 +66,6 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const candidateReadOnly = process.env.DEPLOYMENT_CANDIDATE_READ_ONLY === 'true';
 const MONGO_URI = candidateReadOnly ? process.env.MONGO_READ_ONLY_URI : process.env.MONGO_URI;
-let apiRequestSequence = 0;
 const debugApi = () => {};
 
 
@@ -154,7 +154,7 @@ app.use(cors(corsOptions));
 app.use(cookieParser());
 
 app.use('/api', (req, res, next) => {
-  const requestId = ++apiRequestSequence;
+  const requestId = crypto.randomUUID();
   const startedAt = Date.now();
   req.apiRequestId = requestId;
 

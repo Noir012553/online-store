@@ -76,45 +76,55 @@ const getRefreshTokenCookieOptions = async (sameSite = 'lax') => {
  * @access Public
  */
 const authUser = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    const user = await User.findOne({ email: normalizedEmail, isDeleted: false }).select('+authVersion');
+    let stage = 'user_lookup';
+    try {
+        const { email, password } = req.body;
+        const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+        const user = await User.findOne({ email: normalizedEmail, isDeleted: false }).select('+authVersion');
 
-    if (user && (await user.matchPassword(password))) {
-        const currentAuthVersion = user.authVersion || '0';
-        const authVersion = crypto.randomUUID();
-        const { accessToken, refreshToken, refreshTokenId } = generateTokenPair(user._id, user.role, authVersion);
-        const sessionResult = await User.updateOne(
-            { _id: user._id, isDeleted: false, ...getAuthVersionFilter(currentAuthVersion) },
-            { $set: { authVersion, refreshTokenId } },
-        );
-        if (sessionResult.modifiedCount !== 1) {
+        stage = 'password_verification';
+        if (user && (await user.matchPassword(password))) {
+            const currentAuthVersion = user.authVersion || '0';
+            stage = 'token_generation';
+            const authVersion = crypto.randomUUID();
+            const { accessToken, refreshToken, refreshTokenId } = generateTokenPair(user._id, user.role, authVersion);
+            stage = 'session_update';
+            const sessionResult = await User.updateOne(
+                { _id: user._id, isDeleted: false, ...getAuthVersionFilter(currentAuthVersion) },
+                { $set: { authVersion, refreshTokenId } },
+            );
+            if (sessionResult.modifiedCount !== 1) {
+                res.status(401);
+                throw new Error(getMessage(req.lang, 'auth-messages.invalidEmailPassword'));
+            }
+
+            stage = 'refresh_cookie';
+            // Lưu refresh token trong cookie HttpOnly để JavaScript không thể đọc trực tiếp.
+            res.cookie('refreshToken', refreshToken, {
+                ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
+                maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
+            });
+
+            // Chỉ trả access token trong body; frontend dựng URL đầy đủ cho profileImage theo BACKEND_URL.
+            res.json({
+                _id: user._id,
+                username: user.username,
+                email: user.email,
+                name: user.name,
+                phone: user.phone,
+                address: user.address,
+                profileImage: user.profileImage,
+                role: user.role,
+                token: accessToken,
+                accessToken,
+            });
+        } else {
             res.status(401);
             throw new Error(getMessage(req.lang, 'auth-messages.invalidEmailPassword'));
         }
-
-        // Lưu refresh token trong cookie HttpOnly để JavaScript không thể đọc trực tiếp.
-        res.cookie('refreshToken', refreshToken, {
-            ...(await getRefreshTokenCookieOptions(['admin', 'super-admin'].includes(user.role) ? 'strict' : 'lax')),
-            maxAge: REFRESH_TOKEN_COOKIE_MAX_AGE_MS,
-        });
-
-        // Chỉ trả access token trong body; frontend dựng URL đầy đủ cho profileImage theo BACKEND_URL.
-        res.json({
-            _id: user._id,
-            username: user.username,
-            email: user.email,
-            name: user.name,
-            phone: user.phone,
-            address: user.address,
-            profileImage: user.profileImage,
-            role: user.role,
-            token: accessToken,
-            accessToken,
-        });
-    } else {
-        res.status(401);
-        throw new Error(getMessage(req.lang, 'auth-messages.invalidEmailPassword'));
+    } catch (error) {
+        if (error && typeof error === 'object') error.authDiagnosticStage = stage;
+        throw error;
     }
 });
 
@@ -656,46 +666,53 @@ const resendVerificationEmail = asyncHandler(async (req, res) => {
  * @access Public
  */
 const logoutUser = asyncHandler(async (req, res) => {
-    const sessionClaims = [];
-    const accessToken = req.headers.authorization?.split(' ')[1];
-    const refreshToken = req.cookies?.refreshToken;
+    let stage = 'session_revocation';
+    try {
+        const sessionClaims = [];
+        const accessToken = req.headers.authorization?.split(' ')[1];
+        const refreshToken = req.cookies?.refreshToken;
 
-    if (accessToken) {
-        try {
-            const decoded = jwt.verify(accessToken, ACCESS_TOKEN_SECRET, { algorithms: [JWT_ALGORITHM] });
-            if (decoded.type === 'access' && typeof decoded.id === 'string') sessionClaims.push(decoded);
-        } catch {}
-    }
+        if (accessToken) {
+            try {
+                const decoded = jwt.verify(accessToken, ACCESS_TOKEN_SECRET, { algorithms: [JWT_ALGORITHM] });
+                if (decoded.type === 'access' && typeof decoded.id === 'string') sessionClaims.push(decoded);
+            } catch {}
+        }
 
-    if (refreshToken) {
-        try {
-            const decoded = jwt.verify(refreshToken, REFRESH_TOKEN_SECRET, { algorithms: [JWT_ALGORITHM] });
-            if (decoded.type === 'refresh' && typeof decoded.id === 'string' && typeof decoded.jti === 'string') {
-                sessionClaims.push(decoded);
-            }
-        } catch {}
-    }
+        if (refreshToken) {
+            try {
+                const decoded = jwt.verify(refreshToken, REFRESH_TOKEN_SECRET, { algorithms: [JWT_ALGORITHM] });
+                if (decoded.type === 'refresh' && typeof decoded.id === 'string' && typeof decoded.jti === 'string') {
+                    sessionClaims.push(decoded);
+                }
+            } catch {}
+        }
 
-    const uniqueClaims = new Map();
-    sessionClaims.forEach(claims => {
-        const authVersion = typeof claims.authVersion === 'string' ? claims.authVersion : '0';
-        const key = `${claims.id}:${authVersion}`;
-        const current = uniqueClaims.get(key);
-        if (!current || claims.type === 'access') uniqueClaims.set(key, { ...claims, authVersion });
-    });
-
-    for (const claims of uniqueClaims.values()) {
-        const versionFilter = getAuthVersionFilter(claims.authVersion);
-        const filter = { _id: claims.id, ...versionFilter };
-        if (claims.type === 'refresh') filter.refreshTokenId = claims.jti;
-
-        await User.updateOne(filter, {
-            $set: { refreshTokenId: null, authVersion: crypto.randomUUID() },
+        const uniqueClaims = new Map();
+        sessionClaims.forEach(claims => {
+            const authVersion = typeof claims.authVersion === 'string' ? claims.authVersion : '0';
+            const key = `${claims.id}:${authVersion}`;
+            const current = uniqueClaims.get(key);
+            if (!current || claims.type === 'access') uniqueClaims.set(key, { ...claims, authVersion });
         });
-    }
 
-    res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
-    res.json({ message: getMessage(req.lang, 'user-messages.logoutSuccess') });
+        for (const claims of uniqueClaims.values()) {
+            const versionFilter = getAuthVersionFilter(claims.authVersion);
+            const filter = { _id: claims.id, ...versionFilter };
+            if (claims.type === 'refresh') filter.refreshTokenId = claims.jti;
+
+            await User.updateOne(filter, {
+                $set: { refreshTokenId: null, authVersion: crypto.randomUUID() },
+            });
+        }
+
+        stage = 'refresh_cookie';
+        res.clearCookie('refreshToken', await getRefreshTokenCookieOptions());
+        res.json({ message: getMessage(req.lang, 'user-messages.logoutSuccess') });
+    } catch (error) {
+        if (error && typeof error === 'object') error.authDiagnosticStage = stage;
+        throw error;
+    }
 });
 
 /**
