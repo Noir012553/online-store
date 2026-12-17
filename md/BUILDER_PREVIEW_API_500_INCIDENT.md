@@ -31,7 +31,7 @@ Console cũng ghi nhận Socket.IO thử kết nối tới `wss://backend.manln.
 
 `online-store-frontend/next.config.ts` chọn backend origin theo thứ tự `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN`, `BACKEND_URL`, rồi suy ra từ `FRONTEND_URL`; giá trị được dùng cho rewrite `/api/:path*` và được nhúng vào lúc build. Nếu preview vẫn gửi request tới `backend.manln.online`, nhiều khả năng preview đang dùng build/config cũ hoặc biến mới chưa được áp dụng cho scope/build đang chạy. Log `ECONNREFUSED` cho biết proxy preview không thiết lập được kết nối tới đích đó; chưa xác định được vì sao kết nối bị chuyển thành `127.0.0.1:443` trong runtime.
 
-Backend có allowlist `BUILDER_PREVIEW_ORIGIN_SUFFIXES` cho REST/Socket.IO (`online-store-backend/src/app.js`). Biến này chỉ liên quan nếu browser gọi backend trực tiếp cross-origin; nó không tự sửa được Next rewrite đang nhắm tới backend sai hoặc không kết nối được.
+Backend có allowlist `BUILDER_PREVIEW_ORIGIN_SUFFIXES` cho REST/Socket.IO (`online-store-backend/src/app.js`). Khi browser gọi `/api` cùng origin qua Next rewrite, request vẫn có thể mang header `Origin` của Builder Preview tới backend; vì vậy allowlist cũng có thể quyết định request qua proxy có bị từ chối CORS hay không. Allowlist không sửa được trường hợp Next rewrite đang nhắm tới backend sai hoặc không kết nối được.
 
 ## Cấu hình được đề xuất kiểm tra
 
