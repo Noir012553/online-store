@@ -50,6 +50,11 @@ export function handleApiError(error: ApiError, t?: TranslationFn) {
     return;
   }
 
+  if (endpoint === '/users/login' && status === 401) {
+    toast.error(translate?.('login_failed', 'login') || 'Login failed');
+    return;
+  }
+
   if (status >= 500) {
     const statusMessage = translate?.('error_request_status', 'common') || String(status);
     toast.error(translate?.('error_server_title', 'common') || '', {

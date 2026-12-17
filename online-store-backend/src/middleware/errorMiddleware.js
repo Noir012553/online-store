@@ -36,6 +36,9 @@ const errorHandler = (err, req, res, next) => {
     ? err.message
     : getMessage(req.lang, 'common.error_request_title');
   let params = err.params || {};
+  const requestPath = (req.originalUrl || req.path || '').split('?')[0];
+  const isAuthRequest = req.method === 'POST'
+    && ['/api/users/login', '/api/users/logout'].includes(requestPath);
 
   const isImportUpload = (req.path || req.originalUrl || '').includes('/admin/import-file');
   if (err.code === 'LIMIT_FILE_SIZE') {
@@ -60,7 +63,23 @@ const errorHandler = (err, req, res, next) => {
     message = getMessage(req.lang, 'common.error_server_desc');
   }
 
-  if (process.env.NODE_ENV === 'development' && statusCode !== 401 && statusCode !== 403) {
+  const diagnosticRequestId = isAuthRequest && statusCode >= 500 ? req.apiRequestId : null;
+
+  if (diagnosticRequestId) {
+    const diagnosticCode = typeof err.code === 'string' && /^[A-Z0-9_-]{1,64}$/i.test(err.code)
+      ? err.code
+      : typeof err.code === 'number' ? String(err.code) : null;
+    res.setHeader('X-Request-ID', diagnosticRequestId);
+    console.error('[AUTH_REQUEST_FAILED]', {
+      requestId: diagnosticRequestId,
+      method: req.method,
+      path: requestPath,
+      statusCode,
+      stage: typeof err.authDiagnosticStage === 'string' ? err.authDiagnosticStage : 'middleware',
+      errorName: typeof err.name === 'string' ? err.name : 'Error',
+      errorCode: diagnosticCode,
+    });
+  } else if (process.env.NODE_ENV === 'development' && statusCode !== 401 && statusCode !== 403) {
     console.error('[ErrorHandler]', err);
   }
 
@@ -76,6 +95,7 @@ const errorHandler = (err, req, res, next) => {
     message,
     error: message,
     timestamp: new Date().toISOString(),
+    ...(diagnosticRequestId ? { requestId: diagnosticRequestId } : {}),
   });
 };
 
