@@ -44,6 +44,7 @@ test.beforeEach(() => {
   process.env.FRONTEND_URL = 'https://old-store.example.test';
   process.env.BACKEND_URL = 'https://api.example.test';
   process.env.ADDITIONAL_BROWSER_ORIGINS = '';
+  process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES = '';
   settings = { branding: { siteUrl: 'https://new-store.example.test' } };
   StoreSettings.findOne = () => createSettingsQuery();
   setStorefrontOrigin('');
@@ -151,18 +152,32 @@ test('admin setting updates refresh the allowed storefront origin immediately', 
   assert.ok(!origins.includes('https://old-store.example.test'));
 });
 
-test('Express CORS accepts Builder preview origins only when their suffix is configured', async () => {
-  process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES = '.builderio.dev';
+test('Express CORS accepts dynamic Builder preview origins by default and rejects lookalike hosts', async () => {
+  const previewOrigin = 'https://43a1a91caf3049a399dc-super-puzzle-uk2c9mcm.builderio.dev';
   const allowed = await expressRequest(app)
     .get('/')
-    .set('Origin', 'https://preview.builderio.dev')
+    .set('Origin', previewOrigin)
     .expect(200);
-  assert.equal(allowed.headers['access-control-allow-origin'], 'https://preview.builderio.dev');
+  assert.equal(allowed.headers['access-control-allow-origin'], previewOrigin);
 
   const rejected = await expressRequest(app)
     .get('/')
     .set('Origin', 'https://preview.builderio.dev.attacker.test');
   assert.notEqual(rejected.headers['access-control-allow-origin'], 'https://preview.builderio.dev.attacker.test');
+
+  const insecure = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'http://preview.builderio.dev');
+  assert.notEqual(insecure.headers['access-control-allow-origin'], 'http://preview.builderio.dev');
+});
+
+test('Express CORS accepts explicitly configured additional Builder preview suffixes', async () => {
+  process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES = '.builder-preview.example.test';
+  const allowed = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://dynamic.builder-preview.example.test')
+    .expect(200);
+  assert.equal(allowed.headers['access-control-allow-origin'], 'https://dynamic.builder-preview.example.test');
 });
 
 test('Express CORS accepts the runtime storefront and rejects the stale environment origin', async () => {

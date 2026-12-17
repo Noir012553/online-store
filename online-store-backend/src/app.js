@@ -115,11 +115,10 @@ app.use((req, res, next) => {
  * CORS requests are limited to the configured storefront origin and local development.
  */
 const isAllowedBuilderPreviewOrigin = (origin) => {
-  const suffixes = (process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES || '')
-    .split(',')
+  const suffixes = ['.builderio.dev', ...(process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES || '').split(',')]
     .map((suffix) => suffix.trim().toLowerCase())
     .filter((suffix) => /^\.[a-z0-9.-]+$/.test(suffix));
-  if (!origin || suffixes.length === 0) return false;
+  if (!origin) return false;
 
   try {
     const parsedOrigin = new URL(origin);
