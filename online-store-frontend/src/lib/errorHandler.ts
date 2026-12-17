@@ -21,6 +21,7 @@ export interface ApiError {
   params?: Record<string, unknown>;
   endpoint?: string;
   method?: string;
+  requestId?: string;
 }
 
 export function setApiErrorTranslator(translator?: TranslationFn) {
@@ -29,7 +30,7 @@ export function setApiErrorTranslator(translator?: TranslationFn) {
 
 export function handleApiError(error: ApiError, t?: TranslationFn) {
   const translate = t ?? apiErrorTranslator;
-  const { status, message, code, endpoint, method } = error;
+  const { status, message, code, endpoint, method, requestId } = error;
 
   if (endpoint) {
     const timestamps = errorTimestamps.get(endpoint) || [];
@@ -69,8 +70,11 @@ export function handleApiError(error: ApiError, t?: TranslationFn) {
         ? `${translate?.('logout', 'common') || 'Logout'} (POST /api/users/logout)`
         : '';
     const flowPrefix = authFlow ? `${authFlow}: ` : '';
+    const diagnosticReference = authFlow
+      ? ` · Mã đối chiếu backend: ${requestId || 'không được API trả về'}`
+      : '';
     toast.error(`${translate?.('error_server_title', 'common') || ''} · ${frontendEnvironment}`, {
-      description: `API ${backendOrigin} · ${flowPrefix}${translate?.('error_server_desc', 'common') || ''} (${statusMessage.replace('{status}', String(status))})`,
+      description: `API ${backendOrigin} · ${flowPrefix}${translate?.('error_server_desc', 'common') || ''}${diagnosticReference} (${statusMessage.replace('{status}', String(status))})`,
       duration: 7000,
     });
     return;

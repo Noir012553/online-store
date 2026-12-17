@@ -111,6 +111,15 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/api', (req, res, next) => {
+  const pathname = new URL(req.originalUrl, 'http://localhost').pathname;
+  if (req.method === 'POST' && ['/api/users/login', '/api/users/logout'].includes(pathname)) {
+    req.apiRequestId = crypto.randomUUID();
+    res.setHeader('X-Request-ID', req.apiRequestId);
+  }
+  next();
+});
+
 /**
  * CORS requests are limited to the configured storefront origin and local development.
  */
@@ -153,7 +162,7 @@ app.use(cors(corsOptions));
 app.use(cookieParser());
 
 app.use('/api', (req, res, next) => {
-  const requestId = crypto.randomUUID();
+  const requestId = req.apiRequestId || crypto.randomUUID();
   const startedAt = Date.now();
   req.apiRequestId = requestId;
 

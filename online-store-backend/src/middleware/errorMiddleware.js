@@ -75,7 +75,9 @@ const errorHandler = (err, req, res, next) => {
       method: req.method,
       path: requestPath,
       statusCode,
-      stage: typeof err.authDiagnosticStage === 'string' ? err.authDiagnosticStage : 'middleware',
+      stage: typeof err.authDiagnosticStage === 'string'
+        ? err.authDiagnosticStage
+        : err.message === 'Not allowed by CORS' ? 'cors_origin_check' : 'middleware',
       errorName: typeof err.name === 'string' ? err.name : 'Error',
       errorCode: diagnosticCode,
     });

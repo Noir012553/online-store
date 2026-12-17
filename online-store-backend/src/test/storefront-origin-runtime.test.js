@@ -180,6 +180,16 @@ test('Express CORS accepts explicitly configured additional Builder preview suff
   assert.equal(allowed.headers['access-control-allow-origin'], 'https://dynamic.builder-preview.example.test');
 });
 
+test('Express CORS rejection on auth requests returns a diagnostic request ID', async () => {
+  const rejected = await expressRequest(app)
+    .post('/api/users/logout')
+    .set('Origin', 'https://unlisted.example.test')
+    .expect(500);
+
+  assert.match(rejected.body.requestId, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
+  assert.equal(rejected.headers['x-request-id'], rejected.body.requestId);
+});
+
 test('Express CORS accepts the runtime storefront and rejects the stale environment origin', async () => {
   setStorefrontOrigin('https://new-store.example.test');
   const allowed = await expressRequest(app)

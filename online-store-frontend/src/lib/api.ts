@@ -939,6 +939,11 @@ async function executeRequest<T = any>(
       let errorCode: string | undefined;
       let errorParams: Record<string, unknown> | undefined;
       let errorFields: string[] | undefined;
+      let errorRequestId: string | undefined;
+      const headerRequestId = response.headers.get('X-Request-ID');
+      if (headerRequestId && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(headerRequestId)) {
+        errorRequestId = headerRequestId;
+      }
       try {
         const errorData = await response.json();
         if (typeof errorData?.message === 'string') {
@@ -948,6 +953,10 @@ async function executeRequest<T = any>(
         }
         errorCode = errorData?.code;
         errorParams = errorData?.params;
+        const responseRequestId = errorData?.requestId;
+        if (typeof responseRequestId === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(responseRequestId)) {
+          errorRequestId = responseRequestId;
+        }
         errorFields = Array.isArray(errorData?.errors)
           ? errorData.errors.map((item: any) => item?.field).filter((field: unknown): field is string => typeof field === 'string')
           : undefined;
@@ -964,6 +973,7 @@ async function executeRequest<T = any>(
           params: errorParams,
           endpoint: endpointName,
           method: methodName,
+          requestId: errorRequestId,
         });
       }
 
@@ -975,6 +985,7 @@ async function executeRequest<T = any>(
         fields?: string[];
         endpoint?: string;
         method?: string;
+        requestId?: string;
       };
       apiError.code = errorCode;
       apiError.params = errorParams;
@@ -982,6 +993,7 @@ async function executeRequest<T = any>(
       apiError.status = response.status;
       apiError.endpoint = endpointName;
       apiError.method = methodName;
+      apiError.requestId = errorRequestId;
       const retryAfter = Number(response.headers.get('Retry-After'));
       if (Number.isFinite(retryAfter) && retryAfter > 0) {
         apiError.retryAfter = retryAfter;
