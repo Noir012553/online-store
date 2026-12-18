@@ -1,5 +1,35 @@
 # Tiến độ triển khai chuyển luồng deploy
 
+## Cutover production sang `manln.io.vn` — 2026-12-18
+
+### Domain và Worker routing
+
+- Production chuyển từ `manln.online` (hết hạn, NXDOMAIN) sang `manln.io.vn`. Cặp hostname công khai: `https://www.manln.io.vn` (storefront) và `https://backend.manln.io.vn` (backend API).
+- Worker `online-store` (`online-store.noir012553.workers.dev`) gắn route tường minh `www.manln.io.vn/*` và `backend.manln.io.vn/*` trong zone `manln.io.vn`; không dùng wildcard `*.manln.io.vn/*` vì sẽ bắt nhầm host `tunnel-*`. DNS hai hostname để Proxied (mây cam) cho route kích hoạt; apex `manln.io.vn` trả 308 về `www`.
+- `cloudflare/deployment-router/wrangler.toml`: đổi `name` thành `online-store` để build từ GitHub deploy đúng Worker đang chạy, thêm `DEPLOYMENT_PUBLIC_FRONTEND_HOST=www.manln.io.vn` và `DEPLOYMENT_PUBLIC_BACKEND_HOST=backend.manln.io.vn`; `DEPLOYMENT_INITIAL_MODE` giữ `tunnel`.
+
+### Lỗi 503 / 530 / 403
+
+- **503** "Worker đã nhận request nhưng thiếu cấu hình an toàn": thiếu binding `DEPLOYMENT_PUBLIC_FRONTEND_HOST`/`DEPLOYMENT_PUBLIC_BACKEND_HOST`. Đã thêm 2 var trên Worker dashboard và trong `wrangler.toml`; nếu chỉ thêm trên dashboard, lần build từ GitHub sẽ ghi đè và xóa lại.
+- **530** "Origin DNS error | tunnel-backend.manln.online": hai secret `TUNNEL_FRONTEND_ORIGIN`/`TUNNEL_BACKEND_ORIGIN` còn trỏ host `.online`, đã ghi đè sang `https://tunnel-frontend.manln.io.vn`/`https://tunnel-backend.manln.io.vn`.
+- **403** mọi public host: Worker gửi Cloudflare Access Service Token cũ không khớp policy. Đã tạo Service Token mới và trỏ policy Service Auth `allow-online-store-tunnel-origin-worker-v2` (Include → token mới). Client Secret chỉ hiện một lần, refresh token không xem lại được nên phải tạo token mới; giá trị mới nạp vào `TUNNEL_ACCESS_CLIENT_ID`/`TUNNEL_ACCESS_CLIENT_SECRET` của backend `.env` (không git track).
+
+### Login 500 qua `tunnel-frontend`
+
+- `POST /api/users/login` và `/api/users/logout` qua `https://tunnel-frontend.manln.io.vn` trả 500: CORS allowlist backend (dựa trên `StoreSettings.branding.siteUrl` + www/apex) không cho origin `tunnel-frontend`; lỗi `Not allowed by CORS` không có `statusCode` nên errorMiddleware trả 500. Đã chọn dùng `https://www.manln.io.vn` làm origin chính, không mở rộng CORS cho host tunnel; login qua `www` hoạt động, sai mật khẩu trả 400.
+- `tunnel-frontend.manln.io.vn`/`tunnel-backend.manln.io.vn` trả 403 là đúng thiết kế Cloudflare Access (chỉ Worker kèm Service Token đi qua).
+
+### Tunnel và `.env`
+
+- `online-store-backend/.cloudflared/config.windows.yml`: tunnel ID đổi sang `f2ecd693-22cf-4528-896e-d61fdaf8e825`, `credentials-file` trỏ `C:\Users\noir0\.cloudflared\...`, bỏ ingress `www`/`backend` (Worker đã xử lý), giữ `tunnel-frontend`/`tunnel-backend` và `http_status:404`. Tunnel chạy bằng token nên `credentials-file` chỉ dùng khi chạy tay với `--config`.
+- Backend `.env`: `BACKEND_URL`/`FRONTEND_URL` và callback Google/VNPay/GitHub OAuth đã đổi sang `.io.vn`; thêm cặp `TUNNEL_ACCESS_CLIENT_ID`/`TUNNEL_ACCESS_CLIENT_SECRET`. `.env*` nằm trong `.gitignore`.
+- `DEPLOYMENT_SWITCH_ENABLED=true` chỉ là cờ phía backend; Worker không đọc biến này.
+
+### Kết quả kiểm chứng
+
+- `www.manln.io.vn/`, `/login`, `/api/settings/public` → 200; `backend.manln.io.vn/readyz` → 200; apex → 308; login sai mật khẩu → 400; `tunnel-frontend`/`tunnel-backend` → 403.
+- Không có header `x-vercel` trên `www` và `x-render-origin-server` trên `backend` ⇒ traffic đi Worker → Tunnel → local; `cloudflared` 1 process, `127.0.0.1:3000`/`:5000` reachable.
+
 ## Preview Vercel CORS và logout 500 — 2026-12-15
 
 - Production storefront `https://www.manln.io.vn` đã được chuyển sang Vercel Production. Vercel project gắn `online-store-three-chi.vercel.app` với Production nhưng `www.manln.io.vn` trước đó gắn Preview/Pre-Production branch; hai hostname vì thế có cấu hình môi trường khác nhau.
