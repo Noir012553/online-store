@@ -1,8 +1,8 @@
 const TEAM_FALLBACKS: Record<string, string> = {
-  'team-1': 'https://manln.online/images/team/team-1.jpg',
-  'team-2': 'https://manln.online/images/team/team-2.jpg',
-  'team-3': 'https://manln.online/images/team/team-3.jpg',
-  'team-4': 'https://manln.online/images/team/team-4.jpg',
+  'team-1': '/images/team/team-1.jpg',
+  'team-2': '/images/team/team-2.jpg',
+  'team-3': '/images/team/team-3.jpg',
+  'team-4': '/images/team/team-4.jpg',
 };
 
 const REVIEWER_FALLBACKS: Record<string, string> = {

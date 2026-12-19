@@ -24,29 +24,23 @@ describe('Review Controller - createProductReview', () => {
     sandbox.restore();
   });
 
-  let findByIdStub, findOneStub, aggregateStub, saveStub;
+  let productFindOneStub, reviewFindOneStub, aggregateStub, productUpdateStub;
 
   beforeEach(() => {
-    findByIdStub = sandbox.stub(Product, 'findById');
-    findOneStub = sandbox.stub(Review, 'findOne');
-    aggregateStub = sandbox.stub(Review, 'aggregate');
-    saveStub = sandbox.stub(Product.prototype, 'save');
+    productFindOneStub = sandbox.stub(Product, 'findOne');
+    reviewFindOneStub = sandbox.stub(Review, 'findOne');
+    aggregateStub = sandbox.stub(Review, 'aggregate').resolves([{ avgRating: 5, count: 1, reviewIds: [] }]);
+    productUpdateStub = sandbox.stub(Product, 'updateOne').resolves({ modifiedCount: 1 });
   });
 
   it('should create a new product review', async () => {
     const productId = new mongoose.Types.ObjectId();
     const userId = new mongoose.Types.ObjectId();
 
-    const product = {
-      _id: productId,
-      name: 'Test Laptop',
-      numReviews: 0,
-      rating: 0,
-      save: saveStub.resolvesThis(),
-    };
+    const product = { _id: productId, name: 'Test Laptop' };
 
-    findByIdStub.resolves(product);
-    findOneStub.resolves(null);
+    productFindOneStub.resolves(product);
+    reviewFindOneStub.resolves(null);
 
     const newReview = {
       _id: new mongoose.Types.ObjectId(),
@@ -57,7 +51,6 @@ describe('Review Controller - createProductReview', () => {
     };
 
     sandbox.stub(Review.prototype, 'save').resolves(newReview);
-    aggregateStub.resolves([{ avgRating: 5, count: 1 }]);
 
     const req = {
       params: { productId: productId.toString() },
@@ -83,7 +76,7 @@ describe('Review Controller - createProductReview', () => {
     const productId = new mongoose.Types.ObjectId();
     const userId = new mongoose.Types.ObjectId();
 
-    findByIdStub.resolves(null);
+    productFindOneStub.resolves(null);
 
     const req = {
       params: { productId: productId.toString() },
@@ -124,8 +117,8 @@ describe('Review Controller - createProductReview', () => {
       user: userId,
     };
 
-    findByIdStub.resolves(product);
-    findOneStub.resolves(existingReview);
+    productFindOneStub.resolves(product);
+    reviewFindOneStub.resolves(existingReview);
 
     const req = {
       params: { productId: productId.toString() },

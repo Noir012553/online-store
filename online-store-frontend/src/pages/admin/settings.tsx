@@ -87,8 +87,10 @@ function SettingsAdminPage() {
   const saveSettings = async () => {
     setSaving(true);
     try {
+      const branding: Partial<StoreSettingsRecord['branding']> = { ...settings.branding };
+      delete branding.siteUrl;
       const response = await settingsAPI.update({
-        branding: settings.branding,
+        branding,
         maintenance: {
           ...settings.maintenance,
           scheduledStart: scheduledStart ? new Date(scheduledStart).toISOString() : null,
@@ -187,14 +189,6 @@ function SettingsAdminPage() {
                 <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{t('brand', 'admin-store-settings')}</span></td>
                 <th scope="row" className="px-4 py-3 text-sm font-medium text-slate-800"><label htmlFor="store-name">{t('store_name', 'admin-store-settings')}</label></th>
                 <td className="px-4 py-3"><input id="store-name" value={settings.branding.storeName} maxLength={120} onChange={(event) => updateBranding('storeName', event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" /></td>
-              </tr>
-              <tr>
-                <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{t('brand', 'admin-store-settings')}</span></td>
-                <th scope="row" className="px-4 py-3 text-sm font-medium text-slate-800"><label htmlFor="store-site-url">{t('site_domain', 'admin-store-settings')}</label></th>
-                <td className="px-4 py-3">
-                  <input id="store-site-url" type="text" inputMode="url" autoCapitalize="none" value={settings.branding.siteUrl} maxLength={300} onChange={(event) => updateBranding('siteUrl', event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{t('site_domain_help', 'admin-store-settings')}</p>
-                </td>
               </tr>
               <tr>
                 <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{t('brand', 'admin-store-settings')}</span></td>

@@ -10,18 +10,13 @@ const { seedAboutReviewers } = require('./aboutMediaSeeder');
 /**
  * Tạo đánh giá mẫu cho từng sản phẩm và cập nhật điểm đánh giá.
  * @param {Array} products Danh sách sản phẩm.
- * @param {Array} users Danh sách người dùng.
- * @param {Object} [options] Tùy chọn dịch đánh giá và tạo ảnh đại diện.
+ * @param {Object} [options] Tùy chọn dịch testimonial và tạo ảnh đại diện.
  * @param {boolean} [options.skipTranslate=false] Bỏ qua dịch đánh giá.
  * @param {boolean} [options.skipReviewerAvatars=false] Bỏ qua tạo ảnh đại diện.
  */
-const seedReviews = async (products, users, { skipTranslate = false, skipReviewerAvatars = false } = {}) => {
+const seedReviews = async (products, { skipTranslate = false, skipReviewerAvatars = false } = {}) => {
   if (!Array.isArray(products) || products.length === 0) {
     throw new Error('Cannot seed reviews without products');
-  }
-
-  if (!Array.isArray(users) || users.length === 0) {
-    throw new Error('Cannot seed reviews without users');
   }
 
   const reviews = [];
@@ -53,17 +48,19 @@ const seedReviews = async (products, users, { skipTranslate = false, skipReviewe
 
   for (let i = 0; i < products.length; i++) {
     const productIdx = i % products.length;
-    const userIdx = i % users.length;
     const reviewerIdx = i % testimonialReviewers.length;
     const reviewer = testimonialReviewers[reviewerIdx];
 
     reviews.push({
+      kind: 'testimonial',
+      isSeeded: true,
+      isActive: true,
       name: reviewer.name,
       avatar: reviewer.avatar,
       avatarPublicId: null,
       avatarAsset: reviewer.asset,
       product: products[productIdx]._id,
-      user: users[userIdx]._id,
+      user: null,
       rating: ratings[i % ratings.length],
       comment: reviewer.comment,
       role: Object.fromEntries(
@@ -75,11 +72,18 @@ const seedReviews = async (products, users, { skipTranslate = false, skipReviewe
     });
   }
 
-  await Review.deleteMany({
+  await Review.bulkWrite(reviews.map(review => ({
+    updateOne: {
+      filter: { kind: 'testimonial', isSeeded: true, product: review.product },
+      update: { $setOnInsert: review },
+      upsert: true,
+    },
+  })), { ordered: false });
+  const createdReviews = await Review.find({
+    kind: 'testimonial',
+    isSeeded: true,
     product: { $in: products.map(({ _id }) => _id) },
-    comment: { $in: testimonialComments },
-  });
-  const createdReviews = await Review.create(reviews);
+  }).lean();
 
   console.log(`\n[Step 1/2] Updating product ratings using Aggregation Pipeline...`);
   console.time(`${CLI_SYMBOLS.duration} Bulk rating update`);
@@ -87,7 +91,7 @@ const seedReviews = async (products, users, { skipTranslate = false, skipReviewe
   let ratingStats = [];
   try {
     ratingStats = await Review.aggregate([
-      { $match: { isDeleted: false } },
+      { $match: { kind: 'customer_review', isActive: true, isDeleted: false } },
       { $group: {
         _id: '$product',
         avgRating: { $avg: '$rating' },
@@ -98,20 +102,24 @@ const seedReviews = async (products, users, { skipTranslate = false, skipReviewe
 
     console.log(`${CLI_SYMBOLS.chart} Calculated ratings for ${ratingStats.length} products`);
 
-    if (ratingStats.length > 0) {
-      const bulkOps = ratingStats.map(stat => ({
+    const statsByProduct = new Map(ratingStats.map(stat => [String(stat._id), stat]));
+    const bulkOps = products.map(product => {
+      const stat = statsByProduct.get(String(product._id));
+      return {
         updateOne: {
-          filter: { _id: stat._id },
+          filter: { _id: product._id },
           update: {
             $set: {
-              rating: Number(stat.avgRating.toFixed(1)),
-              numReviews: stat.reviewCount,
-              reviews: stat.reviewIds,
+              rating: Number((stat?.avgRating || 0).toFixed(1)),
+              numReviews: stat?.reviewCount || 0,
+              reviews: stat?.reviewIds || [],
             },
           },
         },
-      }));
+      };
+    });
 
+    if (bulkOps.length > 0) {
       const updateResult = await Product.bulkWrite(bulkOps);
       console.log(`${CLI_SYMBOLS.success} Updated ${updateResult.modifiedCount} products with ratings`);
     }

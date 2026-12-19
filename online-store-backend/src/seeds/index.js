@@ -290,13 +290,11 @@ const seed = async () => {
           }
           result = await seederFn();
         } else if (moduleName === 'reviews') {
-          if (!seedContext.products || !seedContext.users) {
+          if (!seedContext.products) {
             const Product = require('../models/Product');
-            const User = require('../models/User');
-            seedContext.products = await Product.find().lean();
-            seedContext.users = await User.find().lean();
+            seedContext.products = await Product.find({ isDeleted: false }).lean();
           }
-          result = await seederFn(seedContext.products, seedContext.users, {
+          result = await seederFn(seedContext.products, {
             skipTranslate: cliArgs.skipTranslate,
             skipReviewerAvatars: cliArgs.skipReviewerAvatars,
           });

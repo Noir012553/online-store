@@ -79,8 +79,6 @@ export default function Login() {
         toast.dismiss('auth-logout-success');
         toast.success(getLocalUiFallback(locale, 'login_successful'), { id: 'auth-login-success' });
         void router.replace(from);
-      } else {
-        toast.error(t('login_failed', 'login'));
       }
     } finally {
       loginInFlightRef.current = false;

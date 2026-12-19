@@ -34,6 +34,7 @@ interface AuthContextType {
     manageCustomers: boolean;
     manageCoupons: boolean;
     manageBanners: boolean;
+    manageReviews: boolean;
   };
   isLoading: boolean;
   isInitialized: boolean;
@@ -298,6 +299,7 @@ export const AuthProvider = ({
     manageCustomers: isAdmin,
     manageCoupons: isAdmin,
     manageBanners: isAdmin,
+    manageReviews: isAdmin,
   };
 
   return (

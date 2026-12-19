@@ -12,7 +12,7 @@
  *
  * ⚠️ CẬP NHẬT IPN URL TẠI VNPAY DASHBOARD:
  * Đăng nhập: https://sandbox.vnpayment.vn/merchantv2/
- * Cấu hình IPN URL: https://backend.manln.online/api/payments/webhook/vnpay
+ * Cấu hình IPN URL theo `VNPAY_CALLBACK_URL` trong env và dashboard VNPay.
  * (Hoặc dùng SIT testing: https://sandbox.vnpayment.vn/vnpaygw-sit-testing/user/login)
  */
 
@@ -31,10 +31,10 @@ class VnpayAdapter extends BasePaymentGateway {
      *                            // Sandbox: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
      *                            // Production: https://pay.vnpay.vn/vpcpay.html
      *   returnUrl: String,       // URL để VNPAY redirect lại sau thanh toán
-     *                            // VD: https://manln.online/return
+     *                            // VD: https://<store-domain>/return
      *   callbackUrl: String,     // URL webhook IPN (callback giữa các máy chủ)
      *                            // PHẢI config tại VNPAY dashboard
-     *                            // VD: https://backend.manln.online/api/payments/webhook/vnpay
+     *                            // VD: https://<backend-domain>/api/payments/webhook/vnpay
      *   version: String          // Phiên bản API (mặc định 2.1.0)
      * }
      */

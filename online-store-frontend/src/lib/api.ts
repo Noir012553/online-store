@@ -488,7 +488,7 @@ export interface StoreSettingsRecord {
 export const settingsAPI = {
   getPublic: () => apiCall<Pick<StoreSettingsRecord, 'branding' | 'maintenance'>>('/settings/public', { skipCache: true, skipErrorToast: true }),
   getAdmin: () => apiCall<{ success: boolean; data: StoreSettingsRecord }>('/settings/admin', { skipCache: true, skipErrorToast: true }),
-  update: (data: Partial<Pick<StoreSettingsRecord, 'branding' | 'maintenance'>>) => apiCall<{ success: boolean; data: StoreSettingsRecord }>('/settings/admin', {
+  update: (data: { branding?: Partial<StoreSettingsRecord['branding']>; maintenance?: Partial<StoreSettingsRecord['maintenance']> }) => apiCall<{ success: boolean; data: StoreSettingsRecord }>('/settings/admin', {
     method: 'PUT',
     body: JSON.stringify(data),
     skipErrorToast: true,
@@ -560,6 +560,7 @@ export interface DeploymentAuditEvent {
   actorName: string;
   mode: 'tunnel' | 'vercel-render' | null;
   jobId: string | null;
+  revision?: { provider: 'github' | 'gitlab' | null; repositoryId: string | null; fullName: string | null; branch: string | null; sha: string | null } | null;
   outcome: string;
   createdAt: string;
 }
@@ -574,7 +575,110 @@ export interface DeploymentControlPlaneEvent {
   passed?: boolean;
 }
 
+export interface DeploymentSourceRepository {
+  id: string;
+  fullName: string;
+  name: string;
+  owner: string;
+  defaultBranch: string;
+  private: boolean;
+  updatedAt: string | null;
+  url: string;
+  cloneUrl: string;
+}
+
+export interface DeploymentSourceBranch {
+  name: string;
+  sha: string;
+}
+
+export interface DeploymentSourceCommit {
+  sha: string;
+  message: string;
+  author: string;
+  date: string | null;
+  url: string;
+}
+
+export interface DeploymentRevisionRequest {
+  provider: 'github' | 'gitlab';
+  repositoryId: string;
+  fullName: string;
+  branch: string;
+  sha: string;
+  target: 'vercel' | 'render' | 'vercel-render';
+  password: string;
+}
+
+export interface DeploymentRevisionResult {
+  success: boolean;
+  repository: string;
+  branch: string;
+  sha: string;
+  target: string;
+  deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }>;
+}
+
+export interface DeploymentStagingRevision {
+  provider: 'github' | 'gitlab';
+  repositoryId: string;
+  fullName: string;
+  branch: string;
+  sha: string;
+}
+
+export interface DeploymentStagingApproval {
+  id: string;
+  expiresAt: string;
+  sha: string;
+}
+
+export interface DeploymentProviderStatus {
+  provider: 'vercel' | 'render';
+  deploymentId?: string;
+  status: 'ready' | 'deploying' | 'failed' | 'unverified' | 'sha_mismatch' | 'error';
+  state: string;
+  sha?: string | null;
+  url?: string | null;
+}
+
+export interface DeploymentStagingStatus {
+  ready: boolean;
+  deployments: DeploymentProviderStatus[];
+}
+
+export interface DeploymentSourceControlStatus {
+  github: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
+  gitlab: { connected: boolean; connectedAt: string | null; expiresAt: string | null };
+}
+
 export const deploymentAPI = {
+  getSourceControlConfig: () => apiCall<{ success: boolean; data: DeploymentSourceControlStatus }>('/admin/deployment/source-control/config', { skipCache: true, skipErrorToast: true }),
+  startSourceControlOAuth: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: { authorizationUrl: string } }>(`/admin/deployment/source-control/${provider}/connect`, {
+    method: 'POST', body: JSON.stringify({}), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
+  }),
+  getSourceRepositories: (provider: 'github' | 'gitlab') => apiCall<{ success: boolean; data: DeploymentSourceRepository[] }>(`/admin/deployment/source-control/${provider}/repositories`, { skipCache: true, skipErrorToast: true }),
+  getSourceBranches: (provider: 'github' | 'gitlab', repositoryId: string) => apiCall<{ success: boolean; data: DeploymentSourceBranch[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/branches`, { skipCache: true, skipErrorToast: true }),
+  getSourceCommits: (provider: 'github' | 'gitlab', repositoryId: string, branch: string) => {
+    const query = new URLSearchParams({ branch });
+    return apiCall<{ success: boolean; data: DeploymentSourceCommit[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/commits?${query}`, { skipCache: true, skipErrorToast: true });
+  },
+  deploySourceRevision: (data: DeploymentRevisionRequest) => apiCall<{ success: boolean; data: DeploymentRevisionResult }>('/admin/deployment/source-control/deploy-preview', {
+    method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
+  }),
+  getStagingDeploymentStatus: (data: DeploymentStagingRevision) => {
+    const query = new URLSearchParams({
+      provider: data.provider,
+      repositoryId: data.repositoryId,
+      fullName: data.fullName,
+      branch: data.branch,
+      sha: data.sha,
+    });
+    return apiCall<{ success: boolean; data: DeploymentStagingStatus }>(`/admin/deployment/source-control/staging-status?${query}`, { skipCache: true, skipErrorToast: true });
+  },
+  verifyStagingRevision: (data: DeploymentStagingRevision & { confirmed: true; password: string }) => apiCall<{ success: boolean; data: DeploymentStagingApproval }>('/admin/deployment/source-control/staging-verification', {
+    method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
+  }),
   getConfig: () => apiCall<{ success: boolean; data: DeploymentRouterConfig }>('/admin/deployment/config', { skipCache: true, skipErrorToast: true }),
   saveConfig: (data: {
     routerUrl: string;
@@ -595,11 +699,11 @@ export const deploymentAPI = {
   preflight: (mode: DeploymentStatus['mode']) => apiCall<{ mode: DeploymentStatus['mode']; passed: boolean }>('/admin/deployment/preflight', {
     method: 'POST', body: JSON.stringify({ mode }), skipErrorToast: true,
   }),
-  cutover: () => apiCall<DeploymentJob>('/admin/deployment/cutover', {
-    method: 'POST', body: JSON.stringify({ confirmed: true }), skipErrorToast: true,
+  cutover: (data: DeploymentStagingRevision & { confirmed: true; writerHandoffConfirmed: true; approvalId: string }) => apiCall<DeploymentJob>('/admin/deployment/cutover', {
+    method: 'POST', body: JSON.stringify(data), skipErrorToast: true,
   }),
   rollback: () => apiCall<DeploymentJob>('/admin/deployment/rollback', {
-    method: 'POST', body: JSON.stringify({ confirmed: true, renderStopped: true }), skipErrorToast: true,
+    method: 'POST', body: JSON.stringify({ confirmed: true, renderStopped: true, writerHandoffConfirmed: true }), skipErrorToast: true,
   }),
   getJob: (id: string) => apiCall<DeploymentJob>(`/admin/deployment/jobs/${encodeURIComponent(id)}`, { skipCache: true, skipErrorToast: true }),
   getAudit: () => apiCall<{
@@ -686,10 +790,16 @@ async function executeRequest<T = any>(
 ): Promise<T> {
   const controller = new AbortController();
   const externalSignal = fetchOptions.signal;
+  if (externalSignal?.aborted) {
+    throw externalSignal.reason || new DOMException('The request was aborted', 'AbortError');
+  }
+
+  let didTimeout = false;
   const abortRequest = () => controller.abort(externalSignal?.reason);
   externalSignal?.addEventListener('abort', abortRequest, { once: true });
   const timeoutId = setTimeout(() => {
-    controller.abort(new Error(`request_timeout`));
+    didTimeout = true;
+    controller.abort(new Error('request_timeout'));
   }, timeout);
   const startTime = Date.now();
   const methodName = method || 'GET';
@@ -947,14 +1057,10 @@ async function executeRequest<T = any>(
       throw error;
     }
 
-    // Kiểm tra lỗi hủy request do timeout hoặc do trình duyệt/Next.js.
-    const isAbortError = error && (
-      (error as any).name === 'AbortError' ||
-      (error as any).name === 'TimeoutError' ||
-      (error instanceof Error && error.message.includes('timeout'))
-    );
+    const isTimeoutError = didTimeout
+      || (error instanceof Error && (error.name === 'TimeoutError' || error.message === 'request_timeout'));
 
-    if (isAbortError) {
+    if (isTimeoutError) {
       debugApi('timeout:detected', {
         requestId,
         endpoint: endpointName,
@@ -2089,23 +2195,15 @@ export const bannerAPI = {
 
 
 export const reviewAPI = {
-  /**
-   * Lấy reviews của sản phẩm
-   */
   getProductReviews: async (
     productId: string,
     lang?: Locale,
     requestOptions?: Pick<FetchOptions, 'signal' | 'skipErrorToast' | 'timeout'>,
   ) => {
     const endpoint = `/reviews/products/${productId}/reviews`;
-    const finalEndpoint = lang ? `${endpoint}?lang=${lang}` : buildLocalizedUrl(endpoint);
     const currentLang = lang || getCurrentLang();
     return apiCall(`${endpoint}?lang=${currentLang}`, requestOptions);
   },
-
-  /**
-   * Tạo review mới
-   */
   createReview: async (
     productId: string,
     rating: number,
@@ -2114,19 +2212,78 @@ export const reviewAPI = {
     requestOptions?: Pick<FetchOptions, 'signal'>,
   ) => {
     const endpoint = buildLocalizedUrl(`/reviews/products/${productId}/reviews`);
-
     return apiCall(endpoint, {
       method: 'POST',
       body: JSON.stringify({
         rating,
         comment,
-        ...(avatar && {
-          avatarAsset: avatar.asset,
-        }),
+        ...(avatar && { avatarAsset: avatar.asset }),
       }),
       ...requestOptions,
     });
   },
+};
+
+export type AdminReviewKind = 'customer_review' | 'testimonial';
+export type AdminReviewStatus = 'active' | 'inactive' | 'deleted';
+
+export interface AdminReviewRecord {
+  _id: string;
+  kind: AdminReviewKind;
+  name: string;
+  rating: number;
+  comment: string;
+  avatar?: string | null;
+  isActive: boolean;
+  isDeleted: boolean;
+  isSeeded?: boolean;
+  user?: { _id: string; name?: string; email?: string } | null;
+  product?: { _id: string; name?: string } | string | null;
+  createdAt: string;
+}
+
+export const reviewAdminAPI = {
+  getReviews: async (kind: AdminReviewKind, status: AdminReviewStatus, page = 1, pageSize = 10, keyword = '') => {
+    const params = new URLSearchParams({ kind, status, page: String(page), pageSize: String(pageSize) });
+    if (keyword.trim()) params.set('keyword', keyword.trim());
+    return apiCall<{ reviews: AdminReviewRecord[]; total: number; pages: number; page: number }>(
+      `/reviews/admin?${params.toString()}`,
+      { skipCache: true },
+    );
+  },
+  createTestimonial: async (data: { name: string; rating: number; comment: string; avatar?: string | null }) =>
+    apiCall<{ review: AdminReviewRecord }>('/reviews/admin/testimonials', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  updateReview: async (id: string, data: { name?: string; rating: number; comment: string; avatar?: string | null }) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  setActive: async (id: string, isActive: boolean) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}/active`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  deleteReview: async (id: string) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}`, {
+      method: 'DELETE',
+      skipCache: true,
+      skipErrorToast: true,
+    }),
+  restoreReview: async (id: string) =>
+    apiCall<{ review: AdminReviewRecord }>(`/reviews/admin/${id}/restore`, {
+      method: 'PUT',
+      skipCache: true,
+      skipErrorToast: true,
+    }),
 };
 
 

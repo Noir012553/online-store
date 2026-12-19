@@ -1,9 +1,9 @@
-import { Activity, ArrowLeftRight, ChevronDown, CircleAlert, LoaderCircle, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowLeftRight, ChevronDown, CircleAlert, GitBranch, GitCommit, LoaderCircle, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { toast } from 'sonner';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { Button } from '../../components/ui/button';
-import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRouterConfig, type DeploymentStatus } from '../../lib/api';
+import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRouterConfig, type DeploymentSourceBranch, type DeploymentSourceCommit, type DeploymentSourceRepository, type DeploymentSourceControlStatus, type DeploymentStagingApproval, type DeploymentStagingStatus, type DeploymentStatus } from '../../lib/api';
 import { normalizeSiteUrl } from '../../lib/seo';
 import { useTranslation } from '../../lib/i18n';
 import { getIntlLocale } from '../../lib/localeUtils';
@@ -32,6 +32,9 @@ const emptySuggestions: DeploymentSuggestions = {
   runnerTokenPaths: [],
 };
 const formatTime = (value: number | string | null | undefined, locale: string) => value ? new Date(value).toLocaleString(locale) : '—';
+const formatAuditRevision = (revision?: DeploymentAuditEvent['revision']) => revision?.sha
+  ? `${revision.fullName || ''}@${revision.branch || ''} · ${revision.sha.slice(0, 12)}`
+  : '';
 const deploymentText = (t: (key: string, namespace?: string) => string, key: string, values: Record<string, string> = {}) =>
   Object.entries(values).reduce((message, [name, value]) => message.replaceAll(`{${name}}`, value), t(`deployment_${key}`, 'admin-deployment'));
 
@@ -141,6 +144,15 @@ const getDeploymentErrorMessage = (error: unknown, fallback: string, t: (key: st
   if (code === 'INVALID_DEPLOYMENT_CHECKLIST') return t('deployment_error_checklist', 'admin-deployment');
   if (code === 'ROUTE_NOT_FOUND') return t('deployment_error_route_missing', 'admin-deployment');
   if (code === 'REAUTHENTICATION_FAILED') return t('deployment_error_reauth', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_OAUTH_NOT_CONFIGURED') return t('deployment_source_control_oauth_not_configured', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_NOT_CONNECTED') return t('deployment_source_control_not_connected_error', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_TOKEN_EXPIRED') return t('deployment_source_control_token_expired', 'admin-deployment');
+  if (code === 'STAGING_DEPLOYMENTS_NOT_READY') return t('deployment_source_staging_not_ready', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_ACCESS_DENIED') return t('deployment_source_invalid_token', 'admin-deployment');
+  if (code === 'SOURCE_CONTROL_API_UNAVAILABLE' || code === 'SOURCE_CONTROL_API_FAILED' || code === 'VERCEL_API_UNAVAILABLE' || code === 'RENDER_API_UNAVAILABLE') return t('deployment_source_api_error', 'admin-deployment');
+  if (code === 'VERCEL_SOURCE_REPOSITORY_MISMATCH') return t('deployment_source_vercel_mismatch', 'admin-deployment');
+  if (code === 'RENDER_SOURCE_REPOSITORY_MISMATCH' || code === 'RENDER_STAGING_SERVICE_MISMATCH') return t('deployment_source_render_mismatch', 'admin-deployment');
+  if (error instanceof Error && error.message === 'network_error_title') return t('error_network_title', 'common');
   if (error instanceof Error && error.message === 'INVALID_RUNNER_TOKEN_RESPONSE') return t('deployment_error_invalid_runner_response', 'admin-deployment');
   return error instanceof Error && !['http_error', 'api_error'].includes(error.message) ? error.message : fallback;
 };
@@ -227,6 +239,10 @@ function RevealRunnerToken({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
+type SourceProvider = 'github' | 'gitlab';
+type SourceRepository = DeploymentSourceRepository & { provider: SourceProvider };
+type StagingTarget = 'vercel' | 'render' | 'vercel-render';
+
 function DeploymentAdminPage() {
   const { t, loadNamespace, locale } = useTranslation();
   const tr = (key: string, values: Record<string, string> = {}) => deploymentText(t, key, values);
@@ -259,9 +275,51 @@ function DeploymentAdminPage() {
   const [audit, setAudit] = useState<DeploymentAuditEvent[]>([]);
   const [controlPlaneEvents, setControlPlaneEvents] = useState<DeploymentControlPlaneEvent[]>([]);
   const [preflight, setPreflight] = useState<Record<string, boolean | null>>({});
+  const [sourceStatus, setSourceStatus] = useState<DeploymentSourceControlStatus | null>(null);
+  const [sourceConnecting, setSourceConnecting] = useState<'github' | 'gitlab' | null>(null);
+  const [sourceError, setSourceError] = useState('');
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [repositories, setRepositories] = useState<SourceRepository[]>([]);
+  const [repositorySearch, setRepositorySearch] = useState('');
+  const [selectedRepository, setSelectedRepository] = useState<SourceRepository | null>(null);
+  const [branches, setBranches] = useState<DeploymentSourceBranch[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState('');
+  const [commits, setCommits] = useState<DeploymentSourceCommit[]>([]);
+  const [selectedCommit, setSelectedCommit] = useState<DeploymentSourceCommit | null>(null);
+  const [stagingTarget, setStagingTarget] = useState<StagingTarget>('vercel-render');
+  const [showDeployConfirmation, setShowDeployConfirmation] = useState(false);
+  const [deployPassword, setDeployPassword] = useState('');
+  const [stagingVerificationPassword, setStagingVerificationPassword] = useState('');
+  const [stagingVerificationConfirmed, setStagingVerificationConfirmed] = useState(false);
+  const [stagingVerificationBusy, setStagingVerificationBusy] = useState(false);
+  const [stagingProviderStatus, setStagingProviderStatus] = useState<{ revisionKey: string; status: DeploymentStagingStatus } | null>(null);
+  const [stagingProviderStatusError, setStagingProviderStatusError] = useState('');
+  const [stagingStatusRefreshKey, setStagingStatusRefreshKey] = useState(0);
+  const [stagingApproval, setStagingApproval] = useState<{ revisionKey: string; approval: DeploymentStagingApproval } | null>(null);
+  const [writerHandoffConfirmed, setWriterHandoffConfirmed] = useState(false);
+  const [sourceDeployBusy, setSourceDeployBusy] = useState(false);
+  const [sourceDeployResult, setSourceDeployResult] = useState<{ success: boolean; deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }> } | null>(null);
+  const [deployedStagingRevision, setDeployedStagingRevision] = useState<string | null>(null);
+  const [preflightStagingRevision, setPreflightStagingRevision] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const selectedStagingRevisionKey = selectedRepository && selectedBranch && selectedCommit
+    ? `${selectedRepository.provider}:${selectedRepository.id}:${selectedRepository.fullName}:${selectedBranch}:${selectedCommit.sha}:${stagingTarget}`
+    : null;
+  const stagingDeployAccepted = stagingTarget === 'vercel-render'
+    && Boolean(selectedStagingRevisionKey)
+    && deployedStagingRevision === selectedStagingRevisionKey;
+  const providerReadinessVerified = stagingDeployAccepted
+    && stagingProviderStatus?.revisionKey === selectedStagingRevisionKey
+    && stagingProviderStatus.status.ready;
+  const stagingSmokeVerified = providerReadinessVerified
+    && stagingApproval?.revisionKey === selectedStagingRevisionKey
+    && new Date(stagingApproval.approval.expiresAt).getTime() > Date.now();
+  const vercelRenderPreflight = stagingSmokeVerified && preflightStagingRevision === selectedStagingRevisionKey
+    ? preflight['vercel-render']
+    : null;
+  const stagingPreflightPassed = vercelRenderPreflight === true;
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -295,7 +353,56 @@ function DeploymentAdminPage() {
 
   useEffect(() => { void loadNamespace('admin-deployment'); }, [loadNamespace]);
 
+  useEffect(() => {
+    setDeployedStagingRevision(null);
+    setStagingApproval(null);
+    setStagingVerificationConfirmed(false);
+    setStagingVerificationPassword('');
+    setStagingProviderStatus(null);
+    setStagingProviderStatusError('');
+    setPreflightStagingRevision(null);
+    setPreflight((current) => ({ ...current, 'vercel-render': null }));
+    setWriterHandoffConfirmed(false);
+  }, [selectedStagingRevisionKey]);
+
   useEffect(() => { void loadData(); }, [loadData]);
+
+  useEffect(() => { setWriterHandoffConfirmed(false); }, [status?.mode]);
+
+  useEffect(() => {
+    if (!stagingDeployAccepted || !selectedRepository || !selectedBranch || !selectedCommit || !selectedStagingRevisionKey) {
+      setStagingProviderStatus(null);
+      setStagingProviderStatusError('');
+      return;
+    }
+    let active = true;
+    let timer: number | undefined;
+    const refresh = async () => {
+      try {
+        const response = await deploymentAPI.getStagingDeploymentStatus({
+          provider: selectedRepository.provider,
+          repositoryId: selectedRepository.id,
+          fullName: selectedRepository.fullName,
+          branch: selectedBranch,
+          sha: selectedCommit.sha,
+        });
+        if (!active) return;
+        setStagingProviderStatus({ revisionKey: selectedStagingRevisionKey, status: response.data });
+        setStagingProviderStatusError('');
+        const terminal = response.data.deployments.some((deployment) => ['failed', 'unverified', 'sha_mismatch', 'error'].includes(deployment.status));
+        if (!response.data.ready && !terminal) timer = window.setTimeout(() => { void refresh(); }, 10000);
+      } catch {
+        if (!active) return;
+        setStagingProviderStatusError(tr('source_staging_status_error'));
+        timer = window.setTimeout(() => { void refresh(); }, 30000);
+      }
+    };
+    void refresh();
+    return () => {
+      active = false;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [stagingDeployAccepted, selectedRepository, selectedBranch, selectedCommit, selectedStagingRevisionKey, stagingStatusRefreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -334,6 +441,83 @@ function DeploymentAdminPage() {
     }).catch(() => undefined);
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setSourceLoading(true);
+    deploymentAPI.getSourceControlConfig().then(async (response) => {
+      if (!active) return;
+      const sourceStatus = {
+        github: response.data?.github || { connected: false, connectedAt: null, expiresAt: null },
+        gitlab: response.data?.gitlab || { connected: false, connectedAt: null, expiresAt: null },
+      };
+      setSourceStatus(sourceStatus);
+      const providers = (['github', 'gitlab'] as const).filter((provider) => sourceStatus[provider]?.connected === true);
+      const lists = await Promise.all(providers.map(async (provider) => {
+        try {
+          return { provider, repositories: (await deploymentAPI.getSourceRepositories(provider)).data };
+        } catch {
+          if (active) setSourceError(tr('source_control_error'));
+          return { provider, repositories: [] };
+        }
+      }));
+      if (active) setRepositories(lists.flatMap(({ provider, repositories: entries }) => entries.map((repository) => ({ ...repository, provider }))));
+    }).catch(() => {
+      if (active) {
+        setSourceStatus(null);
+        setRepositories([]);
+        setSourceError(tr('source_control_load_error'));
+      }
+    }).finally(() => {
+      if (active) setSourceLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedRepository) {
+      setBranches([]);
+      setSelectedBranch('');
+      setCommits([]);
+      setSelectedCommit(null);
+      return;
+    }
+    let active = true;
+    setSourceLoading(true);
+    setBranches([]);
+    setCommits([]);
+    setSelectedBranch('');
+    setSelectedCommit(null);
+    deploymentAPI.getSourceBranches(selectedRepository.provider, selectedRepository.id).then((response) => {
+      if (!active) return;
+      setBranches(response.data);
+      const defaultBranch = response.data.find((branch) => branch.name === selectedRepository.defaultBranch);
+      setSelectedBranch(defaultBranch?.name || response.data[0]?.name || '');
+    }).catch(() => {
+      if (active) setSourceError(tr('source_control_error'));
+    }).finally(() => {
+      if (active) setSourceLoading(false);
+    });
+    return () => { active = false; };
+  }, [selectedRepository]);
+
+  useEffect(() => {
+    if (!selectedRepository || !selectedBranch) {
+      setCommits([]);
+      setSelectedCommit(null);
+      return;
+    }
+    let active = true;
+    setSourceLoading(true);
+    deploymentAPI.getSourceCommits(selectedRepository.provider, selectedRepository.id, selectedBranch).then((response) => {
+      if (active) setCommits(response.data);
+    }).catch(() => {
+      if (active) setSourceError(tr('source_control_error'));
+    }).finally(() => {
+      if (active) setSourceLoading(false);
+    });
+    return () => { active = false; };
+  }, [selectedRepository, selectedBranch]);
 
   useEffect(() => {
     try {
@@ -428,10 +612,12 @@ function DeploymentAdminPage() {
   };
 
   const runPreflight = async (mode: DeploymentStatus['mode']) => {
+    if (mode === 'vercel-render' && !stagingSmokeVerified) return;
     setBusy(`preflight:${mode}`);
     try {
       const result = await deploymentAPI.preflight(mode);
       setPreflight((current) => ({ ...current, [mode]: result.passed }));
+      if (mode === 'vercel-render') setPreflightStagingRevision(selectedStagingRevisionKey);
       const modeLabel = tr(mode === 'tunnel' ? 'tunnel_mode' : 'vercel_render_mode');
       const renderHint = mode === 'vercel-render' ? ` ${tr('render_sleep_hint')}` : '';
       toast[result.passed ? 'success' : 'error'](result.passed
@@ -439,6 +625,7 @@ function DeploymentAdminPage() {
         : `${tr('preflight_failed', { mode: modeLabel })}${renderHint}`);
     } catch (requestError) {
       setPreflight((current) => ({ ...current, [mode]: false }));
+      if (mode === 'vercel-render') setPreflightStagingRevision(selectedStagingRevisionKey);
       const details = requestError && typeof requestError === 'object' ? requestError as { status?: unknown; code?: unknown } : {};
       const codes = [typeof details.status === 'number' ? `HTTP ${details.status}` : '', typeof details.code === 'string' ? details.code : ''].filter(Boolean).join(' · ');
       const renderHint = mode === 'vercel-render' && [502, 503, 504].includes(Number(details.status))
@@ -451,12 +638,26 @@ function DeploymentAdminPage() {
   };
 
   const runCutover = async () => {
+    if (!selectedRepository || !selectedBranch || !selectedCommit || !stagingApproval || !writerHandoffConfirmed) return;
     setBusy('cutover');
     try {
-      const created = await deploymentAPI.cutover();
+      const created = await deploymentAPI.cutover({
+        provider: selectedRepository.provider,
+        repositoryId: selectedRepository.id,
+        fullName: selectedRepository.fullName,
+        branch: selectedBranch,
+        sha: selectedCommit.sha,
+        approvalId: stagingApproval.approval.id,
+        confirmed: true,
+        writerHandoffConfirmed: true,
+      });
+      setStagingApproval(null);
+      setWriterHandoffConfirmed(false);
       setJob(created);
       toast.info(tr('job_created', { id: created.id }));
     } catch (requestError) {
+      setStagingApproval(null);
+      setStagingVerificationConfirmed(false);
       toast.error(getDeploymentErrorMessage(requestError, tr('cutover_error'), t));
       await loadData();
     } finally {
@@ -465,6 +666,7 @@ function DeploymentAdminPage() {
   };
 
   const startCutover = () => {
+    if (!stagingPreflightPassed || !writerHandoffConfirmed) return;
     toast.warning(tr('cutover_confirm'), {
       duration: Infinity,
       action: { label: tr('confirm_action'), onClick: () => { void runCutover(); } },
@@ -472,10 +674,38 @@ function DeploymentAdminPage() {
     });
   };
 
+  const verifyStagingRevision = async () => {
+    if (!selectedRepository || !selectedBranch || !selectedCommit || !stagingVerificationConfirmed || !providerReadinessVerified) return;
+    setStagingVerificationBusy(true);
+    setSourceError('');
+    try {
+      const response = await deploymentAPI.verifyStagingRevision({
+        provider: selectedRepository.provider,
+        repositoryId: selectedRepository.id,
+        fullName: selectedRepository.fullName,
+        branch: selectedBranch,
+        sha: selectedCommit.sha,
+        confirmed: true,
+        password: stagingVerificationPassword,
+      });
+      setStagingApproval({ revisionKey: selectedStagingRevisionKey!, approval: response.data });
+      setStagingVerificationPassword('');
+      setPreflightStagingRevision(null);
+      setPreflight((current) => ({ ...current, 'vercel-render': null }));
+      toast.success(tr('source_staging_verification_saved'));
+    } catch (requestError) {
+      toast.error(getDeploymentErrorMessage(requestError, tr('source_staging_verification_failed'), t));
+    } finally {
+      setStagingVerificationBusy(false);
+    }
+  };
+
   const runRollback = async () => {
+    if (!writerHandoffConfirmed) return;
     setBusy('rollback');
     try {
       const created = await deploymentAPI.rollback();
+      setWriterHandoffConfirmed(false);
       setJob(created);
       toast.info(tr('rollback_job_created', { id: created.id }));
     } catch (requestError) {
@@ -487,11 +717,68 @@ function DeploymentAdminPage() {
   };
 
   const startRollback = () => {
+    if (!writerHandoffConfirmed) return;
     toast.warning(tr('rollback_confirm'), {
       duration: Infinity,
       action: { label: tr('confirm_action'), onClick: () => { void runRollback(); } },
       cancel: { label: tr('cancel_action'), onClick: () => undefined },
     });
+  };
+
+  const connectSourceControl = async (provider: 'github' | 'gitlab') => {
+    setSourceConnecting(provider);
+    setSourceError('');
+    try {
+      const response = await deploymentAPI.startSourceControlOAuth(provider);
+      window.location.assign(response.data.authorizationUrl);
+    } catch (requestError) {
+      setSourceError(getDeploymentErrorMessage(requestError, tr('source_control_oauth_start_error'), t));
+      setSourceConnecting(null);
+    }
+  };
+
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get('sourceControl');
+    if (!result) return;
+    if (result === 'connected') toast.success(tr('source_control_connected'));
+    else if (result === 'cancelled') toast.warning(tr('source_control_cancelled'));
+    else toast.error(tr('source_control_oauth_failed'));
+    window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`);
+  }, [t]);
+
+  const deploySelectedRevision = async () => {
+    if (!selectedRepository || !selectedBranch || !selectedCommit || !selectedStagingRevisionKey) return;
+    const revisionKey = selectedStagingRevisionKey;
+    setSourceDeployBusy(true);
+    setSourceError('');
+    setDeployedStagingRevision(null);
+    setStagingApproval(null);
+    setStagingVerificationConfirmed(false);
+    setStagingVerificationPassword('');
+    setStagingProviderStatus(null);
+    setStagingProviderStatusError('');
+    setPreflightStagingRevision(null);
+    setPreflight((current) => ({ ...current, 'vercel-render': null }));
+    try {
+      const response = await deploymentAPI.deploySourceRevision({
+        provider: selectedRepository.provider,
+        repositoryId: selectedRepository.id,
+        fullName: selectedRepository.fullName,
+        branch: selectedBranch,
+        sha: selectedCommit.sha,
+        target: stagingTarget,
+        password: deployPassword,
+      });
+      setSourceDeployResult(response.data);
+      if (response.data.success && stagingTarget === 'vercel-render') setDeployedStagingRevision(revisionKey);
+      setShowDeployConfirmation(false);
+      setDeployPassword('');
+      toast[response.data.success ? 'success' : 'warning'](tr(response.data.success ? 'source_deploy_success' : 'source_deploy_partial'));
+    } catch (requestError) {
+      setSourceError(getDeploymentErrorMessage(requestError, tr('source_deploy_failed'), t));
+    } finally {
+      setSourceDeployBusy(false);
+    }
   };
 
   const buildSuggestions = (values: string[], options: SuggestionOption[] = []) => {
@@ -501,7 +788,7 @@ function DeploymentAdminPage() {
     });
     return [...byValue.values()].slice(0, 8);
   };
-  const storeDomainHost = storeDomain ? new URL(storeDomain).hostname : '';
+  const storeDomainHost = storeDomain ? new URL(storeDomain).hostname.replace(/^www\./i, '') : '';
   const intlLocale = getIntlLocale(locale);
   const originSuggestions = {
     TUNNEL_FRONTEND_ORIGIN: buildSuggestions([workerOrigins.TUNNEL_FRONTEND_ORIGIN, ...suggestions.TUNNEL_FRONTEND_ORIGIN], storeDomainHost ? [{
@@ -519,8 +806,12 @@ function DeploymentAdminPage() {
   const runnerIdSuggestions = buildSuggestions([runnerId, ...suggestions.runnerIds]);
   const runnerPathSuggestions = buildSuggestions([runnerTokenFilePath, ...suggestions.runnerTokenPaths]);
   const activeJob = job && !terminalStatuses.has(job.status);
-  const cutoverReady = status?.switchEnabled === true && status.mode === 'tunnel' && status.runnerOnline && preflight['vercel-render'] === true && !activeJob;
-  const rollbackReady = status?.switchEnabled === true && status.mode === 'vercel-render' && status.runnerOnline && !activeJob;
+  const cutoverReady = status?.switchEnabled === true && status.mode === 'tunnel' && status.runnerOnline && stagingSmokeVerified && stagingPreflightPassed && writerHandoffConfirmed && !activeJob;
+  const rollbackReady = status?.switchEnabled === true && status.mode === 'vercel-render' && status.runnerOnline && writerHandoffConfirmed && !activeJob;
+  const filteredRepositories = repositories.filter((repository) => repository.fullName.toLowerCase().includes(repositorySearch.trim().toLowerCase()));
+  const sourceTargetLabel = stagingTarget === 'vercel-render'
+    ? tr('source_target_both')
+    : stagingTarget === 'vercel' ? tr('source_target_vercel') : tr('source_target_render');
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
@@ -663,6 +954,147 @@ function DeploymentAdminPage() {
         ))}
       </section>
 
+      <section aria-labelledby="deployment-source-title" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div>
+          <h2 id="deployment-source-title" className="text-lg font-semibold text-slate-900">{tr('source_workflow_title')}</h2>
+          <p className="mt-1 text-sm text-slate-600">{tr('source_workflow_description')}</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 p-4">
+          <h3 className="font-medium text-slate-900">{tr('source_control_connections')}</h3>
+          <p className="mt-1 text-xs text-slate-600">{tr('source_control_oauth_help')}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {(['github', 'gitlab'] as const).map((provider) => <div key={provider} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
+              <span className="font-medium capitalize">{provider}</span>
+              <span className="text-xs text-slate-500">{sourceStatus?.[provider]?.connected ? tr('source_control_configured') : tr('source_control_not_configured')}</span>
+              <Button type="button" size="sm" variant="outline" disabled={Boolean(sourceConnecting) || sourceLoading} onClick={() => void connectSourceControl(provider)}>
+                {sourceConnecting === provider && <LoaderCircle className="animate-spin" />} {tr(sourceStatus?.[provider]?.connected ? 'source_control_reconnect' : 'source_control_connect')}
+              </Button>
+            </div>)}
+          </div>
+        </div>
+
+        {sourceError && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{sourceError}</p>}
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <label className="min-w-0 flex-1 text-sm font-medium text-slate-800">{tr('source_control_search')}
+            <input type="search" value={repositorySearch} onChange={(event) => setRepositorySearch(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+          </label>
+          <p className="text-sm text-slate-600">{tr('source_control_status')}: GitHub {sourceStatus?.github?.connected ? tr('source_control_configured') : tr('source_control_not_configured')} · GitLab {sourceStatus?.gitlab?.connected ? tr('source_control_configured') : tr('source_control_not_configured')}</p>
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="bg-slate-50 text-slate-600"><tr><th className="px-4 py-3">{tr('source_provider')}</th><th className="px-4 py-3">{tr('source_repository')}</th><th className="px-4 py-3">{tr('source_visibility')}</th><th className="px-4 py-3">{tr('source_updated')}</th><th className="px-4 py-3" /></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredRepositories.map((repository) => <tr key={`${repository.provider}:${repository.id}`} className={selectedRepository?.id === repository.id && selectedRepository.provider === repository.provider ? 'bg-red-50' : ''}>
+                <td className="px-4 py-3 capitalize">{repository.provider}</td>
+                <td className="max-w-72 truncate px-4 py-3 font-medium text-slate-900"><a href={repository.url} target="_blank" rel="noreferrer" className="hover:underline">{repository.fullName}</a></td>
+                <td className="px-4 py-3">{repository.private ? tr('source_private') : tr('source_public')}</td>
+                <td className="whitespace-nowrap px-4 py-3">{formatTime(repository.updatedAt, intlLocale)}</td>
+                <td className="px-4 py-3"><Button type="button" size="sm" variant={selectedRepository?.id === repository.id && selectedRepository.provider === repository.provider ? 'default' : 'outline'} onClick={() => { setSelectedRepository(repository); setSourceDeployResult(null); }}>{tr('source_action')}</Button></td>
+              </tr>)}
+              {!sourceLoading && filteredRepositories.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">{tr('source_control_empty')}</td></tr>}
+              {sourceLoading && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500"><LoaderCircle className="mr-2 inline size-4 animate-spin" />{tr('waiting')}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        {selectedRepository && <div className="grid gap-4 rounded-lg border border-slate-200 p-4 lg:grid-cols-2">
+          <div className="space-y-3">
+            <p className="flex items-center gap-2 font-medium text-slate-900"><GitBranch className="size-4" />{tr('source_branch')}</p>
+            <label className="sr-only" htmlFor="deployment-source-branch">{tr('source_branch')}</label>
+            <select id="deployment-source-branch" value={selectedBranch} onChange={(event) => { setSelectedBranch(event.target.value); setSelectedCommit(null); setSourceDeployResult(null); }} className="block w-full rounded-lg border border-slate-300 px-3 py-2">
+              <option value="">{tr('source_choose')}</option>
+              {branches.map((branch) => <option key={branch.name} value={branch.name}>{branch.name} · {branch.sha.slice(0, 8)}</option>)}
+            </select>
+          </div>
+          <div className="space-y-3">
+            <p className="flex items-center gap-2 font-medium text-slate-900"><GitCommit className="size-4" />{tr('source_commit')}</p>
+            <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
+              {commits.map((commit) => <button key={commit.sha} type="button" onClick={() => { setSelectedCommit(commit); setSourceDeployResult(null); }} className={`block w-full border-b border-slate-100 p-3 text-left last:border-0 hover:bg-slate-50 ${selectedCommit?.sha === commit.sha ? 'bg-red-50' : ''}`}>
+                <span className="block break-all font-mono text-xs text-slate-700">{commit.sha}</span>
+                <span className="mt-1 block truncate text-sm font-medium text-slate-900">{commit.message || '—'}</span>
+                <span className="mt-1 block text-xs text-slate-500">{commit.author} · {formatTime(commit.date, intlLocale)}</span>
+              </button>)}
+              {!sourceLoading && commits.length === 0 && <p className="p-4 text-sm text-slate-500">{tr('source_no_commits')}</p>}
+              {sourceLoading && <p className="p-4 text-sm text-slate-500"><LoaderCircle className="mr-2 inline size-4 animate-spin" />{tr('waiting')}</p>}
+            </div>
+          </div>
+        </div>}
+
+        <div className="grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
+          <label className="text-sm font-medium text-slate-800">{tr('source_target')}
+            <select value={stagingTarget} onChange={(event) => { setStagingTarget(event.target.value as StagingTarget); setSourceDeployResult(null); }} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
+              <option value="vercel-render">{tr('source_target_both')}</option>
+              <option value="vercel">{tr('source_target_vercel')}</option>
+              <option value="render">{tr('source_target_render')}</option>
+            </select>
+            <span className="mt-1 block text-xs font-normal text-slate-500">{tr('source_target_workflow_help')}</span>
+          </label>
+          <div className="flex items-end">
+            <Button type="button" disabled={!selectedRepository || !selectedBranch || !selectedCommit || sourceDeployBusy || sourceLoading} onClick={() => setShowDeployConfirmation(true)}>
+              {sourceDeployBusy && <LoaderCircle className="animate-spin" />} {tr('source_deploy')}
+            </Button>
+          </div>
+        </div>
+        {sourceDeployResult && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <h3 className="font-medium text-slate-900">{tr('source_deploy_result')}</h3>
+          <ul className="mt-2 space-y-1 text-sm text-slate-700">{sourceDeployResult.deployments.map((deployment) => <li key={deployment.provider} className="break-all">{deployment.provider}: {deployment.error || `${deployment.state || 'queued'} · ${deployment.deploymentId || ''}`} {deployment.url && <a className="text-blue-700 underline" href={deployment.url} target="_blank" rel="noreferrer">{deployment.url}</a>}</li>)}</ul>
+        </div>}
+        {stagingDeployAccepted && selectedCommit && selectedStagingRevisionKey && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <h3 className="font-medium text-amber-950">{tr('source_staging_verify_title')}</h3>
+          <p className="mt-1 break-all text-sm text-amber-900">{tr('source_staging_verify_help', { sha: selectedCommit.sha })}</p>
+          <div className="mt-3 rounded-lg border border-amber-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium text-slate-800">{tr('source_staging_provider_status')}</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => setStagingStatusRefreshKey((current) => current + 1)}>{tr('source_staging_status_refresh')}</Button>
+            </div>
+            {stagingProviderStatusError && <p role="alert" className="mt-2 text-sm text-red-700">{stagingProviderStatusError}</p>}
+            {stagingProviderStatus?.revisionKey === selectedStagingRevisionKey ? (
+              <ul className="mt-2 space-y-2 text-sm text-slate-700">
+                {stagingProviderStatus.status.deployments.map((deployment) => <li key={deployment.provider} className="break-all">
+                  <span className="font-medium capitalize">{deployment.provider}</span>: {deployment.status} · {deployment.state}{deployment.sha ? ` · ${deployment.sha}` : ''}
+                  {deployment.url && <> · <a className="text-blue-700 underline" href={deployment.url} target="_blank" rel="noreferrer">{deployment.url}</a></>}
+                </li>)}
+              </ul>
+            ) : <p role="status" className="mt-2 text-sm text-slate-600">{tr('source_staging_status_checking')}</p>}
+            {!providerReadinessVerified && <p role="status" className="mt-2 text-sm text-amber-900">{tr('source_staging_status_pending')}</p>}
+          </div>
+          <label className="mt-3 flex items-start gap-2 text-sm text-amber-950">
+            <input type="checkbox" checked={stagingVerificationConfirmed || stagingSmokeVerified} disabled={!providerReadinessVerified || stagingSmokeVerified || stagingVerificationBusy} onChange={(event) => {
+              setStagingVerificationConfirmed(event.target.checked);
+              setPreflightStagingRevision(null);
+              setPreflight((current) => ({ ...current, 'vercel-render': null }));
+            }} className="mt-1" />
+            <span>{tr('source_staging_verify_checkbox', { sha: selectedCommit.sha })}</span>
+          </label>
+          {!stagingSmokeVerified && <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="block flex-1 text-sm font-medium text-amber-950">{tr('admin_password')}
+              <input type="password" autoComplete="current-password" value={stagingVerificationPassword} onChange={(event) => setStagingVerificationPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-amber-300 px-3 py-2 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-100" />
+            </label>
+            <Button type="button" disabled={!providerReadinessVerified || !stagingVerificationConfirmed || !stagingVerificationPassword || stagingVerificationBusy} onClick={() => void verifyStagingRevision()}>
+              {stagingVerificationBusy && <LoaderCircle className="animate-spin" />} {tr('source_staging_verify_action')}
+            </Button>
+          </div>}
+          {stagingSmokeVerified && <p role="status" className="mt-3 text-sm text-emerald-800">{tr('source_staging_approval_expires', { time: formatTime(stagingApproval?.approval.expiresAt, intlLocale) })}</p>}
+        </div>}
+      </section>
+
+      {showDeployConfirmation && selectedRepository && selectedCommit && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="deployment-source-confirm-title" className="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl">
+          <h2 id="deployment-source-confirm-title" className="text-lg font-semibold text-slate-900">{tr('source_deploy')}</h2>
+          <p className="mt-2 break-words text-sm text-slate-700">{tr('source_deploy_confirm', { repository: selectedRepository.fullName, branch: selectedBranch, sha: selectedCommit.sha, target: sourceTargetLabel })}</p>
+          <p className="mt-2 text-xs text-slate-600">{tr('source_deploy_token_help')}</p>
+          <label className="mt-4 block text-sm font-medium text-slate-800">{tr('admin_password')}
+            <input type="password" autoComplete="current-password" required value={deployPassword} onChange={(event) => setDeployPassword(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
+          </label>
+          {sourceError && <p role="alert" className="mt-3 text-sm text-red-700">{sourceError}</p>}
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" disabled={sourceDeployBusy} onClick={() => { setShowDeployConfirmation(false); setDeployPassword(''); }}>{tr('cancel_action')}</Button>
+            <Button type="button" disabled={sourceDeployBusy || !deployPassword} onClick={() => void deploySelectedRevision()}>{sourceDeployBusy && <LoaderCircle className="animate-spin" />} {tr('source_deploy')}</Button>
+          </div>
+        </section>
+      </div>}
+
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
           <p className="text-sm text-slate-500">{tr('mode_control_plane')}</p>
@@ -682,16 +1114,16 @@ function DeploymentAdminPage() {
       </section>
 
       <section className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-slate-700" /><h2 className="text-lg font-semibold">{tr('preflight_title')}</h2></div>
-        <p className="mt-1 text-sm text-slate-600">{tr('preflight_description')}</p>
+        <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-slate-700" /><h2 className="text-lg font-semibold">{tr('preflight_workflow_title')}</h2></div>
+        <p className="mt-1 text-sm text-slate-600">{tr('preflight_workflow_description')}</p>
         <div className="mt-4 flex flex-wrap gap-3">
           {([['vercel-render', tr('vercel_render_mode')], ['tunnel', tr('tunnel_mode')]] as const).map(([mode, label]) => (
             <div key={mode} className="flex flex-col items-stretch gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
               <span className="font-medium">{label}</span>
-              <span className={`text-sm ${preflight[mode] === true ? 'text-emerald-700' : preflight[mode] === false ? 'text-red-700' : 'text-slate-400'}`}>
-                {preflight[mode] === true ? tr('health_passed') : preflight[mode] === false ? tr('health_failed') : tr('not_checked')}
+              <span className={`text-sm ${(mode === 'vercel-render' ? vercelRenderPreflight : preflight[mode]) === true ? 'text-emerald-700' : (mode === 'vercel-render' ? vercelRenderPreflight : preflight[mode]) === false ? 'text-red-700' : 'text-slate-400'}`}>
+                {(mode === 'vercel-render' ? vercelRenderPreflight : preflight[mode]) === true ? tr('health_passed') : (mode === 'vercel-render' ? vercelRenderPreflight : preflight[mode]) === false ? tr('health_failed') : tr('not_checked')}
               </span>
-              <Button className="w-full sm:w-auto" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void runPreflight(mode)}>
+              <Button className="w-full sm:w-auto" size="sm" variant="outline" disabled={Boolean(busy) || (mode === 'vercel-render' && !stagingSmokeVerified)} onClick={() => void runPreflight(mode)}>
                 {busy === `preflight:${mode}` && <LoaderCircle className="animate-spin" />} {tr('check_health')}
               </Button>
             </div>
@@ -700,9 +1132,26 @@ function DeploymentAdminPage() {
       </section>
 
       <section className="rounded-xl border border-slate-300 bg-slate-50 p-5">
-        <div className="flex items-center gap-2"><Activity className="size-5" /><h2 className="text-lg font-semibold">{tr('status_production_title')}</h2></div>
-        <p className="mt-1 text-sm text-slate-600">{tr('status_production_description')}</p>
+        <div className="flex items-center gap-2"><Activity className="size-5" /><h2 className="text-lg font-semibold">{tr('production_workflow_title')}</h2></div>
+        <p className="mt-1 text-sm text-slate-600">{tr('production_workflow_description')}</p>
+        {status?.mode === 'tunnel' && <p role="status" className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
+          {stagingDeployAccepted ? stagingSmokeVerified ? stagingPreflightPassed ? tr('source_cutover_ready', { sha: selectedCommit?.sha || '' }) : tr('source_cutover_preflight_pending') : tr('source_cutover_verify_pending') : tr('source_cutover_deploy_pending')}
+        </p>}
         {!status?.switchEnabled && <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr('switch_locked')}</p>}
+        {status?.mode === 'tunnel' && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p>{tr('writer_handoff_warning')}</p>
+          <label className="mt-3 flex items-start gap-2">
+            <input type="checkbox" checked={writerHandoffConfirmed} onChange={(event) => setWriterHandoffConfirmed(event.target.checked)} disabled={Boolean(busy)} className="mt-1" />
+            <span>{tr('cutover_writer_handoff_confirm')}</span>
+          </label>
+        </div>}
+        {status?.mode === 'vercel-render' && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p>{tr('writer_handoff_warning')}</p>
+          <label className="mt-3 flex items-start gap-2">
+            <input type="checkbox" checked={writerHandoffConfirmed} onChange={(event) => setWriterHandoffConfirmed(event.target.checked)} disabled={Boolean(busy)} className="mt-1" />
+            <span>{tr('rollback_writer_handoff_confirm')}</span>
+          </label>
+        </div>}
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button className="w-full sm:w-auto" disabled={!cutoverReady || Boolean(busy)} onClick={() => void startCutover()}>
             {busy === 'cutover' ? <LoaderCircle className="animate-spin" /> : <ArrowLeftRight />} {tr('cutover_button')}
@@ -719,7 +1168,7 @@ function DeploymentAdminPage() {
           <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">{tr('audit_time')}</th><th className="px-5 py-3">{tr('audit_action')}</th><th className="px-5 py-3">{tr('audit_admin')}</th><th className="px-5 py-3">{tr('audit_mode_job')}</th><th className="px-5 py-3">{tr('audit_outcome')}</th></tr></thead>
             <tbody className="divide-y">
-              {audit.map((event) => <tr key={event._id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.createdAt, intlLocale)}</td><td className="px-5 py-3">{event.action}</td><td className="px-5 py-3">{event.actorName}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.outcome}</td></tr>)}
+              {audit.map((event) => <tr key={event._id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.createdAt, intlLocale)}</td><td className="px-5 py-3">{event.action}</td><td className="px-5 py-3">{event.actorName}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}{formatAuditRevision(event.revision) && <div className="break-all text-xs text-slate-500">{formatAuditRevision(event.revision)}</div>}</td><td className="px-5 py-3">{event.outcome}</td></tr>)}
               {audit.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={5}>{tr('audit_empty')}</td></tr>}
             </tbody>
           </table>
@@ -729,7 +1178,7 @@ function DeploymentAdminPage() {
             <p className="font-medium text-slate-900">{event.action}</p>
             <p><span className="text-slate-500">{tr('audit_time')}: </span>{formatTime(event.createdAt, intlLocale)}</p>
             <p><span className="text-slate-500">{tr('audit_admin')}: </span>{event.actorName}</p>
-            <p className="break-words"><span className="text-slate-500">{tr('audit_mode_job')}: </span>{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</p>
+            <p className="break-words"><span className="text-slate-500">{tr('audit_mode_job')}: </span>{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}{formatAuditRevision(event.revision) && <span className="block break-all text-xs text-slate-500">{formatAuditRevision(event.revision)}</span>}</p>
             <p><span className="text-slate-500">{tr('audit_outcome')}: </span>{event.outcome}</p>
           </article>)}
           {audit.length === 0 && <p className="p-5 text-center text-sm text-slate-500">{tr('audit_empty')}</p>}

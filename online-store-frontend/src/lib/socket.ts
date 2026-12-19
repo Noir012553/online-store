@@ -14,15 +14,7 @@ const attachedEvents = new Set<string>();
 
 const getSocketURL = (): string => {
   if (typeof window === 'undefined') {
-    return 'http://localhost:5000';
-  }
-
-  const hostname = window.location.hostname;
-  if (hostname === 'localhost' || hostname === '127.0.0.1') return 'http://localhost:5000';
-
-  const envSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
-  if (envSocketUrl && (hostname.endsWith('.vercel.app') || hostname.endsWith('.builderio.xyz') || hostname.endsWith('.builderio.dev'))) {
-    return envSocketUrl.replace(/\/+$/, '');
+    return getBackendOrigin();
   }
 
   return getBackendOrigin();

@@ -100,7 +100,7 @@
 
 ### Thiết lập môi trường và phạm vi quyền thao tác
 
-- Backend local nạp cấu hình từ `.env`; seed log xác nhận biến môi trường đã được nạp. Frontend có thể cần `NEXT_PUBLIC_API_BASE_URL` để trỏ API tới backend đang chạy thay vì URL mặc định.
+- Backend local nạp cấu hình từ `.env`; seed log xác nhận biến môi trường đã được nạp. Frontend hiện suy backend từ `NEXT_PUBLIC_SITE_URL`; Builder có thể dùng `NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN` làm override. `NEXT_PUBLIC_API_BASE_URL` không được frontend đọc.
 - Trước lệnh đọc/ghi MongoDB, xác nhận `MONGO_URI` trỏ đúng database local/dev. Không chép URI, password, token, API key hoặc giá trị của biến môi trường vào Markdown, log chia sẻ hay lệnh minh họa; chỉ ghi tên biến hoặc dùng placeholder.
 - Người dùng đã cho phép dùng cấu hình môi trường, MongoDB, terminal và PowerShell cho các bước kiểm tra/sửa dữ liệu trong phạm vi công việc này. Do dữ liệu và `.env` nằm trên máy Windows local, một số thao tác không truy cập được từ môi trường assistant; khi đó người dùng chạy lệnh PowerShell cục bộ và gửi lại output.
 - Quyền này không bao gồm xóa database, chạy `npm run clear`, thay đổi dữ liệu rộng ngoài mục tiêu, hoặc vượt qua giới hạn ACL. Xác nhận riêng trước thao tác phá hủy hoặc có phạm vi lớn; quyền truy cập thực tế phụ thuộc ACL của môi trường.
@@ -159,6 +159,17 @@ Lần chạy `npm test` trên bản tải về ghi nhận 69 test pass; các v�
 - Đã sửa retry mixed-language để nêu phrase/token cụ thể; nút “Dịch lại” xử lý tuần tự toàn bộ locale đích, dừng an toàn khi lỗi; assistant approval vẫn tách biệt với auto-validation.
 - Alt `null`, `0` và `"0"` được xem là không có nội dung ở luồng dịch/hash/import; UI không hiện mục ảnh mô tả nếu không có alt thực chất.
 - Regression tests mục tiêu, frontend typecheck, JSON locale và dev compilation đã pass. Không chạy `npm run build`; chưa chạy lại dịch thật 8 locale hoặc readiness report toàn catalog.
+
+### Phân loại review và trang quản trị review
+
+- **Vấn đề:** 604 document trong collection `reviews` có `user` không khớp với bất kỳ document `User` nào. Vì MongoDB không tự thực thi quan hệ tham chiếu, các ID này không chứng minh review được tạo bởi khách hàng hợp lệ; đồng thời cách nhận diện testimonial dựa trên thông tin user khiến review mẫu và review khách hàng bị trộn lẫn.
+- Người dùng đã kiểm tra bằng MONGOSH và đặt `user` của 604 document mồ côi thành `null`. Sau đó, theo xác nhận đã có backup, migration `online-store-backend/src/scripts/migrate-review-kinds.js` được chạy để phân loại review mẫu theo chữ ký `(name, comment)` khớp dữ liệu seeder; các legacy review không khớp được gán `customer_review`. Migration có dry-run mặc định và yêu cầu cờ xác nhận riêng khi áp dụng.
+- **Cách giải quyết:** thêm discriminator `kind: 'customer_review' | 'testimonial'` trong cùng collection `reviews`. Review khách chỉ được tạo qua luồng người dùng đã đăng nhập và gắn với user/product; admin không thể tạo review thay khách, nhưng có thể kiểm duyệt nội dung review hiện có. Admin có thể tạo và CRUD testimonial mẫu.
+- Thêm trang `/admin/reviews` với hai mục riêng cho review khách và testimonial mẫu; hỗ trợ tìm kiếm, lọc trạng thái, sửa, bật/tắt hiển thị, xóa mềm và khôi phục. API quản trị được bảo vệ bằng quyền admin và giao diện dùng quyền `manage:reviews`.
+- Storefront chỉ lấy testimonial đang bật, chưa xóa mềm. `Product.rating`, `Product.numReviews` và `Product.reviews` chỉ được tính từ customer review đang bật, chưa xóa mềm; testimonial không làm thay đổi điểm đánh giá sản phẩm.
+- Seeder testimonial được đổi sang upsert, không còn cần tạo User giả hoặc xóa toàn bộ reviews trước khi seed; các `_id` testimonial cũ được giữ lại.
+- Migration đã được áp dụng và kiểm tra lại: các review legacy được phân loại là testimonial với `user: null`; tại thời điểm kiểm tra chưa có customer review đang hoạt động được liên kết với User. Vì vậy rating/count sản phẩm được tính từ customer reviews là 0 cho tới khi có khách gửi review thật.
+- Frontend typecheck, test seeder, test tạo/liệt kê customer review, `node --check` backend và `git diff --check` đã đạt. Chưa kiểm thử CRUD trực tiếp trên trình duyệt với tài khoản admin: đường dẫn `/admin/reviews` chuyển về `/login` khi preview chưa có phiên đăng nhập admin.
 
 ## Phạm vi an toàn
 

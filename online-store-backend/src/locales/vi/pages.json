@@ -25,7 +25,7 @@
   "debug_origin": "Gốc:",
   "debug_cloudflare": "Là Cloudflare Tunnel:",
   "debug_node_env": "Môi Trường Node:",
-  "debug_cloudflare_yes": "⚠️ CÓ (manln.online)",
+  "debug_cloudflare_yes": "⚠️ CÓ (host Cloudflare)",
   "debug_cloudflare_no": "✅ KHÔNG (localhost)",
   "debug_headers": "📋 Header Phản Hồi Máy Chủ",
   "debug_loading": "Đang tải...",

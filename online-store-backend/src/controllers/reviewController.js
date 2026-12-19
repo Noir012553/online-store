@@ -6,6 +6,7 @@
 const asyncHandler = require('express-async-handler');
 const Review = require('../models/Review');
 const Product = require('../models/Product');
+const UserContentTranslationCache = require('../models/UserContentTranslationCache');
 const { withTimeout } = require('../utils/mongooseUtils');
 const { getMessage } = require('../i18n/messages');
 const { validateR2AssetReference, deleteR2Assets } = require('../services/r2AssetService');
@@ -44,6 +45,31 @@ const cleanupReviewAvatar = async asset => {
   return deleteR2Assets([asset]);
 };
 
+const refreshProductReviewStats = async productId => {
+  const stats = await Review.aggregate([
+    { $match: { product: productId, kind: 'customer_review', isActive: true, isDeleted: false } },
+    {
+      $group: {
+        _id: null,
+        avgRating: { $avg: '$rating' },
+        count: { $sum: 1 },
+        reviewIds: { $push: '$_id' },
+      },
+    },
+  ]);
+
+  await Product.updateOne(
+    { _id: productId },
+    {
+      $set: {
+        rating: Number((stats[0]?.avgRating || 0).toFixed(1)),
+        numReviews: stats[0]?.count || 0,
+        reviews: stats[0]?.reviewIds || [],
+      },
+    },
+  );
+};
+
 const getProductReviews = asyncHandler(async (req, res) => {
   try {
     const defaultLang = getDefaultLanguage();
@@ -65,12 +91,19 @@ const getProductReviews = asyncHandler(async (req, res) => {
       throw new Error(getMessage(lang, 'admin-controllers-messages.product_not_found'));
     }
 
+    const reviewFilter = {
+      ...keyword,
+      product: req.params.productId,
+      kind: 'customer_review',
+      isActive: true,
+      isDeleted: false,
+    };
     const count = await withTimeout(
-      Review.countDocuments({ ...keyword, product: req.params.productId, isDeleted: false }),
+      Review.countDocuments(reviewFilter),
       8000
     );
     const reviews = await withTimeout(
-      Review.find({ ...keyword, product: req.params.productId, isDeleted: false })
+      Review.find(reviewFilter)
         .populate('user', 'name')
         .limit(pageSize)
         .skip(pageSize * (page - 1))
@@ -108,7 +141,12 @@ const createProductReview = asyncHandler(async (req, res) => {
   });
 
   if (product) {
-    const alreadyReviewed = await Review.findOne({ product: req.params.productId, user: req.user._id, isDeleted: false });
+    const alreadyReviewed = await Review.findOne({
+      product: req.params.productId,
+      user: req.user._id,
+      kind: 'customer_review',
+      isDeleted: false,
+    });
 
     if (alreadyReviewed) {
       res.status(400);
@@ -119,6 +157,8 @@ const createProductReview = asyncHandler(async (req, res) => {
     const reviewerName = req.user.name || req.user.username;
 
     const review = new Review({
+      kind: 'customer_review',
+      isActive: true,
       name: reviewerName,
       rating: Number(rating),
       comment,
@@ -131,21 +171,7 @@ const createProductReview = asyncHandler(async (req, res) => {
 
     const createdReview = await review.save();
 
-    const ratingStats = await Review.aggregate([
-      { $match: { product: product._id, isDeleted: false } },
-      {
-        $group: {
-          _id: null,
-          avgRating: { $avg: '$rating' },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    product.numReviews = ratingStats[0]?.count || 0;
-    product.rating = ratingStats[0]?.avgRating || 0;
-
-    await product.save();
+    await refreshProductReviewStats(product._id);
     res.status(201).json(createdReview);
   } else {
     res.status(404);
@@ -166,7 +192,13 @@ const updateReview = asyncHandler(async (req, res) => {
   const { rating, comment } = req.body;
   const reviewAvatar = await reserveReviewAvatar(req.body);
 
-  const review = await Review.findOne({ _id: req.params.id, user: req.user._id, isDeleted: false });
+  const review = await Review.findOne({
+    _id: req.params.id,
+    user: req.user._id,
+    kind: 'customer_review',
+    isActive: true,
+    isDeleted: false,
+  });
 
   if (review) {
     review.rating = rating || review.rating;
@@ -190,22 +222,7 @@ const updateReview = asyncHandler(async (req, res) => {
       });
     }
 
-    const product = await Product.findById(updatedReview.product);
-
-    const ratingStats = await Review.aggregate([
-      { $match: { product: product._id, isDeleted: false } },
-      {
-        $group: {
-          _id: null,
-          avgRating: { $avg: '$rating' },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    product.numReviews = ratingStats[0]?.count || 0;
-    product.rating = ratingStats[0]?.avgRating || 0;
-    await product.save();
+    await refreshProductReviewStats(updatedReview.product);
 
     res.json(updatedReview);
   } else {
@@ -234,22 +251,9 @@ const deleteReview = asyncHandler(async (req, res) => {
     review.isDeleted = true;
     await review.save();
 
-    const product = await Product.findById(review.product);
-
-    const ratingStats = await Review.aggregate([
-      { $match: { product: product._id, isDeleted: false } },
-      {
-        $group: {
-          _id: null,
-          avgRating: { $avg: '$rating' },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    product.numReviews = ratingStats[0]?.count || 0;
-    product.rating = ratingStats[0]?.avgRating || 0;
-    await product.save();
+    if (review.kind === 'customer_review' && review.product) {
+      await refreshProductReviewStats(review.product);
+    }
 
     res.json({ message: getMessage(lang, 'admin-controllers-messages.review_removed') });
   } else {
@@ -265,6 +269,176 @@ const deleteReview = asyncHandler(async (req, res) => {
  * @route DELETE /api/reviews/:id/hard
  * @access Private/SuperAdmin
  */
+const getAdminReviews = asyncHandler(async (req, res) => {
+  const { kind, status = 'active', keyword = '' } = req.query;
+  if (!['customer_review', 'testimonial'].includes(kind)) {
+    res.status(400);
+    throw new Error('review_kind_invalid');
+  }
+  if (!['active', 'inactive', 'deleted'].includes(status)) {
+    res.status(400);
+    throw new Error('review_status_invalid');
+  }
+
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number.parseInt(req.query.pageSize, 10) || 10));
+  const query = { kind };
+
+  if (status === 'deleted') {
+    query.isDeleted = true;
+  } else {
+    query.isDeleted = false;
+    query.isActive = status === 'inactive' ? false : true;
+  }
+
+  const normalizedKeyword = String(keyword).trim();
+  if (normalizedKeyword) {
+    const escapedKeyword = normalizedKeyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.$or = [
+      { name: { $regex: escapedKeyword, $options: 'i' } },
+      { comment: { $regex: escapedKeyword, $options: 'i' } },
+    ];
+  }
+
+  const [reviews, total] = await Promise.all([
+    Review.find(query)
+      .populate('user', 'name email')
+      .populate('product', 'name')
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
+      .lean(),
+    Review.countDocuments(query),
+  ]);
+
+  res.json({ reviews, total, pages: Math.ceil(total / pageSize), page });
+});
+
+const validateReviewFields = (body = {}, includeName) => {
+  const { name, rating, comment, avatar } = body;
+  const normalizedName = typeof name === 'string' ? name.trim() : '';
+  const normalizedComment = typeof comment === 'string' ? comment.trim() : '';
+  const normalizedRating = Number(rating);
+
+  if (includeName && !normalizedName) throw new Error('review_name_required');
+  if (!Number.isFinite(normalizedRating) || normalizedRating < 1 || normalizedRating > 5) {
+    throw new Error('review_rating_invalid');
+  }
+  if (!normalizedComment) throw new Error('review_comment_required');
+
+  let normalizedAvatar = null;
+  if (avatar) {
+    try {
+      const parsedAvatar = new URL(avatar);
+      if (parsedAvatar.protocol !== 'http:' && parsedAvatar.protocol !== 'https:') {
+        throw new Error('invalid_protocol');
+      }
+      normalizedAvatar = parsedAvatar.toString();
+    } catch {
+      throw new Error('review_avatar_invalid');
+    }
+  }
+
+  return { name: normalizedName, rating: normalizedRating, comment: normalizedComment, avatar: normalizedAvatar };
+};
+
+const createAdminTestimonial = asyncHandler(async (req, res) => {
+  const fields = validateReviewFields(req.body, true);
+  const testimonial = await Review.create({
+    ...fields,
+    kind: 'testimonial',
+    user: null,
+    product: null,
+    isActive: true,
+  });
+  res.status(201).json({ review: testimonial });
+});
+
+const updateAdminReview = asyncHandler(async (req, res) => {
+  const review = await Review.findById(req.params.id);
+  if (!review || review.isDeleted) {
+    res.status(404);
+    throw new Error('review_not_found');
+  }
+
+  const fields = validateReviewFields(req.body, review.kind === 'testimonial');
+  const testimonialCommentChanged = review.kind === 'testimonial' && review.comment !== fields.comment;
+  review.rating = fields.rating;
+  review.comment = fields.comment;
+
+  if (review.kind === 'testimonial') {
+    review.name = fields.name;
+    review.avatar = fields.avatar;
+    review.avatarAsset = null;
+    review.avatarPublicId = null;
+  }
+
+  await review.save();
+  if (testimonialCommentChanged) {
+    await UserContentTranslationCache.deleteMany({ entityId: String(review._id), entityType: 'review' });
+  }
+  if (review.kind === 'customer_review' && review.product) {
+    await refreshProductReviewStats(review.product);
+  }
+  res.json({ review });
+});
+
+const setReviewActive = asyncHandler(async (req, res) => {
+  if (typeof req.body?.isActive !== 'boolean') {
+    res.status(400);
+    throw new Error('review_active_invalid');
+  }
+
+  const review = await Review.findOneAndUpdate(
+    { _id: req.params.id, isDeleted: false },
+    { $set: { isActive: req.body.isActive } },
+    { new: true, runValidators: true },
+  );
+  if (!review) {
+    res.status(404);
+    throw new Error('review_not_found');
+  }
+
+  if (review.kind === 'customer_review' && review.product) {
+    await refreshProductReviewStats(review.product);
+  }
+  res.json({ review });
+});
+
+const restoreAdminReview = asyncHandler(async (req, res) => {
+  const review = await Review.findOneAndUpdate(
+    { _id: req.params.id, isDeleted: true },
+    { $set: { isDeleted: false } },
+    { new: true, runValidators: true },
+  );
+  if (!review) {
+    res.status(404);
+    throw new Error('review_not_found');
+  }
+
+  if (review.kind === 'customer_review' && review.product) {
+    await refreshProductReviewStats(review.product);
+  }
+  res.json({ review });
+});
+
+const deleteAdminReview = asyncHandler(async (req, res) => {
+  const review = await Review.findOneAndUpdate(
+    { _id: req.params.id, isDeleted: false },
+    { $set: { isDeleted: true } },
+    { new: true },
+  );
+  if (!review) {
+    res.status(404);
+    throw new Error('review_not_found');
+  }
+
+  if (review.kind === 'customer_review' && review.product) {
+    await refreshProductReviewStats(review.product);
+  }
+  res.json({ review });
+});
+
 const hardDeleteReview = asyncHandler(async (req, res) => {
   const defaultLang = getDefaultLanguage();
   const lang = (req.query.lang || req.lang || defaultLang.code).toLowerCase();
@@ -281,22 +455,9 @@ const hardDeleteReview = asyncHandler(async (req, res) => {
 
   await review.deleteOne();
 
-  const product = await Product.findById(review.product);
-
-  const ratingStats = await Review.aggregate([
-    { $match: { product: product._id, isDeleted: false } },
-    {
-      $group: {
-        _id: null,
-        avgRating: { $avg: '$rating' },
-        count: { $sum: 1 },
-      },
-    },
-  ]);
-
-  product.numReviews = ratingStats[0]?.count || 0;
-  product.rating = ratingStats[0]?.avgRating || 0;
-  await product.save();
+  if (review.kind === 'customer_review' && review.product) {
+    await refreshProductReviewStats(review.product);
+  }
 
   res.json({ message: getMessage(lang, 'admin-controllers-messages.review_permanently_removed') });
 });
@@ -307,4 +468,10 @@ module.exports = {
   updateReview,
   deleteReview,
   hardDeleteReview,
+  getAdminReviews,
+  createAdminTestimonial,
+  updateAdminReview,
+  setReviewActive,
+  deleteAdminReview,
+  restoreAdminReview,
 };

@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Megaphone,
+  MessageSquareText,
   Shield,
   Languages,
   Globe,
@@ -181,6 +182,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { path: "/admin/settings", icon: Settings2, label: t('page_title', 'admin-store-settings') },
     { path: "/admin/providerCatalog", icon: Package, label: t('provider_catalog_title', 'admin-provider-catalog') },
     { path: "/admin/deployment", icon: ArrowDownUp, label: t('deployment_nav', 'admin-deployment') },
+    { path: "/admin/domain", icon: Globe, label: t('domain_management_title', 'admin-store-settings') },
   ];
 
   const menuItems: Array<{ type: "link"; id: string; item: AdminMenuLink } | { type: "group"; group: AdminMenuGroup }> = adminNamespaceLoaded ? [
@@ -217,6 +219,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { path: "/admin/products", icon: Package, label: t('menu_products', 'admin') },
           { path: "/admin/orders", icon: ShoppingCart, label: t('menu_orders', 'admin') },
           { path: "/admin/customers", icon: Users, label: t('menu_customers', 'admin') },
+          { path: "/admin/reviews", icon: MessageSquareText, label: getLocalUiFallback(locale, 'admin_reviews_nav') },
           ...(user?.role === 'super-admin' ? [
             { path: "/admin/usersAdmin", icon: Shield, label: t('menu_users', 'admin') },
           ] : []),
@@ -485,7 +488,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     )}
                   </div>
                 </div>
-                <ol className="grid gap-2 border-t border-slate-200 p-3 sm:grid-cols-3">
+                <ol className="grid gap-2 border-t border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-4">
                   {systemSettingsSteps.map((step, index) => {
                     const Icon = step.icon;
                     const isCurrent = index === currentSystemSettingsIndex;

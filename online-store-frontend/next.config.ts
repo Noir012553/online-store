@@ -6,7 +6,6 @@ const imageHosts = [
   'cdn.hstatic.net',
   'product.hstatic.net',
   'upload.wikimedia.org',
-  'cdn.manln.online',
 ];
 
 const r2PublicPatterns = [
@@ -30,9 +29,65 @@ const remotePatterns = [
   ...r2PublicPatterns,
 ];
 const imageOptimizerSources = [...new Set(remotePatterns.map(({ hostname, protocol }) => `${protocol}://${hostname}`))];
+const builderBackendOrigin = process.env.NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN?.trim();
+const configuredBackendOrigin = process.env.BACKEND_URL?.trim();
+const configuredStorefrontOrigin = process.env.FRONTEND_URL?.trim();
+let inferredBackendOrigin = '';
+
+if (!builderBackendOrigin && !configuredBackendOrigin && configuredStorefrontOrigin) {
+  let storefrontUrl: URL;
+  try {
+    storefrontUrl = new URL(configuredStorefrontOrigin);
+  } catch {
+    throw new Error('The configured storefront URL must be an absolute origin.');
+  }
+
+  const isLocalStorefront = ['localhost', '127.0.0.1'].includes(storefrontUrl.hostname);
+  const isAllowedLocalHttp = process.env.NODE_ENV !== 'production' && isLocalStorefront && storefrontUrl.protocol === 'http:';
+  if ((storefrontUrl.protocol !== 'https:' && !isAllowedLocalHttp)
+    || storefrontUrl.username
+    || storefrontUrl.password
+    || storefrontUrl.pathname !== '/'
+    || storefrontUrl.search
+    || storefrontUrl.hash) {
+    throw new Error('The configured storefront URL must be an HTTPS origin without credentials or a path.');
+  }
+
+  if (!isLocalStorefront) {
+    inferredBackendOrigin = `https://backend.${storefrontUrl.hostname.replace(/^www\./i, '')}`;
+  }
+}
+
+const rawBackendOrigin = builderBackendOrigin
+  || configuredBackendOrigin
+  || inferredBackendOrigin
+  || (process.env.NODE_ENV === 'development' ? 'http://localhost:5000' : '');
+
+if (!rawBackendOrigin) {
+  throw new Error('Set FRONTEND_URL to derive the backend origin, or set BACKEND_URL or NEXT_PUBLIC_BUILDER_BACKEND_ORIGIN to override it before building. See online-store-frontend/.env.example.');
+}
+
+let parsedBackendOrigin: URL;
+try {
+  parsedBackendOrigin = new URL(rawBackendOrigin);
+} catch {
+  throw new Error('The configured backend URL must be an absolute origin.');
+}
+const isLocalBackend = ['localhost', '127.0.0.1'].includes(parsedBackendOrigin.hostname);
+const isAllowedLocalHttp = process.env.NODE_ENV !== 'production' && isLocalBackend && parsedBackendOrigin.protocol === 'http:';
+if ((parsedBackendOrigin.protocol !== 'https:' && !isAllowedLocalHttp)
+  || parsedBackendOrigin.username
+  || parsedBackendOrigin.password
+  || parsedBackendOrigin.pathname !== '/'
+  || parsedBackendOrigin.search
+  || parsedBackendOrigin.hash) {
+  throw new Error('The configured backend URL must be an HTTPS origin without credentials or a path.');
+}
+const backendOrigin = parsedBackendOrigin.origin;
 
 const nextConfig: NextConfig = {
   env: {
+    APP_BACKEND_ORIGIN: backendOrigin,
     NEXT_PUBLIC_IMAGE_OPTIMIZER_SOURCES: JSON.stringify(imageOptimizerSources),
   },
   outputFileTracingRoot: fileURLToPath(new URL('..', import.meta.url)),
@@ -53,18 +108,15 @@ const nextConfig: NextConfig = {
 
   // Rewrite API và sitemap để trình duyệt dùng cùng origin với frontend.
   async rewrites() {
-  // Giữ backend production làm mặc định; chỉ ghi đè biến này ở local hoặc staging.
-  const backendUrl = (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || 'https://backend.manln.online').replace(/\/+$/, '');
-
   return {
     beforeFiles: [
       {
         source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
+        destination: `${backendOrigin}/api/:path*`,
       },
       {
         source: '/sitemap.xml',
-        destination: `${backendUrl}/api/products/sitemap.xml`,
+        destination: `${backendOrigin}/api/products/sitemap.xml`,
       },
       {
         source: '/sitemap',

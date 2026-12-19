@@ -34,12 +34,17 @@ test.beforeEach(() => {
     FRONTEND_URL: process.env.FRONTEND_URL,
     BACKEND_URL: process.env.BACKEND_URL,
     NODE_ENV: process.env.NODE_ENV,
+    PORT: process.env.PORT,
+    BUILDER_PREVIEW_ORIGIN_SUFFIXES: process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES,
+    ADDITIONAL_BROWSER_ORIGINS: process.env.ADDITIONAL_BROWSER_ORIGINS,
   };
   originalReadyState = mongoose.connection.readyState;
   mongoose.connection.readyState = 1;
   process.env.NODE_ENV = 'production';
   process.env.FRONTEND_URL = 'https://old-store.example.test';
-  process.env.BACKEND_URL = 'https://backend.old-store.example.test';
+  process.env.BACKEND_URL = 'https://api.example.test';
+  process.env.ADDITIONAL_BROWSER_ORIGINS = '';
+  process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES = '';
   settings = { branding: { siteUrl: 'https://new-store.example.test' } };
   StoreSettings.findOne = () => createSettingsQuery();
   setStorefrontOrigin('');
@@ -57,13 +62,49 @@ test.afterEach(() => {
   }
 });
 
-test('configured storefront origin replaces the frontend environment fallback and derives the backend host', async () => {
+test('configured backend origin is used while the storefront origin controls browser access', async () => {
   await loadStorefrontOrigin({ force: true });
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
   assert.ok(origins.includes('https://www.new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
-  assert.equal(await getBackendOrigin(), 'https://backend.new-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+});
+
+test('additional browser origins are exact origins and are normalized', async () => {
+  process.env.ADDITIONAL_BROWSER_ORIGINS = 'https://preview.example.test/path, not-a-url, https://another-preview.example.test';
+  await loadStorefrontOrigin({ force: true });
+  const origins = await getAllowedBrowserOrigins();
+  assert.ok(origins.includes('https://preview.example.test'));
+  assert.ok(origins.includes('https://another-preview.example.test'));
+  assert.ok(!origins.includes('https://preview.example.test.attacker.test'));
+  assert.ok(!origins.includes('not-a-url'));
+});
+
+test('configured backend origin remains stable when the storefront domain changes', async () => {
+  setStorefrontOrigin('https://www.changed-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+  setStorefrontOrigin('https://another-store.example.test');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+});
+
+test('backend origin uses configured or local fallback when the storefront is local', async () => {
+  process.env.NODE_ENV = 'development';
+  setStorefrontOrigin('http://localhost:3000');
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+  delete process.env.BACKEND_URL;
+  process.env.PORT = '5100';
+  assert.equal(await getBackendOrigin(), 'http://localhost:5100');
+});
+
+test('backend origin uses valid fallbacks when the storefront is missing or invalid', async () => {
+  settings.branding.siteUrl = 'http://untrusted.example.test';
+  await loadStorefrontOrigin({ force: true });
+  assert.equal(await getBackendOrigin(), 'https://api.example.test');
+  delete process.env.BACKEND_URL;
+  assert.equal(await getBackendOrigin(), 'https://backend.old-store.example.test');
+  delete process.env.FRONTEND_URL;
+  assert.equal(await getBackendOrigin(), '');
 });
 
 test('empty or invalid stored origins fall back to the configured frontend origin', async () => {
@@ -109,6 +150,34 @@ test('admin setting updates refresh the allowed storefront origin immediately', 
   const origins = await getAllowedBrowserOrigins();
   assert.ok(origins.includes('https://new-store.example.test'));
   assert.ok(!origins.includes('https://old-store.example.test'));
+});
+
+test('Express CORS accepts dynamic Builder preview origins by default and rejects lookalike hosts', async () => {
+  const previewOrigin = 'https://43a1a91caf3049a399dc-super-puzzle-uk2c9mcm.builderio.dev';
+  const allowed = await expressRequest(app)
+    .get('/')
+    .set('Origin', previewOrigin)
+    .expect(200);
+  assert.equal(allowed.headers['access-control-allow-origin'], previewOrigin);
+
+  const rejected = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://preview.builderio.dev.attacker.test');
+  assert.notEqual(rejected.headers['access-control-allow-origin'], 'https://preview.builderio.dev.attacker.test');
+
+  const insecure = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'http://preview.builderio.dev');
+  assert.notEqual(insecure.headers['access-control-allow-origin'], 'http://preview.builderio.dev');
+});
+
+test('Express CORS accepts explicitly configured additional Builder preview suffixes', async () => {
+  process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES = '.builder-preview.example.test';
+  const allowed = await expressRequest(app)
+    .get('/')
+    .set('Origin', 'https://dynamic.builder-preview.example.test')
+    .expect(200);
+  assert.equal(allowed.headers['access-control-allow-origin'], 'https://dynamic.builder-preview.example.test');
 });
 
 test('Express CORS accepts the runtime storefront and rejects the stale environment origin', async () => {

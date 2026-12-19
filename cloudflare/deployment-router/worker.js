@@ -1,4 +1,8 @@
-const MODES = new Set(["tunnel", "vercel-render"]);
+const LANES = {
+  tunnel: { frontend: "tunnelFrontend", backend: "tunnelBackend", requiresTunnelAccess: true },
+  "vercel-render": { frontend: "vercelFrontend", backend: "renderBackend", requiresTunnelAccess: false },
+};
+const MODES = new Set(Object.keys(LANES));
 const CONTROL_PATHS = new Set([
   "/__deployment/status",
   "/__deployment/preflight",
@@ -11,10 +15,6 @@ const RUNNER_HEARTBEAT_MAX_AGE_MS = 90_000;
 const ACTIVE_JOB_STORAGE_KEY = "activeJob";
 const AUDIT_STORAGE_KEY = "auditEvents";
 const RUNNER_HEARTBEAT_STORAGE_KEY = "runnerHeartbeat";
-const DEFAULT_PUBLIC_HOSTS = {
-  frontend: "manln.online",
-  backend: "backend.manln.online",
-};
 const HEALTH_PATHS = {
   tunnelFrontend: "/",
   tunnelBackend: "/readyz",
@@ -37,6 +37,7 @@ const HOP_BY_HOP_HEADERS = new Set([
   "x-forwarded-proto",
 ]);
 const MODE_STORAGE_KEY = "mode";
+const TRANSITION_STORAGE_KEY = "transition";
 
 class ConfigurationError extends Error {}
 
@@ -47,10 +48,9 @@ function json(data, status = 200) {
   });
 }
 
-function publicHostname(value, fallback, name) {
-  const candidate = value === undefined || value === "" ? fallback : value;
-  if (typeof candidate !== "string") throw new ConfigurationError(`Invalid ${name}`);
-  const hostname = candidate.trim().toLowerCase();
+function publicHostname(value, name) {
+  if (typeof value !== "string" || !value.trim()) throw new ConfigurationError(`Missing ${name}`);
+  const hostname = value.trim().toLowerCase();
   if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(hostname)) {
     throw new ConfigurationError(`Invalid ${name}`);
   }
@@ -100,8 +100,8 @@ function healthPath(value, fallback, name) {
 function getRoutingConfig(env) {
   const production = env.NODE_ENV !== "development" && env.NODE_ENV !== "test";
   const publicHosts = {
-    frontend: publicHostname(env.DEPLOYMENT_PUBLIC_FRONTEND_HOST, DEFAULT_PUBLIC_HOSTS.frontend, "DEPLOYMENT_PUBLIC_FRONTEND_HOST"),
-    backend: publicHostname(env.DEPLOYMENT_PUBLIC_BACKEND_HOST, DEFAULT_PUBLIC_HOSTS.backend, "DEPLOYMENT_PUBLIC_BACKEND_HOST"),
+    frontend: publicHostname(env.DEPLOYMENT_PUBLIC_FRONTEND_HOST, "DEPLOYMENT_PUBLIC_FRONTEND_HOST"),
+    backend: publicHostname(env.DEPLOYMENT_PUBLIC_BACKEND_HOST, "DEPLOYMENT_PUBLIC_BACKEND_HOST"),
   };
   if (publicHosts.frontend === publicHosts.backend) throw new ConfigurationError("Public frontend and backend hosts must differ");
   const publicHostSet = new Set(Object.values(publicHosts));
@@ -180,28 +180,20 @@ function authorized(request, expected) {
   return Boolean(match && constantTimeTokenEquals(expected, match[1]));
 }
 
-function modeOrigins(mode, origins) {
-  if (mode === "tunnel") {
-    return { frontend: origins.tunnelFrontend, backend: origins.tunnelBackend };
-  }
-  if (mode === "vercel-render") {
-    return { frontend: origins.vercelFrontend, backend: origins.renderBackend };
-  }
-  return null;
+function getLane(mode) {
+  return Object.hasOwn(LANES, mode) ? LANES[mode] : null;
 }
 
 async function preflight(mode, origins, healthPaths, tunnelAccess) {
-  const selected = modeOrigins(mode, origins);
-  if (!selected || (mode === "tunnel" && !tunnelAccess)) return false;
-  const frontendKey = mode === "tunnel" ? "tunnelFrontend" : "vercelFrontend";
-  const backendKey = mode === "tunnel" ? "tunnelBackend" : "renderBackend";
-  const accessHeaders = mode === "tunnel" ? {
+  const lane = getLane(mode);
+  if (!lane || (lane.requiresTunnelAccess && !tunnelAccess)) return false;
+  const accessHeaders = lane.requiresTunnelAccess ? {
     "CF-Access-Client-Id": tunnelAccess.clientId,
     "CF-Access-Client-Secret": tunnelAccess.clientSecret,
   } : undefined;
   const checks = [
-    [selected.frontend, healthPaths[frontendKey]],
-    [selected.backend, healthPaths[backendKey]],
+    [origins[lane.frontend], healthPaths[lane.frontend]],
+    [origins[lane.backend], healthPaths[lane.backend]],
   ];
 
   const results = await Promise.all(checks.map(async ([origin, path]) => {
@@ -272,13 +264,13 @@ async function controlRoute(request, config, path) {
     let body;
     try { body = await request.json(); } catch { body = null; }
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some((key) => !["confirmed", "renderStopped", "actorId"].includes(key)) ||
-        body.confirmed !== true || body.renderStopped !== true ||
+        Object.keys(body).some((key) => !["confirmed", "renderStopped", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+        body.confirmed !== true || body.renderStopped !== true || body.writerHandoffConfirmed !== true ||
         (body.actorId !== undefined && typeof body.actorId !== "string")) {
-      return json({ error: "Rollback requires confirmation that the Render backend is stopped" }, 400);
+      return json({ error: "Rollback requires confirmation of Render stop and exclusive Tunnel writer access" }, 400);
     }
     return requestState(config.stateBinding, "/rollback", "POST", {
-      confirmed: true, renderStopped: true, actorId: body.actorId || null,
+      confirmed: true, renderStopped: true, writerHandoffConfirmed: true, actorId: body.actorId || null,
     });
   }
 
@@ -286,13 +278,13 @@ async function controlRoute(request, config, path) {
     let body;
     try { body = await request.json(); } catch { body = null; }
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some((key) => !["mode", "confirmed", "actorId"].includes(key)) ||
-        body.mode !== "vercel-render" || body.confirmed !== true ||
+        Object.keys(body).some((key) => !["mode", "confirmed", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+        body.mode !== "vercel-render" || body.confirmed !== true || body.writerHandoffConfirmed !== true ||
         (body.actorId !== undefined && typeof body.actorId !== "string")) {
       return json({ error: "Invalid cutover request" }, 400);
     }
     return requestState(config.stateBinding, "/cutover", "POST", {
-      mode: body.mode, confirmed: true, actorId: body.actorId || null,
+      mode: body.mode, confirmed: true, writerHandoffConfirmed: true, actorId: body.actorId || null,
     });
   }
 
@@ -338,8 +330,8 @@ export class DeploymentState {
       let body;
       try { body = await request.json(); } catch { body = null; }
       if (!body || typeof body !== "object" || Array.isArray(body) ||
-          Object.keys(body).some((key) => !["mode", "confirmed", "actorId"].includes(key)) ||
-          body.mode !== "vercel-render" || body.confirmed !== true ||
+          Object.keys(body).some((key) => !["mode", "confirmed", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+          body.mode !== "vercel-render" || body.confirmed !== true || body.writerHandoffConfirmed !== true ||
           (body.actorId !== null && body.actorId !== undefined && typeof body.actorId !== "string")) {
         return json({ error: "Invalid cutover request" }, 400);
       }
@@ -359,14 +351,15 @@ export class DeploymentState {
         if (!passed) return json({ error: "Target preflight failed; no job was created" }, 502);
         const id = crypto.randomUUID();
         const job = {
-          id, status: "queued", action: "stopTunnelApps", target: "vercel-render",
+          id, status: "queued", action: "stopTunnelApps", sourceMode: mode, target: "vercel-render",
           actorId: body.actorId || null, createdAt: Date.now(),
         };
         await this.state.storage.transaction(async (transaction) => {
           await transaction.put(`job:${id}`, job);
           await transaction.put(ACTIVE_JOB_STORAGE_KEY, id);
+          await transaction.put(TRANSITION_STORAGE_KEY, { jobId: id, sourceMode: mode, targetMode: job.target, startedAt: job.createdAt });
         });
-        await this.recordEvent("cutover_queued", { actorId: job.actorId, jobId: id, mode: "vercel-render" });
+        await this.recordEvent("cutover_queued", { actorId: job.actorId, jobId: id, mode: "vercel-render", writerHandoffConfirmed: true });
         return json({ id, status: job.status, action: job.action, target: job.target, recovery: false, createdAt: job.createdAt, finishedAt: null }, 202);
       });
     }
@@ -375,8 +368,8 @@ export class DeploymentState {
       let body;
       try { body = await request.json(); } catch { body = null; }
       if (!body || typeof body !== "object" || Array.isArray(body) ||
-          Object.keys(body).some((key) => !["confirmed", "renderStopped", "actorId"].includes(key)) ||
-          body.confirmed !== true || body.renderStopped !== true ||
+          Object.keys(body).some((key) => !["confirmed", "renderStopped", "writerHandoffConfirmed", "actorId"].includes(key)) ||
+          body.confirmed !== true || body.renderStopped !== true || body.writerHandoffConfirmed !== true ||
           (body.actorId !== null && body.actorId !== undefined && typeof body.actorId !== "string")) {
         return json({ error: "Invalid rollback request" }, 400);
       }
@@ -393,10 +386,11 @@ export class DeploymentState {
           await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
         }
         const id = crypto.randomUUID();
-        const job = { id, status: "queued", action: "startTunnelApps", target: "tunnel", actorId: body.actorId || null, createdAt: Date.now() };
+        const job = { id, status: "queued", action: "startTunnelApps", sourceMode: mode, target: "tunnel", actorId: body.actorId || null, createdAt: Date.now() };
         await this.state.storage.put(`job:${id}`, job);
         await this.state.storage.put(ACTIVE_JOB_STORAGE_KEY, id);
-        await this.recordEvent("rollback_queued", { actorId: job.actorId, jobId: id, mode: "tunnel", renderStopped: true });
+        await this.state.storage.put(TRANSITION_STORAGE_KEY, { jobId: id, sourceMode: mode, targetMode: job.target, startedAt: job.createdAt });
+        await this.recordEvent("rollback_queued", { actorId: job.actorId, jobId: id, mode: "tunnel", renderStopped: true, writerHandoffConfirmed: true });
         return json({ id, status: job.status, action: job.action, target: job.target, recovery: false, createdAt: job.createdAt, finishedAt: null }, 202);
       });
     }
@@ -461,40 +455,32 @@ export class DeploymentState {
         if (body.result !== expectedResult && body.result !== "failed") {
           return json({ error: "Runner result does not match the assigned action" }, 400);
         }
-        if (body.result === "failed") {
-          if (job.action === "stopTunnelApps") {
-            const recoveryJob = { ...job, status: "queued", action: "startTunnelApps", target: "tunnel", recovery: true, leaseExpiresAt: null };
-            await this.state.storage.put(`job:${job.id}`, recoveryJob);
-            await this.recordEvent("cutover_failed_recovery_queued", { actorId: job.actorId, jobId: job.id });
-            return json({ id: job.id, status: "queued", action: "startTunnelApps", recovery: true }, 202);
+        const recoveryAction = job.action === "stopTunnelApps" ? "startTunnelApps" : "stopTunnelApps";
+        const queueRecovery = async (eventType) => {
+          if (job.recovery) {
+            await this.state.storage.put(`job:${job.id}`, { ...job, status: "failed", finishedAt: Date.now() });
+            await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
+            await this.recordEvent("deployment_recovery_failed_manual_action_required", { actorId: job.actorId, jobId: job.id, action: job.action });
+            return json({ id: job.id, status: "failed", action: job.action, recovery: true }, 202);
           }
-          await this.state.storage.put(`job:${job.id}`, { ...job, status: "failed", finishedAt: Date.now() });
-          await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
-          await this.recordEvent("deployment_job_failed", { actorId: job.actorId, jobId: job.id, action: job.action });
-          return json({ id: job.id, status: "failed", action: job.action });
-        }
+          const recoveryJob = { ...job, status: "queued", action: recoveryAction, target: job.sourceMode, recovery: true, leaseExpiresAt: null };
+          await this.state.storage.put(`job:${job.id}`, recoveryJob);
+          await this.state.storage.put(TRANSITION_STORAGE_KEY, { jobId: job.id, sourceMode: job.sourceMode, targetMode: job.sourceMode, startedAt: job.createdAt });
+          await this.recordEvent(eventType, { actorId: job.actorId, jobId: job.id, recoveryAction });
+          return json({ id: job.id, status: "queued", action: recoveryAction, recovery: true }, 202);
+        };
+        if (body.result === "failed") return queueRecovery("deployment_recovery_queued");
         const mode = await this.state.storage.get(MODE_STORAGE_KEY);
-        const expectedMode = job.action === "stopTunnelApps" || job.recovery ? "tunnel" : "vercel-render";
-        const passed = mode === expectedMode && await preflight(job.target, this.config.origins, this.config.healthPaths, this.config.tunnelAccess);
-        if (!passed) {
-          if (job.action === "stopTunnelApps") {
-            const recoveryJob = { ...job, status: "queued", action: "startTunnelApps", target: "tunnel", recovery: true, leaseExpiresAt: null };
-            await this.state.storage.put(`job:${job.id}`, recoveryJob);
-            await this.recordEvent("target_preflight_failed_recovery_queued", { actorId: job.actorId, jobId: job.id });
-            return json({ id: job.id, status: "queued", action: "startTunnelApps", recovery: true }, 202);
-          }
-          await this.state.storage.put(`job:${job.id}`, { ...job, status: "failed", finishedAt: Date.now() });
-          await this.state.storage.delete(ACTIVE_JOB_STORAGE_KEY);
-          await this.recordEvent("rollback_health_check_failed", { actorId: job.actorId, jobId: job.id });
-          return json({ id: job.id, status: "failed", action: job.action });
-        }
+        const passed = mode === job.sourceMode && await preflight(job.target, this.config.origins, this.config.healthPaths, this.config.tunnelAccess);
+        if (!passed) return queueRecovery("deployment_preflight_recovery_queued");
         await this.state.storage.transaction(async (transaction) => {
           await transaction.put(MODE_STORAGE_KEY, job.target);
           await transaction.put(`job:${job.id}`, { ...job, status: "succeeded", finishedAt: Date.now() });
           await transaction.delete(ACTIVE_JOB_STORAGE_KEY);
+          await transaction.delete(TRANSITION_STORAGE_KEY);
         });
-        await this.recordEvent(job.action === "stopTunnelApps" ? "cutover_succeeded" : "rollback_succeeded", {
-          actorId: job.actorId, jobId: job.id, mode: job.target,
+        await this.recordEvent(job.target === "vercel-render" ? "cutover_succeeded" : "rollback_succeeded", {
+          actorId: job.actorId, jobId: job.id, mode: job.target, writerHandoffConfirmed: true,
         });
         return json({ id: job.id, status: "succeeded", action: job.action });
       });
@@ -513,8 +499,10 @@ export class DeploymentState {
         const runnerOnline = Boolean(heartbeat && Date.now() - heartbeat.lastHeartbeatAt <= RUNNER_HEARTBEAT_MAX_AGE_MS);
         const activeId = await this.state.storage.get(ACTIVE_JOB_STORAGE_KEY);
         const activeJob = activeId ? await this.state.storage.get(`job:${activeId}`) : null;
+        const transition = await this.state.storage.get(TRANSITION_STORAGE_KEY);
         return json({
           mode,
+          transition,
           runnerOnline,
           lastRunnerHeartbeatAt: heartbeat?.lastHeartbeatAt || null,
           activeJob: activeJob && ["queued", "processing"].includes(activeJob.status)
@@ -633,13 +621,23 @@ export default {
     try {
       const modeResponse = await requestState(config.stateBinding, "/status", "GET");
       if (!modeResponse.ok) return modeResponse;
-      const { mode } = await modeResponse.json();
-      const selected = modeOrigins(mode, config.origins);
-      if (!selected) return json({ error: "Deployment mode is not configured" }, 503);
-      if (mode === "tunnel" && !config.tunnelAccess) {
+      const { mode, transition } = await modeResponse.json();
+      if (transition) {
+        return new Response(JSON.stringify({ error: "Deployment transition in progress" }), {
+          status: 503,
+          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "retry-after": "5" },
+        });
+      }
+      const lane = getLane(mode);
+      if (!lane) return json({ error: "Deployment mode is not configured" }, 503);
+      if (lane.requiresTunnelAccess && !config.tunnelAccess) {
         return json({ error: "Tunnel origin access is not configured" }, 503);
       }
-      return await proxy(request, selected[route], mode === "tunnel" ? config.tunnelAccess : null);
+      const isApiPath = path === "/api" || path.startsWith("/api/");
+      const target = route === "frontend" && mode === "tunnel" && isApiPath
+        ? lane.backend
+        : lane[route];
+      return await proxy(request, config.origins[target], lane.requiresTunnelAccess ? config.tunnelAccess : null);
     } catch {
       return json({ error: "Upstream request failed" }, 502);
     }

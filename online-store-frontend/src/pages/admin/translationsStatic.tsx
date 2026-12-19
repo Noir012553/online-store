@@ -431,7 +431,6 @@ const TranslationsAdminTier1Content = () => {
                           value={editingValue}
                           onChange={(e) => setEditingValue(e.target.value)}
                           className={styles['tier1-value-input']}
-                          autoFocus
                         />
                       ) : (
                         item.value

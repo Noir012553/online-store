@@ -25,7 +25,7 @@
   "debug_origin": "Ursprung:",
   "debug_cloudflare": "Är Cloudflare Tunnel:",
   "debug_node_env": "Node-miljö:",
-  "debug_cloudflare_yes": "⚠️ JA (manln.online)",
+  "debug_cloudflare_yes": "⚠️ JA (Cloudflare-värd)",
   "debug_cloudflare_no": "✅ NEJ (localhost)",
   "debug_headers": "📋 Serversvarshuvuden",
   "debug_loading": "Läser in...",

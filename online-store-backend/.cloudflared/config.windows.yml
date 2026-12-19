@@ -1,10 +1,11 @@
-tunnel: 51ae956c-209a-4fd5-a6eb-7745b630c2be
-credentials-file: C:\Users\manku\.cloudflared\51ae956c-209a-4fd5-a6eb-7745b630c2be.json
+# Tunnel chạy bằng token tại C:\Users\noir0\.cloudflared\online-store.token nên `credentials-file` chỉ dùng khi chạy thủ công với --config.
+tunnel: f2ecd693-22cf-4528-896e-d61fdaf8e825
+credentials-file: C:\Users\noir0\.cloudflared\f2ecd693-22cf-4528-896e-d61fdaf8e825.json
 protocol: auto
 
 ingress:
-  - hostname: manln.online
+  - hostname: tunnel-frontend.manln.io.vn
     service: http://127.0.0.1:3000
-  - hostname: backend.manln.online
+  - hostname: tunnel-backend.manln.io.vn
     service: http://127.0.0.1:5000
   - service: http_status:404

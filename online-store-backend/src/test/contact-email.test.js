@@ -102,7 +102,7 @@ describe('Contact email delivery', () => {
     chai.expect(verifyNewsletterUnsubscribeToken(unsubscribeUrl.searchParams.get('token'))).to.equal('subscriber@example.com');
     chai.expect(message.text).to.include(unsubscribeHref);
     const oneClickUrl = new URL(message.headers['List-Unsubscribe'].slice(1, -1));
-    chai.expect(oneClickUrl.origin).to.equal('https://api.example.com');
+    chai.expect(oneClickUrl.origin).to.equal('https://backend.shop.example.com');
     chai.expect(oneClickUrl.pathname).to.equal('/api/newsletter/unsubscribe');
     chai.expect(verifyNewsletterUnsubscribeToken(oneClickUrl.searchParams.get('token'))).to.equal('subscriber@example.com');
     chai.expect(message.headers).to.have.property('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');

@@ -136,9 +136,9 @@ const SEED_MODULES = {
     importance: 'CRITICAL',
   },
   reviews: {
-    name: 'Product Reviews',
+    name: 'Product Reviews and Testimonials',
     layer: 2,
-    depends: ['users'],
+    depends: [],
     seeder: require('./reviewSeeder'),
     importance: 'CRITICAL',
   },

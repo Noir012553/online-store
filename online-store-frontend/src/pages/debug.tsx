@@ -32,9 +32,10 @@ function DebugPage() {
     fetchHeaders();
   }, []);
 
+  const cloudflareFrontendHost = process.env.NEXT_PUBLIC_CLOUDFLARE_FRONTEND_HOST?.trim().toLowerCase();
   const isCloudflare = typeof window !== 'undefined'
-    ? window.location.hostname.includes('manln.online')
-    : false;
+    && Boolean(cloudflareFrontendHost)
+    && window.location.hostname.toLowerCase() === cloudflareFrontendHost;
 
   return (
     <div className="max-w-4xl mx-auto p-8">

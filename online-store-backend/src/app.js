@@ -10,6 +10,7 @@ const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 const http = require('http');
+const crypto = require('crypto');
 const { connectMongo } = require('./config/mongoConnection');
 
 // ==================== Import Routes ====================
@@ -65,7 +66,6 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const candidateReadOnly = process.env.DEPLOYMENT_CANDIDATE_READ_ONLY === 'true';
 const MONGO_URI = candidateReadOnly ? process.env.MONGO_READ_ONLY_URI : process.env.MONGO_URI;
-let apiRequestSequence = 0;
 const debugApi = () => {};
 
 
@@ -114,10 +114,25 @@ app.use((req, res, next) => {
 /**
  * CORS requests are limited to the configured storefront origin and local development.
  */
+const isAllowedBuilderPreviewOrigin = (origin) => {
+  const suffixes = ['.builderio.dev', ...(process.env.BUILDER_PREVIEW_ORIGIN_SUFFIXES || '').split(',')]
+    .map((suffix) => suffix.trim().toLowerCase())
+    .filter((suffix) => /^\.[a-z0-9.-]+$/.test(suffix));
+  if (!origin) return false;
+
+  try {
+    const parsedOrigin = new URL(origin);
+    return parsedOrigin.protocol === 'https:'
+      && parsedOrigin.origin === origin
+      && suffixes.some((suffix) => parsedOrigin.hostname.endsWith(suffix));
+  } catch {
+    return false;
+  }
+};
+
 const corsOptions = {
   origin: (origin, callback) => {
-    const isBuilderDev = origin && /\.builderio\.(xyz|dev)$/.test(origin);
-    if (!origin || isBuilderDev) return callback(null, true);
+    if (!origin || isAllowedBuilderPreviewOrigin(origin)) return callback(null, true);
 
     getAllowedBrowserOrigins().then((allowedOrigins) => {
       if (allowedOrigins.includes(origin)) return callback(null, true);
@@ -138,14 +153,14 @@ app.use(cors(corsOptions));
 app.use(cookieParser());
 
 app.use('/api', (req, res, next) => {
-  const requestId = ++apiRequestSequence;
+  const requestId = crypto.randomUUID();
   const startedAt = Date.now();
   req.apiRequestId = requestId;
 
   debugApi('request:start', {
     requestId,
     method: req.method,
-    path: req.originalUrl,
+    path: getLoggedApiPath(req),
     userAgent: req.get('user-agent') || null,
     contentLength: req.get('content-length') || null,
     mongoReadyState: mongoose.connection.readyState,
@@ -155,7 +170,7 @@ app.use('/api', (req, res, next) => {
     debugApi('request:finish', {
       requestId,
       method: req.method,
-      path: req.originalUrl,
+      path: getLoggedApiPath(req),
       status: res.statusCode,
       durationMs: Date.now() - startedAt,
       mongoReadyState: mongoose.connection.readyState,
@@ -166,7 +181,7 @@ app.use('/api', (req, res, next) => {
     debugApi('request:close', {
       requestId,
       method: req.method,
-      path: req.originalUrl,
+      path: getLoggedApiPath(req),
       status: res.statusCode,
       durationMs: Date.now() - startedAt,
       headersSent: res.headersSent,
@@ -236,6 +251,12 @@ let startupReady = false;
 let serverStarted = false;
 app.set('getStartupReadiness', () => ({ startupReady }));
 
+const getLoggedApiPath = (req) => {
+  const pathname = new URL(req.originalUrl, 'http://localhost').pathname;
+  if (/^\/api\/admin\/deployment\/source-control\/(github|gitlab)\/callback$/.test(pathname)) return pathname;
+  return req.originalUrl;
+};
+
 const scheduleReconnect = (delay) => {
   if (reconnectTimer) return;
 
@@ -272,7 +293,7 @@ const requireDatabase = (req, res, next) => {
   debugApi('database:blocked', {
     requestId: req.apiRequestId,
     method: req.method,
-    path: req.originalUrl,
+    path: getLoggedApiPath(req),
     readyState: mongoose.connection.readyState,
     startupReady,
   });
@@ -581,7 +602,7 @@ server.headersTimeout = 66000;
 const io = new Server(server, {
   cors: {
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
+      if (!origin || isAllowedBuilderPreviewOrigin(origin)) return callback(null, true);
 
       if (process.env.NODE_ENV === 'development') {
         return callback(null, true);
