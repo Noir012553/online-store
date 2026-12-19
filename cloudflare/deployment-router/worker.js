@@ -633,7 +633,11 @@ export default {
       if (lane.requiresTunnelAccess && !config.tunnelAccess) {
         return json({ error: "Tunnel origin access is not configured" }, 503);
       }
-      return await proxy(request, config.origins[lane[route]], lane.requiresTunnelAccess ? config.tunnelAccess : null);
+      const isApiPath = path === "/api" || path.startsWith("/api/");
+      const target = route === "frontend" && mode === "tunnel" && isApiPath
+        ? lane.backend
+        : lane[route];
+      return await proxy(request, config.origins[target], lane.requiresTunnelAccess ? config.tunnelAccess : null);
     } catch {
       return json({ error: "Upstream request failed" }, 502);
     }
