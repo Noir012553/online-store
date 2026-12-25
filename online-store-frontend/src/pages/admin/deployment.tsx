@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } fr
 import { toast } from 'sonner';
 import { withAdminLayout } from '../../components/admin/withAdminLayout';
 import { Button } from '../../components/ui/button';
-import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRouterConfig, type DeploymentSourceBranch, type DeploymentSourceCommit, type DeploymentSourceRepository, type DeploymentSourceControlStatus, type DeploymentStagingApproval, type DeploymentStagingStatus, type DeploymentStatus } from '../../lib/api';
+import { deploymentAPI, settingsAPI, type DeploymentAuditEvent, type DeploymentControlPlaneEvent, type DeploymentJob, type DeploymentRevisionResult, type DeploymentRouterConfig, type DeploymentSourceBranch, type DeploymentSourceCommit, type DeploymentSourceRepository, type DeploymentSourceControlStatus, type DeploymentStagingApproval, type DeploymentStagingStatus, type DeploymentStatus } from '../../lib/api';
 import { normalizeSiteUrl } from '../../lib/seo';
 import { useTranslation } from '../../lib/i18n';
 import { getIntlLocale } from '../../lib/localeUtils';
@@ -298,7 +298,7 @@ function DeploymentAdminPage() {
   const [stagingApproval, setStagingApproval] = useState<{ revisionKey: string; approval: DeploymentStagingApproval } | null>(null);
   const [writerHandoffConfirmed, setWriterHandoffConfirmed] = useState(false);
   const [sourceDeployBusy, setSourceDeployBusy] = useState(false);
-  const [sourceDeployResult, setSourceDeployResult] = useState<{ success: boolean; deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }> } | null>(null);
+  const [sourceDeployResult, setSourceDeployResult] = useState<DeploymentRevisionResult | null>(null);
   const [deployedStagingRevision, setDeployedStagingRevision] = useState<string | null>(null);
   const [preflightStagingRevision, setPreflightStagingRevision] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -509,8 +509,14 @@ function DeploymentAdminPage() {
     }
     let active = true;
     setSourceLoading(true);
+    // Xóa danh sách commit cũ ngay khi đổi branch để tránh chọn nhầm commit không thuộc branch.
+    setCommits([]);
+    setSelectedCommit(null);
     deploymentAPI.getSourceCommits(selectedRepository.provider, selectedRepository.id, selectedBranch).then((response) => {
-      if (active) setCommits(response.data);
+      if (!active) return;
+      setCommits(response.data);
+      // Tự chọn commit mới nhất của branch để nút Deploy dùng được ngay, tránh chọn nhầm commit của branch khác.
+      setSelectedCommit(response.data[0] ?? null);
     }).catch(() => {
       if (active) setSourceError(tr('source_control_error'));
     }).finally(() => {
@@ -746,6 +752,24 @@ function DeploymentAdminPage() {
     window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`);
   }, [t]);
 
+  // Poll job deploy-preview chạy nền cho tới khi có kết quả cuối.
+  const pollDeployRevisionJob = async (jobId: string): Promise<DeploymentRevisionResult> => {
+    const deadline = Date.now() + 120000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => window.setTimeout(resolve, 2500));
+      const { data: snapshot } = await deploymentAPI.getDeploySourceRevisionJob(jobId);
+      if (snapshot.status === 'processing') continue;
+      if (snapshot.status === 'failed') {
+        const failure = new Error(snapshot.error?.code || 'SOURCE_CONTROL_REQUEST_FAILED') as Error & { code?: string };
+        failure.code = snapshot.error?.code;
+        throw failure;
+      }
+      if (!snapshot.result) throw new Error('SOURCE_CONTROL_REQUEST_FAILED');
+      return snapshot.result;
+    }
+    throw new Error('request_timeout');
+  };
+
   const deploySelectedRevision = async () => {
     if (!selectedRepository || !selectedBranch || !selectedCommit || !selectedStagingRevisionKey) return;
     const revisionKey = selectedStagingRevisionKey;
@@ -760,7 +784,7 @@ function DeploymentAdminPage() {
     setPreflightStagingRevision(null);
     setPreflight((current) => ({ ...current, 'vercel-render': null }));
     try {
-      const response = await deploymentAPI.deploySourceRevision({
+      const started = await deploymentAPI.deploySourceRevision({
         provider: selectedRepository.provider,
         repositoryId: selectedRepository.id,
         fullName: selectedRepository.fullName,
@@ -769,11 +793,12 @@ function DeploymentAdminPage() {
         target: stagingTarget,
         password: deployPassword,
       });
-      setSourceDeployResult(response.data);
-      if (response.data.success && stagingTarget === 'vercel-render') setDeployedStagingRevision(revisionKey);
+      const result = await pollDeployRevisionJob(started.data.jobId);
+      setSourceDeployResult(result);
+      if (result.success && stagingTarget === 'vercel-render') setDeployedStagingRevision(revisionKey);
       setShowDeployConfirmation(false);
       setDeployPassword('');
-      toast[response.data.success ? 'success' : 'warning'](tr(response.data.success ? 'source_deploy_success' : 'source_deploy_partial'));
+      toast[result.success ? 'success' : 'warning'](tr(result.success ? 'source_deploy_success' : 'source_deploy_partial'));
     } catch (requestError) {
       setSourceError(getDeploymentErrorMessage(requestError, tr('source_deploy_failed'), t));
     } finally {

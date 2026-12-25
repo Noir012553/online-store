@@ -17,6 +17,7 @@ router.get('/source-control/:provider/repositories/:repositoryId/branches', depl
 router.get('/source-control/:provider/repositories/:repositoryId/commits', deploymentController.getSourceCommits);
 router.get('/source-control/staging-status', deploymentController.getStagingDeploymentStatus);
 router.post('/source-control/deploy-preview', deploymentController.deploySourceRevision);
+router.get('/source-control/deploy-preview/:jobId', deploymentController.getDeployRevisionJob);
 router.post('/source-control/staging-verification', deploymentController.verifyStagingRevision);
 router.get('/config', deploymentController.getConfig);
 router.put('/config', deploymentController.updateConfig);

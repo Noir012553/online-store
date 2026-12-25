@@ -23,11 +23,14 @@ const normalizeRevision = (revision) => {
   };
 };
 
-const clearStagingRevision = async () => {
+// Tạo mới record runtime config nếu chưa tồn tại (upsert): tránh updateOne no-op
+// khiến saveStagingDeployment match 0 doc và báo nhầm STAGING_DEPLOYMENT_SUPERSEDED.
+const clearStagingRevision = async (updatedBy) => {
   const attemptId = randomUUID();
-  await ProviderRuntimeConfiguration.updateOne(
+  await ProviderRuntimeConfiguration.findOneAndUpdate(
     { providerCode: PROVIDER_CODE },
-    { $set: { 'values.stagingDeployment': null, 'values.stagingApproval': null, 'values.stagingAttemptId': attemptId } },
+    { $set: { 'values.stagingDeployment': null, 'values.stagingApproval': null, 'values.stagingAttemptId': attemptId, updatedBy } },
+    { upsert: true, setDefaultsOnInsert: true },
   );
   return attemptId;
 };

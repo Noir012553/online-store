@@ -8,6 +8,7 @@ const sourceControlService = require('../services/deploymentSourceControlService
 const sourceOAuthService = require('../services/deploymentSourceOAuthService');
 const { getAllowedBrowserOrigins } = require('../services/storefrontOriginService');
 const stagingApprovalService = require('../services/deploymentStagingApprovalService');
+const deploymentPreviewJobService = require('../services/deploymentPreviewJobService');
 
 const noStore = (res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 const allowedModes = new Set(['tunnel', 'vercel-render']);
@@ -115,7 +116,9 @@ exports.updateConfig = asyncHandler(async (req, res) => {
 const sourceControlError = (res, error) => {
   const status = Number.isInteger(error.statusCode) ? error.statusCode : 500;
   const code = typeof error.errorCode === 'string' ? error.errorCode : 'SOURCE_CONTROL_REQUEST_FAILED';
-  return res.status(status).json({ success: false, code });
+  // Kèm chi tiết lỗi từng provider (nếu có) để admin biết nguyên nhân cụ thể.
+  const body = Array.isArray(error.details) ? { success: false, code, details: error.details } : { success: false, code };
+  return res.status(status).json(body);
 };
 
 const authenticateDeploymentAction = async (req, res) => {
@@ -243,27 +246,43 @@ exports.deploySourceRevision = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, code: 'INVALID_DEPLOYMENT_REVISION' });
   }
   if (!await authenticateDeploymentAction(req, res)) return;
-  try {
-    const attemptId = await stagingApprovalService.clearStagingRevision();
-    const data = await sourceControlService.deployRevision({ ...body, user: req.user });
-    if (data.success && body.target === 'vercel-render') {
+
+  const revision = {
+    provider: body.provider,
+    repositoryId: body.repositoryId,
+    fullName: body.fullName,
+    branch: body.branch,
+    sha: body.sha,
+    target: body.target,
+  };
+  const user = req.user;
+  // Khởi tạo job chạy nền rồi trả 202 ngay: tránh giữ kết nối dài qua Worker/tunnel
+  // (nguyên nhân lỗi 502/timeout). Frontend poll GET deploy-preview/:jobId để lấy kết quả.
+  const jobId = deploymentPreviewJobService.startJob(async () => {
+    const attemptId = await stagingApprovalService.clearStagingRevision(user._id);
+    const data = await sourceControlService.deployRevision({ ...revision, user });
+    if (data.success && revision.target === 'vercel-render') {
       await stagingApprovalService.saveStagingDeployment({
-        revision: body,
+        revision,
         deployments: data.deployments,
-        updatedBy: req.user._id,
+        updatedBy: user._id,
         attemptId,
       });
     }
-    return res.status(data.success ? 202 : 207).json({ success: data.success, data });
-  } catch (error) {
-    if (error.message === 'STAGING_DEPLOYMENT_INCOMPLETE') {
-      return res.status(502).json({ success: false, code: error.message });
-    }
-    if (error.message === 'STAGING_DEPLOYMENT_SUPERSEDED') {
-      return res.status(409).json({ success: false, code: error.message });
-    }
-    return sourceControlError(res, error);
+    return data;
+  });
+  return res.status(202).json({ success: true, data: { jobId, status: 'processing' } });
+});
+
+exports.getDeployRevisionJob = asyncHandler(async (req, res) => {
+  noStore(res);
+  const { jobId } = req.params;
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) {
+    return res.status(400).json({ success: false, code: 'INVALID_DEPLOYMENT_JOB_ID' });
   }
+  const job = deploymentPreviewJobService.getJob(jobId);
+  if (!job) return res.status(404).json({ success: false, code: 'DEPLOYMENT_JOB_NOT_FOUND' });
+  return res.json({ success: true, data: job });
 });
 
 const toAuditRevision = ({ provider, repositoryId, fullName, branch, sha }) => ({ provider, repositoryId, fullName, branch, sha });

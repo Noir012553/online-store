@@ -619,6 +619,16 @@ export interface DeploymentRevisionResult {
   deployments: Array<{ provider: string; deploymentId?: string; state?: string; url?: string | null; error?: string }>;
 }
 
+// Job deploy-preview chạy nền: frontend poll cho tới khi status khác 'processing'.
+export interface DeploymentRevisionJob {
+  jobId: string;
+  status: 'processing' | 'succeeded' | 'failed';
+  result: DeploymentRevisionResult | null;
+  error: { code: string; statusCode?: number; details?: Array<{ provider: string; error: string | null }> } | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DeploymentStagingRevision {
   provider: 'github' | 'gitlab';
   repositoryId: string;
@@ -663,9 +673,10 @@ export const deploymentAPI = {
     const query = new URLSearchParams({ branch });
     return apiCall<{ success: boolean; data: DeploymentSourceCommit[] }>(`/admin/deployment/source-control/${provider}/repositories/${encodeURIComponent(repositoryId)}/commits?${query}`, { skipCache: true, skipErrorToast: true });
   },
-  deploySourceRevision: (data: DeploymentRevisionRequest) => apiCall<{ success: boolean; data: DeploymentRevisionResult }>('/admin/deployment/source-control/deploy-preview', {
+  deploySourceRevision: (data: DeploymentRevisionRequest) => apiCall<{ success: boolean; data: { jobId: string; status: string } }>('/admin/deployment/source-control/deploy-preview', {
     method: 'POST', body: JSON.stringify(data), skipCache: true, skipErrorToast: true, skipRetry: true, skipAuthRecovery: true,
   }),
+  getDeploySourceRevisionJob: (jobId: string) => apiCall<{ success: boolean; data: DeploymentRevisionJob }>(`/admin/deployment/source-control/deploy-preview/${encodeURIComponent(jobId)}`, { skipCache: true, skipErrorToast: true }),
   getStagingDeploymentStatus: (data: DeploymentStagingRevision) => {
     const query = new URLSearchParams({
       provider: data.provider,
@@ -924,7 +935,8 @@ async function executeRequest<T = any>(
     }
 
     const isRetry = Boolean((fetchOptions as FetchOptions).retry);
-    const isRetryableUpstreamStatus = [500, 502, 503, 504].includes(response.status);
+    // 530 là mã Cloudflare khi tunnel/origin không kết nối được; coi như lỗi upstream để GET thử lại.
+    const isRetryableUpstreamStatus = [500, 502, 503, 504, 530].includes(response.status);
     if (methodName === 'GET' && isRetryableUpstreamStatus && !isRetry && !fetchOptions.skipRetry && !isFeaturedProductsEndpoint(endpointName)) {
       debugApi('retry:upstream-status', {
         requestId,
@@ -952,8 +964,14 @@ async function executeRequest<T = any>(
           ? errorData.errors.map((item: any) => item?.field).filter((field: unknown): field is string => typeof field === 'string')
           : undefined;
       } catch (parseError) {
-        // Nếu body phản hồi không phải JSON, dùng mã trạng thái HTTP.
-        errorMessage = `http_error`;
+        // Body không phải JSON. Với lỗi gateway/hạ tầng (502/503/504/530) nghĩa là
+        // tunnel/origin tạm thời không kết nối được — xử như lỗi mạng để báo rõ cho người dùng.
+        if ([502, 503, 504, 530].includes(response.status)) {
+          errorMessage = 'network_error_title';
+        } else {
+          // Trường hợp còn lại: dùng mã trạng thái HTTP.
+          errorMessage = `http_error`;
+        }
       }
 
       if (!fetchOptions.skipErrorToast) {

@@ -219,13 +219,14 @@ const getProviderConfiguration = async (providerCode) => {
 };
 
 const requestDeploymentApi = async (provider, url, token, options = {}) => {
+  const { allowEmpty = false, ...fetchOptions } = options;
   let response;
   try {
     response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       redirect: 'error',
       signal: AbortSignal.timeout(12000),
-      headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...(options.body ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...(fetchOptions.body ? { 'content-type': 'application/json' } : {}) },
     });
   } catch {
     throw createServiceError(503, `${provider.toUpperCase()}_API_UNAVAILABLE`);
@@ -233,7 +234,13 @@ const requestDeploymentApi = async (provider, url, token, options = {}) => {
   if (response.status === 401 || response.status === 403) throw createServiceError(502, `${provider.toUpperCase()}_ACCESS_DENIED`);
   if (response.status === 404) throw createServiceError(409, `${provider.toUpperCase()}_STAGING_RESOURCE_NOT_FOUND`);
   if (!response.ok) throw createServiceError(502, `${provider.toUpperCase()}_DEPLOY_FAILED`);
-  try { return await response.json(); } catch { throw createServiceError(502, `${provider.toUpperCase()}_INVALID_RESPONSE`); }
+  let text = '';
+  try { text = await response.text(); } catch { text = ''; }
+  if (!text.trim()) {
+    if (allowEmpty) return null;
+    throw createServiceError(502, `${provider.toUpperCase()}_INVALID_RESPONSE`);
+  }
+  try { return JSON.parse(text); } catch { throw createServiceError(502, `${provider.toUpperCase()}_INVALID_RESPONSE`); }
 };
 
 const getVercelDeployment = async ({ repository, branch, sha, user }) => {
@@ -249,7 +256,9 @@ const getVercelDeployment = async ({ repository, branch, sha, user }) => {
   const link = project?.link;
   const sourceType = link?.type === 'gitlab' ? 'gitlab' : link?.type === 'github' ? 'github' : '';
   if (sourceType !== repository.provider || String(link?.repoId) !== repository.id) throw createServiceError(409, 'VERCEL_SOURCE_REPOSITORY_MISMATCH');
-  if (!project.productionBranch || branch === project.productionBranch) throw createServiceError(409, 'VERCEL_PRODUCTION_BRANCH_BLOCKED');
+  // Vercel trả production branch trong link.productionBranch (không phải top-level) — đọc cả hai để tránh block nhầm.
+  const productionBranch = project.productionBranch || link?.productionBranch || '';
+  if (!productionBranch || branch === productionBranch) throw createServiceError(409, 'VERCEL_PRODUCTION_BRANCH_BLOCKED');
 
   await ProviderConfigurationAudit.create({
     providerId: provider._id, providerCode: 'vercel', action: 'deploy-preview',
@@ -258,7 +267,7 @@ const getVercelDeployment = async ({ repository, branch, sha, user }) => {
   });
   const deployment = await requestDeploymentApi('vercel', `https://api.vercel.com/v13/deployments${teamQuery}`, accessToken, {
     method: 'POST',
-    body: JSON.stringify({ project: projectId, gitSource: { type: link.type, repoId: repository.id, ref: branch, sha } }),
+    body: JSON.stringify({ name: project.name, project: projectId, gitSource: { type: link.type, repoId: repository.id, ref: branch, sha } }),
   });
   const url = typeof deployment?.url === 'string' && /^[a-z0-9.-]+\.vercel\.app$/i.test(deployment.url)
     ? `https://${deployment.url}`
@@ -293,15 +302,25 @@ const getRenderDeployment = async ({ repository, branch, sha, user }) => {
   const deployment = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}/deploys`, apiKey, {
     method: 'POST',
     body: JSON.stringify({ commitId: sha }),
+    allowEmpty: true,
   });
-  if (typeof deployment?.id !== 'string' || !deployment.id) throw createServiceError(502, 'RENDER_INVALID_RESPONSE');
+  // Render có thể trả 202 body rỗng (deploy đã tồn tại/đang chạy) → lấy deploy mới nhất để có id.
+  let deploymentId = typeof deployment?.id === 'string' && deployment.id ? deployment.id : '';
+  let deploymentState = deployment?.status || null;
+  if (!deploymentId) {
+    const latest = await requestDeploymentApi('render', `https://api.render.com/v1/services/${encodeURIComponent(serviceId)}/deploys?limit=1`, apiKey);
+    const latestDeploy = Array.isArray(latest) ? (latest[0]?.deploy || latest[0]) : null;
+    deploymentId = typeof latestDeploy?.id === 'string' && latestDeploy.id ? latestDeploy.id : '';
+    deploymentState = latestDeploy?.status || deploymentState;
+  }
+  if (!deploymentId) throw createServiceError(502, 'RENDER_INVALID_RESPONSE');
   const url = values.RENDER_STAGING_URL || service.serviceDetails?.url || null;
   let safeUrl = null;
   try {
     const parsed = new URL(url);
     if (parsed.protocol === 'https:') safeUrl = parsed.toString();
   } catch {}
-  return { provider: 'render', deploymentId: deployment.id, state: deployment.status || 'created', url: safeUrl, sha };
+  return { provider: 'render', deploymentId, state: deploymentState || 'created', url: safeUrl, sha };
 };
 
 const getVercelDeploymentStatus = async (deploymentId, sha) => {
@@ -405,7 +424,12 @@ const deployRevision = async ({ provider, repositoryId, fullName, branch, sha, t
     }
   }));
   const successful = results.filter((result) => !result.error).length;
-  if (!successful) throw createServiceError(502, 'STAGING_DEPLOY_FAILED');
+  if (!successful) {
+    // Gắn mã lỗi từng provider để admin biết chính xác Vercel/Render hỏng ở đâu.
+    const error = createServiceError(502, 'STAGING_DEPLOY_FAILED');
+    error.details = results.map((result) => ({ provider: result.provider, error: result.error || null }));
+    throw error;
+  }
   return { success: successful === results.length, repository: fullName, branch, sha, target, deployments: results };
 };
 
