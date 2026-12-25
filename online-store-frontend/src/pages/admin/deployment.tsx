@@ -38,6 +38,10 @@ const formatAuditRevision = (revision?: DeploymentAuditEvent['revision']) => rev
 const deploymentText = (t: (key: string, namespace?: string) => string, key: string, values: Record<string, string> = {}) =>
   Object.entries(values).reduce((message, [name, value]) => message.replaceAll(`{${name}}`, value), t(`deployment_${key}`, 'admin-deployment'));
 
+// Chuẩn hóa mã enum/status (vd "stopTunnelApps", "staging-verification") thành khóa dịch deployment_enum_*.
+const enumTranslationKey = (value: string) =>
+  `deployment_enum_${value.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase()}`;
+
 const getTunnelDomain = (frontendOrigin: string, backendOrigin: string) => {
   for (const [origin, prefix] of [[frontendOrigin, 'tunnel-frontend'], [backendOrigin, 'tunnel-backend']] as const) {
     try {
@@ -246,6 +250,12 @@ type StagingTarget = 'vercel' | 'render' | 'vercel-render';
 function DeploymentAdminPage() {
   const { t, loadNamespace, locale } = useTranslation();
   const tr = (key: string, values: Record<string, string> = {}) => deploymentText(t, key, values);
+  // Dịch mã enum/status; nếu thiếu bản dịch thì trả về nguyên mã gốc.
+  const trEnum = (value: string) => {
+    const key = enumTranslationKey(value);
+    const translated = t(key, 'admin-deployment');
+    return translated === key ? value : translated;
+  };
   const [status, setStatus] = useState<DeploymentStatus | null>(null);
   const [routerConfig, setRouterConfig] = useState<DeploymentRouterConfig | null>(null);
   const [routerUrl, setRouterUrl] = useState('');
@@ -1077,7 +1087,7 @@ function DeploymentAdminPage() {
             {stagingProviderStatus?.revisionKey === selectedStagingRevisionKey ? (
               <ul className="mt-2 space-y-2 text-sm text-slate-700">
                 {stagingProviderStatus.status.deployments.map((deployment) => <li key={deployment.provider} className="break-all">
-                  <span className="font-medium capitalize">{deployment.provider}</span>: {deployment.status} · {deployment.state}{deployment.sha ? ` · ${deployment.sha}` : ''}
+                  <span className="font-medium capitalize">{deployment.provider}</span>: {trEnum(deployment.status)} · {trEnum(deployment.state)}{deployment.sha ? ` · ${deployment.sha}` : ''}
                   {deployment.url && <> · <a className="text-blue-700 underline" href={deployment.url} target="_blank" rel="noreferrer">{deployment.url}</a></>}
                 </li>)}
               </ul>
@@ -1134,7 +1144,7 @@ function DeploymentAdminPage() {
         <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
           <p className="text-sm text-slate-500">{tr('last_job')}</p>
           <p className="mt-2 break-all text-sm font-semibold text-slate-900">{job?.id || tr('no_job')}</p>
-          <p className="mt-1 text-xs text-slate-500">{job ? `${job.action} · ${job.status}` : tr('job_hint')}</p>
+          <p className="mt-1 text-xs text-slate-500">{job ? `${trEnum(job.action)} · ${trEnum(job.status)}` : tr('job_hint')}</p>
         </div>
       </section>
 
@@ -1193,18 +1203,18 @@ function DeploymentAdminPage() {
           <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">{tr('audit_time')}</th><th className="px-5 py-3">{tr('audit_action')}</th><th className="px-5 py-3">{tr('audit_admin')}</th><th className="px-5 py-3">{tr('audit_mode_job')}</th><th className="px-5 py-3">{tr('audit_outcome')}</th></tr></thead>
             <tbody className="divide-y">
-              {audit.map((event) => <tr key={event._id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.createdAt, intlLocale)}</td><td className="px-5 py-3">{event.action}</td><td className="px-5 py-3">{event.actorName}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}{formatAuditRevision(event.revision) && <div className="break-all text-xs text-slate-500">{formatAuditRevision(event.revision)}</div>}</td><td className="px-5 py-3">{event.outcome}</td></tr>)}
+              {audit.map((event) => <tr key={event._id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.createdAt, intlLocale)}</td><td className="px-5 py-3">{trEnum(event.action)}</td><td className="px-5 py-3">{event.actorName}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}{formatAuditRevision(event.revision) && <div className="break-all text-xs text-slate-500">{formatAuditRevision(event.revision)}</div>}</td><td className="px-5 py-3">{trEnum(event.outcome)}</td></tr>)}
               {audit.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={5}>{tr('audit_empty')}</td></tr>}
             </tbody>
           </table>
         </div>
         <div className="divide-y sm:hidden">
           {audit.map((event) => <article key={event._id} className="space-y-2 p-4 text-sm">
-            <p className="font-medium text-slate-900">{event.action}</p>
+            <p className="font-medium text-slate-900">{trEnum(event.action)}</p>
             <p><span className="text-slate-500">{tr('audit_time')}: </span>{formatTime(event.createdAt, intlLocale)}</p>
             <p><span className="text-slate-500">{tr('audit_admin')}: </span>{event.actorName}</p>
             <p className="break-words"><span className="text-slate-500">{tr('audit_mode_job')}: </span>{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}{formatAuditRevision(event.revision) && <span className="block break-all text-xs text-slate-500">{formatAuditRevision(event.revision)}</span>}</p>
-            <p><span className="text-slate-500">{tr('audit_outcome')}: </span>{event.outcome}</p>
+            <p><span className="text-slate-500">{tr('audit_outcome')}: </span>{trEnum(event.outcome)}</p>
           </article>)}
           {audit.length === 0 && <p className="p-5 text-center text-sm text-slate-500">{tr('audit_empty')}</p>}
         </div>
@@ -1216,14 +1226,14 @@ function DeploymentAdminPage() {
           <table className="w-full min-w-[650px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600"><tr><th className="px-5 py-3">{tr('audit_time')}</th><th className="px-5 py-3">{tr('event')}</th><th className="px-5 py-3">{tr('event_mode_job')}</th><th className="px-5 py-3">{tr('event_actor')}</th></tr></thead>
             <tbody className="divide-y">
-              {controlPlaneEvents.map((event) => <tr key={event.id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.timestamp, intlLocale)}</td><td className="px-5 py-3">{event.type}{event.passed === undefined ? '' : ` · ${tr(event.passed ? 'event_passed' : 'event_failed')}`}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.actorId || '—'}</td></tr>)}
+              {controlPlaneEvents.map((event) => <tr key={event.id}><td className="px-5 py-3 whitespace-nowrap">{formatTime(event.timestamp, intlLocale)}</td><td className="px-5 py-3">{trEnum(event.type)}{event.passed === undefined ? '' : ` · ${tr(event.passed ? 'event_passed' : 'event_failed')}`}</td><td className="px-5 py-3">{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</td><td className="px-5 py-3">{event.actorId || '—'}</td></tr>)}
               {controlPlaneEvents.length === 0 && <tr><td className="px-5 py-6 text-center text-slate-500" colSpan={4}>{tr('events_empty')}</td></tr>}
             </tbody>
           </table>
         </div>
         <div className="divide-y sm:hidden">
           {controlPlaneEvents.map((event) => <article key={event.id} className="space-y-2 p-4 text-sm">
-            <p className="break-words font-medium text-slate-900">{event.type}{event.passed === undefined ? '' : ` · ${tr(event.passed ? 'event_passed' : 'event_failed')}`}</p>
+            <p className="break-words font-medium text-slate-900">{trEnum(event.type)}{event.passed === undefined ? '' : ` · ${tr(event.passed ? 'event_passed' : 'event_failed')}`}</p>
             <p><span className="text-slate-500">{tr('audit_time')}: </span>{formatTime(event.timestamp, intlLocale)}</p>
             <p className="break-words"><span className="text-slate-500">{tr('event_mode_job')}: </span>{event.mode || '—'}{event.jobId ? ` · ${event.jobId}` : ''}</p>
             <p className="break-all"><span className="text-slate-500">{tr('event_actor')}: </span>{event.actorId || '—'}</p>
