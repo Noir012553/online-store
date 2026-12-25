@@ -401,6 +401,9 @@
     "deployment_source_staging_verification_saved": "Đã lưu xác nhận cho revision staging này.",
     "deployment_source_staging_verification_failed": "Không thể lưu xác nhận staging.",
     "deployment_source_staging_approval_expires": "Xác nhận phía máy chủ hết hạn lúc {time}; đây là xác nhận của quản trị viên, không phải kiểm tra SHA tự động từ provider.",
+    "deployment_writer_handoff_warning": "Chỉ một luồng được ghi vào MongoDB production tại một thời điểm. Hãy bảo đảm luồng ghi hiện tại đã dừng trước khi chuyển để tránh hai backend cùng ghi dữ liệu.",
+    "deployment_cutover_writer_handoff_confirm": "Tôi xác nhận writer của Tunnel đã dừng và chỉ Vercel + Render ghi vào MongoDB production.",
+    "deployment_rollback_writer_handoff_confirm": "Tôi xác nhận backend Render đã dừng và chỉ writer của Tunnel ghi vào MongoDB production.",
     "deployment_source_cutover_deploy_pending": "Bước 1 chưa đạt: deploy cùng revision lên cả Vercel Preview và Render staging.",
     "deployment_source_cutover_verify_pending": "Hãy xác minh thủ công đúng SHA đang chạy và smoke test staging trước khi preflight.",
     "deployment_source_cutover_preflight_pending": "Đã xác nhận smoke test; chạy lại preflight Vercel + Render cho revision này.",
@@ -820,6 +823,9 @@
     "deployment_source_staging_verification_saved": "Staging verification saved for this revision.",
     "deployment_source_staging_verification_failed": "Could not save staging verification.",
     "deployment_source_staging_approval_expires": "Server approval expires at {time}; this is an administrator attestation, not an automated provider SHA check.",
+    "deployment_writer_handoff_warning": "Only one writer may access the production MongoDB at a time. Make sure the current writer has stopped before switching to avoid two backends writing concurrently.",
+    "deployment_cutover_writer_handoff_confirm": "I confirm the Tunnel writer has stopped and only Vercel + Render will write to the production MongoDB.",
+    "deployment_rollback_writer_handoff_confirm": "I confirm the Render backend has stopped and only the Tunnel writer will write to the production MongoDB.",
     "deployment_source_cutover_deploy_pending": "Step 1 is incomplete: deploy the same revision to both Vercel Preview and Render staging.",
     "deployment_source_cutover_verify_pending": "Manually verify the running SHA and staging smoke test before preflight.",
     "deployment_source_cutover_preflight_pending": "Smoke test confirmed; run Vercel + Render preflight again for this revision.",
@@ -855,7 +861,10 @@
     "payment_methods_loading": "Carregando formas de pagamento...",
     "payment_methods_error": "Não foi possível carregar as formas de pagamento. Tente novamente.",
     "payment_methods_empty": "Nenhuma forma de pagamento está disponível no momento.",
-    "paypal_button": "Continuar com PayPal"
+    "paypal_button": "Continuar com PayPal",
+    "deployment_writer_handoff_warning": "Apenas um escritor pode acessar a MongoDB de produção de cada vez. Certifique-se de que o escritor atual foi parado antes de alternar, para evitar que dois backends escrevam ao mesmo tempo.",
+    "deployment_cutover_writer_handoff_confirm": "Confirmo que o escritor do Tunnel foi parado e que apenas a Vercel + Render irão escrever na MongoDB de produção.",
+    "deployment_rollback_writer_handoff_confirm": "Confirmo que o backend Render foi parado e que apenas o escritor do Tunnel irá escrever na MongoDB de produção."
   },
   "fr": {
     "step_count": "Étape {current} / {total}",
@@ -875,7 +884,10 @@
     "payment_methods_loading": "Chargement des moyens de paiement...",
     "payment_methods_error": "Impossible de charger les moyens de paiement. Veuillez réessayer.",
     "payment_methods_empty": "Aucun moyen de paiement n'est disponible pour le moment.",
-    "paypal_button": "Continuer avec PayPal"
+    "paypal_button": "Continuer avec PayPal",
+    "deployment_writer_handoff_warning": "Un seul writer peut accéder à la MongoDB de production à la fois. Assurez-vous que le writer actuel est arrêté avant de basculer, afin d'éviter que deux backends écrivent simultanément.",
+    "deployment_cutover_writer_handoff_confirm": "Je confirme que le writer du Tunnel est arrêté et que seuls Vercel + Render écriront dans la MongoDB de production.",
+    "deployment_rollback_writer_handoff_confirm": "Je confirme que le backend Render est arrêté et que seul le writer du Tunnel écrira dans la MongoDB de production."
   },
   "de": {
     "step_count": "Schritt {current} / {total}",
@@ -895,7 +907,10 @@
     "payment_methods_loading": "Zahlungsmethoden werden geladen...",
     "payment_methods_error": "Zahlungsmethoden konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "payment_methods_empty": "Derzeit sind keine Zahlungsmethoden verfügbar.",
-    "paypal_button": "Mit PayPal fortfahren"
+    "paypal_button": "Mit PayPal fortfahren",
+    "deployment_writer_handoff_warning": "Es darf jeweils nur ein Writer auf die Produktions-MongoDB zugreifen. Stellen Sie sicher, dass der aktuelle Writer gestoppt wurde, bevor Sie umschalten, damit nicht zwei Backends gleichzeitig schreiben.",
+    "deployment_cutover_writer_handoff_confirm": "Ich bestätige, dass der Tunnel-Writer gestoppt wurde und nur Vercel + Render in die Produktions-MongoDB schreiben.",
+    "deployment_rollback_writer_handoff_confirm": "Ich bestätige, dass das Render-Backend gestoppt wurde und nur der Tunnel-Writer in die Produktions-MongoDB schreibt."
   },
   "it": {
     "step_count": "Passaggio {current} / {total}",
@@ -915,7 +930,10 @@
     "payment_methods_loading": "Caricamento dei metodi di pagamento...",
     "payment_methods_error": "Impossibile caricare i metodi di pagamento. Riprova.",
     "payment_methods_empty": "Nessun metodo di pagamento è attualmente disponibile.",
-    "paypal_button": "Continua con PayPal"
+    "paypal_button": "Continua con PayPal",
+    "deployment_writer_handoff_warning": "Solo un writer può accedere alla MongoDB di produzione alla volta. Assicurati che il writer attuale sia stato arrestato prima di cambiare, per evitare che due backend scrivano contemporaneamente.",
+    "deployment_cutover_writer_handoff_confirm": "Confermo che il writer del Tunnel è stato arrestato e che solo Vercel + Render scriveranno nella MongoDB di produzione.",
+    "deployment_rollback_writer_handoff_confirm": "Confermo che il backend Render è stato arrestato e che solo il writer del Tunnel scriverà nella MongoDB di produzione."
   },
   "es": {
     "step_count": "Paso {current} / {total}",
@@ -935,7 +953,10 @@
     "payment_methods_loading": "Cargando métodos de pago...",
     "payment_methods_error": "No se pudieron cargar los métodos de pago. Inténtalo de nuevo.",
     "payment_methods_empty": "No hay métodos de pago disponibles en este momento.",
-    "paypal_button": "Continuar con PayPal"
+    "paypal_button": "Continuar con PayPal",
+    "deployment_writer_handoff_warning": "Solo un escritor puede acceder a la MongoDB de producción a la vez. Asegúrate de que el escritor actual se haya detenido antes de cambiar, para evitar que dos backends escriban a la vez.",
+    "deployment_cutover_writer_handoff_confirm": "Confirmo que el escritor del Tunnel se ha detenido y que solo Vercel + Render escribirán en la MongoDB de producción.",
+    "deployment_rollback_writer_handoff_confirm": "Confirmo que el backend de Render se ha detenido y que solo el escritor del Tunnel escribirá en la MongoDB de producción."
   },
   "nl": {
     "step_count": "Stap {current} / {total}",
@@ -955,7 +976,10 @@
     "payment_methods_loading": "Betaalmethoden laden...",
     "payment_methods_error": "Betaalmethoden konden niet worden geladen. Probeer het opnieuw.",
     "payment_methods_empty": "Er zijn momenteel geen betaalmethoden beschikbaar.",
-    "paypal_button": "Doorgaan met PayPal"
+    "paypal_button": "Doorgaan met PayPal",
+    "deployment_writer_handoff_warning": "Er mag slechts één writer tegelijk toegang hebben tot de productie-MongoDB. Zorg dat de huidige writer is gestopt voordat je overschakelt, om te voorkomen dat twee backends tegelijk schrijven.",
+    "deployment_cutover_writer_handoff_confirm": "Ik bevestig dat de Tunnel-writer is gestopt en dat alleen Vercel + Render naar de productie-MongoDB schrijven.",
+    "deployment_rollback_writer_handoff_confirm": "Ik bevestig dat de Render-backend is gestopt en dat alleen de Tunnel-writer naar de productie-MongoDB schrijft."
   },
   "sv": {
     "step_count": "Steg {current} / {total}",
@@ -975,6 +999,9 @@
     "payment_methods_loading": "Laddar betalningsmetoder...",
     "payment_methods_error": "Det gick inte att ladda betalningsmetoderna. Försök igen.",
     "payment_methods_empty": "Inga betalningsmetoder är tillgängliga just nu.",
-    "paypal_button": "Fortsätt med PayPal"
+    "paypal_button": "Fortsätt med PayPal",
+    "deployment_writer_handoff_warning": "Endast en writer får komma åt produktions-MongoDB i taget. Se till att den aktuella writern har stoppats innan du växlar, för att undvika att två backends skriver samtidigt.",
+    "deployment_cutover_writer_handoff_confirm": "Jag bekräftar att Tunnel-writern har stoppats och att endast Vercel + Render skriver till produktions-MongoDB.",
+    "deployment_rollback_writer_handoff_confirm": "Jag bekräftar att Render-backenden har stoppats och att endast Tunnel-writern skriver till produktions-MongoDB."
   }
 }
