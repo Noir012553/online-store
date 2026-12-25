@@ -772,6 +772,8 @@ function DeploymentAdminPage() {
 
   const deploySelectedRevision = async () => {
     if (!selectedRepository || !selectedBranch || !selectedCommit || !selectedStagingRevisionKey) return;
+    // Revision + đích đã deploy và provider đã sẵn sàng: bỏ qua để không xoá xác minh/preflight hiện có.
+    if (providerReadinessVerified) return;
     const revisionKey = selectedStagingRevisionKey;
     setSourceDeployBusy(true);
     setSourceError('');
@@ -1055,10 +1057,11 @@ function DeploymentAdminPage() {
             </select>
             <span className="mt-1 block text-xs font-normal text-slate-500">{tr('source_target_workflow_help')}</span>
           </label>
-          <div className="flex items-end">
-            <Button type="button" disabled={!selectedRepository || !selectedBranch || !selectedCommit || sourceDeployBusy || sourceLoading} onClick={() => setShowDeployConfirmation(true)}>
+          <div className="flex flex-col gap-2">
+            <Button type="button" disabled={!selectedRepository || !selectedBranch || !selectedCommit || sourceDeployBusy || sourceLoading || providerReadinessVerified} onClick={() => setShowDeployConfirmation(true)}>
               {sourceDeployBusy && <LoaderCircle className="animate-spin" />} {tr('source_deploy')}
             </Button>
+            {providerReadinessVerified && <p role="status" className="text-xs text-amber-800">{tr('source_deploy_duplicate')}</p>}
           </div>
         </div>
         {sourceDeployResult && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 p-4">

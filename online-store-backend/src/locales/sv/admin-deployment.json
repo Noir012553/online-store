@@ -1,0 +1,7 @@
+{
+  "deployment_rollback_confirm": "Stoppa först Render-backenden i leverantörens dashboard för att undvika att två backends skriver till produktions-MongoDB. Starta om Tunnel-frontend/backend?",
+  "deployment_writer_handoff_warning": "Endast en writer får komma åt produktions-MongoDB i taget. Se till att den aktuella writern har stoppats innan du växlar, för att undvika att två backends skriver samtidigt.",
+  "deployment_cutover_writer_handoff_confirm": "Jag bekräftar att Tunnel-writern har stoppats och att endast Vercel + Render skriver till produktions-MongoDB.",
+  "deployment_rollback_writer_handoff_confirm": "Jag bekräftar att Render-backenden har stoppats och att endast Tunnel-writern skriver till produktions-MongoDB.",
+  "deployment_source_deploy_duplicate": "Den här revisionen är redan utplacerad i staging och redo. Välj en annan commit eller ett annat utplaceringsmål för att distribuera igen."
+}

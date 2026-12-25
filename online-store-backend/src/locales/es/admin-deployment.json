@@ -1,0 +1,7 @@
+{
+  "deployment_rollback_confirm": "Detén primero el backend de Render en el panel del proveedor para evitar que dos backends escriban en la MongoDB de producción. ¿Reiniciar el frontend/backend del Tunnel?",
+  "deployment_writer_handoff_warning": "Solo un escritor puede acceder a la MongoDB de producción a la vez. Asegúrate de que el escritor actual se haya detenido antes de cambiar, para evitar que dos backends escriban a la vez.",
+  "deployment_cutover_writer_handoff_confirm": "Confirmo que el escritor del Tunnel se ha detenido y que solo Vercel + Render escribirán en la MongoDB de producción.",
+  "deployment_rollback_writer_handoff_confirm": "Confirmo que el backend de Render se ha detenido y que solo el escritor del Tunnel escribirá en la MongoDB de producción.",
+  "deployment_source_deploy_duplicate": "Esta revisión ya está desplegada en staging y lista. Elige otro commit u otro destino de despliegue para volver a desplegar."
+}
